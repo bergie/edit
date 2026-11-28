@@ -174,5 +174,6 @@ BRK
 ~lib/render.tal
 ~lib/layout.tal
 ~lib/modal.tal
+~lib/normal.tal
 ~vars.tal
 ~lib/font-atlas.tal

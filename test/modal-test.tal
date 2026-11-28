@@ -8,7 +8,7 @@
 
 |0100
 	tap-init
-	#0016 tap-plan
+	#0030 tap-plan
 
 	( ESC clears focus/mode/count from anywhere )
 	m-reset #01 ;edit/focus STA #01 ;edit/mode STA
@@ -81,6 +81,47 @@
 	m-reset #69 modal-key #0d modal-key lines-rebuild
 		;line/cnt LDA2 #0003 ;mo-cr-cnt tap-is
 
+	( D deletes from the cursor to the end of the line, newline excluded )
+	m-reset #44 modal-key
+		gap-len #00 SWP #0004 ;mo-D-len tap-is
+	gap-undo-apply POP gap-len #00 SWP #0007 ;mo-D-undo tap-is
+	( a cursor resting on the newline deletes nothing )
+	m-reset #0003 gap-goto #44 modal-key
+		gap-len #00 SWP #0007 ;mo-D-eol tap-is
+
+	( dd deletes the cursor line including its newline )
+	m-reset #64 modal-key #64 modal-key
+		gap-len #00 SWP #0003 ;mo-dd-len tap-is
+		;line/cnt LDA2 #0001 ;mo-dd-cnt tap-is
+	gap-undo-apply POP lines-rebuild
+		gap-len #00 SWP #0007 ;mo-dd-undo tap-is
+		;line/cnt LDA2 #0002 ;mo-dd-undo-cnt tap-is
+	( 2dd deletes both lines of the buffer )
+	m-reset #32 modal-key #64 modal-key #64 modal-key
+		gap-len #00 SWP #0000 ;mo-2dd-len tap-is
+	( dd on the last line: "xy\n" goes, "hä\n" (4 bytes) remains; the
+	  cursor steps back onto line 1's newline )
+	m-reset #0004 gap-goto #0002 ;line/cur STA2
+		#64 modal-key #64 modal-key
+		gap-len #00 SWP #0004 ;mo-dd-last-len tap-is
+		gap-cur #0003 ;mo-dd-last-cur tap-is
+		;line/cur LDA2 #0001 ;mo-dd-last-line tap-is
+
+	( a lone d arms the operator; the next command clears it )
+	m-reset #64 modal-key
+		;edit/op LDA #00 SWP #0064 ;mo-d-arm tap-is
+	#68 modal-key
+		;edit/op LDA #00 SWP #0000 ;mo-d-clear tap-is
+	( d then x runs the plain delete and clears the operator )
+	m-reset #64 modal-key #78 modal-key
+		gap-len #00 SWP #0006 ;mo-dx-len tap-is
+		;edit/op LDA #00 SWP #0000 ;mo-dx-op tap-is
+
+	( X deletes the codepoint before the cursor, joining across newlines )
+	m-reset #0004 gap-goto #58 modal-key
+		gap-len #00 SWP #0006 ;mo-X-len tap-is
+		;line/cnt LDA2 #0001 ;mo-X-cnt tap-is
+
 	tap-done
 BRK
 
@@ -124,6 +165,23 @@ BRK
 @mo-O-line "O-line 00
 @mo-O-len "O-len 00
 @mo-cr-cnt "cr-cnt 00
+@mo-D-len "D-len 00
+@mo-D-undo "D-undo 00
+@mo-D-eol "D-eol 00
+@mo-dd-len "dd-len 00
+@mo-dd-cnt "dd-cnt 00
+@mo-dd-undo "dd-undo 00
+@mo-dd-undo-cnt "dd-undo-cnt 00
+@mo-2dd-len "2dd-len 00
+@mo-dd-last-len "dd-last-len 00
+@mo-dd-last-cur "dd-last-cur 00
+@mo-dd-last-line "dd-last-line 00
+@mo-d-arm "d-arm 00
+@mo-d-clear "d-clear 00
+@mo-dx-len "dx-len 00
+@mo-dx-op "dx-op 00
+@mo-X-len "X-len 00
+@mo-X-cnt "X-cnt 00
 
 ~../rom/lib/gap.tal
 ~../rom/lib/utf8.tal
@@ -131,5 +189,6 @@ BRK
 ~../rom/lib/mem.tal
 ~../rom/lib/lines.tal
 ~../rom/lib/modal.tal
+~../rom/lib/normal.tal
 ~../vendor/tap/tap.tal
 ~../rom/vars.tal

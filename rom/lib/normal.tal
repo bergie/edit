@@ -1,0 +1,182 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( normal.tal — the Normal-mode key machine, called from modal-key with
+  the key on the stack. Digits accumulate ed/count; every other key
+  spends it via modal-count. Covers motions (h/j/k/l/0/$/G/Enter), the
+  enter-insert keys (i/a/I/A/o/O), deletes (x/X/D and the d operator's
+  linewise dd, count-aware), u undo, and the refresh helpers shared by
+  modal.tal. Stack contract: every branch drains the key before its
+  exit; edits go through modal-touch, pure motions through modal-moved. )
+
+( k^ -- : Normal mode. The mode copy was consumed by the dispatch. )
+@normal-key ( k^ -- )
+	POP
+	( capture the pending operator; every key other than 'd' clears it )
+	;edit/op LDA ;tmp/h STA
+	#00 ;edit/op STA
+	DUP #0d EQU ?&n-enter
+	DUP #24 EQU ?&n-dollar
+	DUP #30 GTH ?&n-digit-upper
+	( k <= '0': a bare 0 homes when no count is pending, else a digit )
+	;edit/count LDA2 #0000 EQU2 ?&n-home
+	!&n-digit
+	&n-digit-upper
+	DUP #39 GTH ?&n-not-digit
+	&n-digit
+		#30 SUB #00 SWP ;edit/count LDA2 #000a MUL2 ADD2 ;edit/count STA2
+		JMP2r
+	&n-not-digit
+	DUP #68 EQU ?&n-h
+	DUP #6c EQU ?&n-l
+	DUP #6a EQU ?&n-j
+	DUP #6b EQU ?&n-k
+	DUP #24 EQU ?&n-dollar
+	DUP #47 EQU ?&n-gG
+	DUP #69 EQU ?&n-i
+	DUP #61 EQU ?&n-a
+	DUP #49 EQU ?&n-I
+	DUP #41 EQU ?&n-A
+	DUP #6f EQU ?&n-o
+	DUP #4f EQU ?&n-O
+	DUP #64 EQU ?&n-d
+	DUP #44 EQU ?&n-D
+	DUP #58 EQU ?&n-X
+	DUP #78 EQU ?&n-x
+	DUP #75 EQU ?&n-u
+	( unmapped Normal keys fall through )
+	POP
+	JMP2r
+	&n-h POP modal-count
+		&h-loop DUP2 #0000 EQU2 ?&h-done
+		modal-cp-left #0001 SUB2 !&h-loop
+		&h-done POP2 !modal-moved
+	&n-l POP modal-count
+		&l-loop DUP2 #0000 EQU2 ?&l-done
+		modal-cp-right #0001 SUB2 !&l-loop
+		&l-done POP2 !modal-moved
+	&n-j POP ;line/cur LDA2 modal-count ADD2
+		lines-col-of INC2 lines-goto !modal-moved
+	&n-k POP ;line/cur LDA2 modal-count SUB2
+		lines-col-of INC2 lines-goto !modal-moved
+	&n-home POP ;line/cur LDA2 #0001 lines-goto !modal-moved
+	&n-dollar POP ;line/cur LDA2
+		;line/cur LDA2 lines-len INC2 lines-goto
+		modal-cp-left !modal-moved
+	&n-gG ;edit/count LDA2 #0000 EQU2 ?&g-eof
+		( count G: line = count, keeping the key for the shared tail )
+		lines-col-of INC2
+		#0000 ;edit/count STA2
+		lines-goto POP !modal-moved
+		&g-eof POP
+		;line/cnt LDA2 lines-col-of INC2 lines-goto !modal-moved
+	&n-i POP #01 ;edit/mode STA
+		#02 ;edit/dirty LDA ORA ;edit/dirty STA
+		JMP2r
+	&n-a POP modal-cp-right #01 ;edit/mode STA
+		#02 ;edit/dirty LDA ORA ;edit/dirty STA
+		JMP2r
+	&n-I POP ;line/cur LDA2 #0001 lines-goto
+		#01 ;edit/mode STA !modal-moved
+	&n-A POP ;line/cur LDA2
+		;line/cur LDA2 lines-len INC2 lines-goto
+		#01 ;edit/mode STA !modal-moved
+	&n-o POP ;line/cur LDA2
+		;line/cur LDA2 lines-len INC2 lines-goto
+		#0a gap-log-ins POP #01 ;edit/mode STA !modal-touch
+	&n-O POP ;line/cur LDA2 #0001 lines-goto
+		gap-cur #0a gap-log-ins POP gap-goto
+		#01 ;edit/mode STA !modal-touch
+	&n-x POP gap-log-del POP !modal-touch
+	&n-u POP gap-undo-apply POP !modal-touch
+	&n-d POP
+		( op 'd' pending ? linewise delete : arm the operator )
+		;tmp/h LDA #64 EQU ?&dd
+		#64 ;edit/op STA
+		JMP2r
+		&dd
+		#00 ;edit/op STA
+		( delete the count lines starting at the cursor line )
+		modal-count
+		;line/cur LDA2 ADD2 #0001 SUB2
+		DUP2 ;line/cnt LDA2 GTH2 ?&dd-eof
+		!&dd-end
+		&dd-eof POP2 ;line/cnt LDA2
+		&dd-end
+		lines-end
+		( one more byte when a newline follows the last deleted line )
+		DUP2 gap-len LTH2 ?&dd-nl
+		!&dd-have
+		&dd-nl
+		INC2
+		&dd-have
+		( start of the cursor line → record length, then delete )
+		;line/cur LDA2 lines-start
+		;tmp/b STA2
+		;tmp/b LDA2 SUB2
+		;tmp/b LDA2 SWP2
+		gap-log-del-at POP
+		( clamp the cursor into the shortened buffer; at the very end, step
+		  back onto the previous line's newline like Vim's dd on the last
+		  line — an empty buffer keeps the cursor at 0 )
+		gap-cur gap-len GTH2 ?&dd-clamp
+		gap-cur gap-len EQU2 ?&dd-atend
+		!modal-touch
+		&dd-atend
+		gap-len #0000 EQU2 ?modal-touch
+		modal-cp-left !modal-touch
+		&dd-clamp
+		gap-len gap-goto
+		!modal-touch
+	&n-enter POP ;line/cur LDA2 modal-count ADD2
+		lines-col-of INC2 lines-goto !modal-moved
+	&n-D POP
+		( delete from the cursor to the line end, newline excluded;
+		  a cursor resting on the newline deletes nothing )
+		gap-cur
+		;line/cur LDA2 lines-end
+		SWP2 SUB2
+		DUP2 #0000 EQU2 ?&D-done
+		gap-cur SWP2
+		gap-log-del-at POP
+		!modal-touch
+		&D-done POP2
+		JMP2r
+	&n-X POP gap-log-bs POP !modal-touch
+
+( -- : refresh after a cursor edit: rebuild, track the cursor line and
+  mark dirty 0x03 — redraw plus the unsaved flag exit refusal reads. )
+@modal-touch ( -- )
+	lines-rebuild
+	gap-cur lines-line-of ;line/cur STA2
+	#03 ;edit/dirty LDA ORA ;edit/dirty STA
+	JMP2r
+
+( -- : refresh after a pure motion: no rebuild needed. )
+@modal-moved ( -- )
+	gap-cur lines-line-of ;line/cur STA2
+	#02 ;edit/dirty LDA ORA ;edit/dirty STA
+	JMP2r
+
+( -- n* : the pending count, at least 1; clears it for the next command. )
+@modal-count ( -- n* )
+	;edit/count LDA2 DUP2 #0000 EQU2 ?&zero
+	#0000 ;edit/count STA2
+	JMP2r
+	&zero
+	POP2 #0001
+	JMP2r
+
+( -- : step one codepoint left, clamped at the buffer start. )
+@modal-cp-left ( -- )
+	;buf/gap-s LDA2 ;buf/base LDA2 EQU2 ?&ret
+	;buf/gap-s LDA2 ;buf/base LDA2 utf8-back
+	#00 SWP gap-step-left-n
+	&ret
+	JMP2r
+
+( -- : step one codepoint right, clamped at the buffer end. )
+@modal-cp-right ( -- )
+	;buf/gap-s LDA2 ;buf/end LDA2 EQU2 ?&ret
+	;buf/gap-s LDA2 ;buf/end LDA2 utf8-fwd
+	#00 SWP gap-step-right-n
+	&ret
+	JMP2r

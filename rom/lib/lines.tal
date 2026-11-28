@@ -14,8 +14,8 @@
 	gap-len ;tmp/a STA2
 	#0000 ;tmp/b STA2
 	&scan
-		( done when p >= length )
-		;tmp/a LDA2 ;tmp/b LDA2 LTH2 ?&done
+		( done when p >= len )
+		;tmp/a LDA2 ;tmp/b LDA2 GTH2 #00 EQU ?&done
 		( record when the byte at p is a newline, else advance )
 		;tmp/b LDA2 gap-peek #0a EQU ?&record
 		!&next
