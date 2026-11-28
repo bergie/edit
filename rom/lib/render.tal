@@ -45,6 +45,7 @@
 @render-body ( -- )
 	render-top-line ;tmp/c STA2
 	render-rows NIP ;tmp/h STA
+	gutter-w NIP ;tmp/k STA
 	#00 ;tmp/g STA
 	&row
 		( r >= rows ? done )
@@ -62,6 +63,23 @@
 			( y = tag-h + r * 16, in tmp/e )
 			;tmp/g LDA #00 SWP #40 SFT2 render-tag-h ADD2
 			;tmp/e STA2
+			( gutter number: absolute in insert mode, relative otherwise,
+			  with the cursor row showing its absolute line )
+			;tmp/c LDA2 ;tmp/g LDA #00 SWP ADD2
+			;edit/mode LDA #01 EQU ?&num-abs
+			DUP2
+			;line/cur LDA2 EQU2 ?&num-abs
+			DUP2 ;line/cur LDA2 LTH2 ?&num-below
+			;line/cur LDA2 SUB2
+			!&num-have
+			&num-below
+			;line/cur LDA2 SWP2 SUB2
+			!&num-have
+			&num-abs
+			&num-have
+			( right edge = gutter width minus the padding cell )
+			;tmp/k LDA #00 SWP #0008 SUB2
+			SWP2 render-num
 			( col counter in tmp/i )
 			#00 ;tmp/i STA
 			&char
@@ -72,7 +90,8 @@
 				( glyph: addr from atlas, x from col, y from row )
 				;FONT-BODY ;tmp/f LDA2 gap-peek gfx-glyph
 				.Screen/addr DEO2
-				;tmp/i LDA #00 SWP #30 SFT2 .Screen/x DEO2
+				;tmp/i LDA #00 SWP #30 SFT2
+				;tmp/k LDA #00 SWP ADD2 .Screen/x DEO2
 				;tmp/e LDA2 .Screen/y DEO2
 				#15 .Screen/auto DEO
 				;COLOR-INK LDA #40 ORA .Screen/sprite DEO
@@ -91,6 +110,32 @@
 				;tmp/g LDA INC ;tmp/g STA
 				!&row
 
+( x* n* -- : draw the decimal digits of n right-aligned ending at x,
+  on the foreground layer at the row y already in tmp/e. Uses tmp/d for
+  the remaining value and tmp/j for the glyph byte; neither is live in
+  the render-body loop at the call site. )
+@render-num ( x* n* -- )
+	;tmp/d STA2
+	&loop
+		;tmp/d LDA2 DUP2 #0000 EQU2 ?&done
+		( q = n / 10 becomes the next n ; d = n - q * 10 as a byte )
+		DUP2 #000a DIV2 ;tmp/d STA2
+		DUP2 ;tmp/d LDA2 #000a MUL2 SUB2 NIP
+		#30 ADD ;tmp/j STA
+		POP2
+		( draw the glyph one cell left, then slide the right edge )
+		#0008 SUB2 DUP2 .Screen/x DEO2
+		;tmp/e LDA2 .Screen/y DEO2
+		;tmp/j LDA #20 SUB #00 SWP #40 SFT2 ;FONT-BODY ADD2
+		.Screen/addr DEO2
+		#15 .Screen/auto DEO
+		;COLOR-INK LDA #40 ORA .Screen/sprite DEO
+		#00 .Screen/auto DEO
+		!&loop
+	&done
+	POP2 POP2
+	JMP2r
+
 ( -- : the body caret. Normal mode draws an inverted cell; insert mode a
   2px accent bar. Both sit on the foreground layer. )
 @render-cursor ( -- )
@@ -103,11 +148,14 @@
 	render-rows ;tmp/g LDA #00 SWP GTH2 ?&in-range
 	JMP2r
 	&in-range
+	( x in tmp/f, y in tmp/e — the gutter shifts the body columns )
+	gutter-w NIP ;tmp/k STA
 	( x in tmp/f, y in tmp/e )
 	( visual column of the caret within its line )
 	gap-cur DUP2 lines-line-of lines-start render-visual-col
 	NIP ;tmp/i STA
-	;tmp/i LDA #00 SWP #30 SFT2 ;tmp/f STA2
+	;tmp/i LDA #00 SWP #30 SFT2
+	;tmp/k LDA #00 SWP ADD2 ;tmp/f STA2
 	;tmp/g LDA #00 SWP #40 SFT2 render-tag-h ADD2 ;tmp/e STA2
 	( the caret shape by mode: normal = inverted cell, insert = 2px bar )
 	;edit/mode LDA #00 EQU ?&normal-caret

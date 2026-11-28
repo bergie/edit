@@ -41,6 +41,19 @@
 	;ROW-HEIGHT LDA #00 SWP DIV2
 	JMP2r
 
+( -- w* : gutter width in pixels: one 8px cell per decimal digit of the
+  last line number plus one padding cell, so two cells for an empty
+  buffer and five for 1000+ lines. )
+@gutter-w ( -- w* )
+	;line/cnt LDA2 #0001 SWP2
+	&loop
+		DUP2 #000a LTH2 ?&done
+		#000a DIV2 SWP2 INC2 SWP2
+		!&loop
+	&done
+	POP2 INC2 #30 SFT2
+	JMP2r
+
 ( -- L* : 1-based line number of the top visible line. )
 @render-top-line ( -- L* )
 	;view/top LDA2 lines-line-of
