@@ -142,17 +142,20 @@
 		JMP2r
 	&n-X POP gap-log-bs POP !modal-touch
 
-( -- : refresh after a cursor edit: rebuild, track the cursor line and
-  mark dirty 0x03 — redraw plus the unsaved flag exit refusal reads. )
+( -- : refresh after a cursor edit: rebuild, track the cursor line,
+  scroll the viewport to the cursor and mark dirty 0x03 — redraw plus
+  the unsaved flag exit refusal reads. )
 @modal-touch ( -- )
 	lines-rebuild
 	gap-cur lines-line-of ;line/cur STA2
+	view-follow
 	#03 ;edit/dirty LDA ORA ;edit/dirty STA
 	JMP2r
 
 ( -- : refresh after a pure motion: no rebuild needed. )
 @modal-moved ( -- )
 	gap-cur lines-line-of ;line/cur STA2
+	view-follow
 	#02 ;edit/dirty LDA ORA ;edit/dirty STA
 	JMP2r
 

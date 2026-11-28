@@ -200,16 +200,14 @@
 @tag-status ( msg* len* -- )
 	;tmp/e STA2
 	;tmp/d STA2
-	( clamp n to 31 )
+	( clamp to 31 )
 	;tmp/e LDA2 #001f GTH2 ?&status-cap
 	!&status-have
 	&status-cap
 	#001f ;tmp/e STA2
-	&status-have
-	;tmp/e INC LDA ;tmp/h STA
+	&status-have	;tmp/e INC LDA ;tmp/h STA
 	;status ;tmp/d LDA2 ;tmp/e LDA2 mem-cpy
 	#00 ;status ;tmp/h LDA #00 SWP ADD2 STA JMP2r
 
-( -- : clear the status text. )
 @tag-clear-status ( -- )
 	#00 ;status STA JMP2r

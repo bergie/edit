@@ -82,3 +82,22 @@
 	&done
 	;tmp/c LDA2
 	JMP2r
+
+( -- : scroll view/top so the cursor line stays inside the viewport —
+  the document follows the cursor. Mouse-wheel scrolling (§6.2 rule 10)
+  bypasses this and may leave the cursor off-screen. )
+@view-follow ( -- )
+	render-rows
+	;line/cur LDA2 render-top-line SUB2
+	DUP2 #8000 AND2 POP ?&up
+	SWP2 LTH2 #00 EQU ?&down
+	( the cursor row is inside the viewport )
+	JMP2r
+	&up
+	POP2 POP2
+	;line/cur LDA2 lines-start ;view/top STA2
+	JMP2r
+	&down
+	;line/cur LDA2 render-rows #0001 SUB2 SUB2
+	lines-start ;view/top STA2
+	JMP2r

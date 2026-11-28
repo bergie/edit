@@ -9,7 +9,7 @@
 
 |0100
 	tap-init
-	#0030 tap-plan
+	#0036 tap-plan
 
 	( ESC clears focus/mode/count from anywhere )
 	m-reset #01 ;edit/focus STA #01 ;edit/mode STA
@@ -123,11 +123,35 @@
 		gap-len #00 SWP #0006 ;mo-X-len tap-is
 		;line/cnt LDA2 #0001 ;mo-X-cnt tap-is
 
+	( the viewport follows the cursor: 14 visible rows at 320x240.
+	  Buffer: 16 lines "l1".."l16", each newline-terminated. )
+	gap-init ;s-lines #0037 gap-load POP lines-rebuild
+	#0000 gap-goto #0001 ;line/cur STA2
+	#0000 ;view/top STA2
+	( 14j: cursor to line 15, one past the bottom row -> scroll to top 2 )
+	#31 modal-key #34 modal-key #6a modal-key
+		;line/cur LDA2 #000f ;mo-vf-j tap-is
+		;view/top LDA2 #0002 lines-start SUB2 #0000 ;mo-vf-top tap-is
+	( one k: cursor 14, still on-screen, no scroll )
+	#6b modal-key
+		;line/cur LDA2 #000e ;mo-vf-k tap-is
+		;view/top LDA2 #0002 lines-start SUB2 #0000 ;mo-vf-k-top tap-is
+	( 13k: cursor to line 1, above the top row -> scroll to top 1 )
+	#31 modal-key #33 modal-key #6b modal-key
+		;line/cur LDA2 #0001 ;mo-vf-k2 tap-is
+		;view/top LDA2 #0000 ;mo-vf-up tap-is
+	( G: last line, row 14 -> scroll so it sits on the bottom row )
+	#47 modal-key
+		;line/cur LDA2 #0010 ;mo-vf-G tap-is
+		;view/top LDA2 #0003 lines-start SUB2 #0000 ;mo-vf-G-top tap-is
+
 	tap-done
 BRK
 
 ( reset helper: fresh buffer "hä\nxy\n", cursor at 0, Normal body )
 @m-reset ( -- )
+	#0140 ;sys/w STA2
+	#00f0 ;sys/h STA2
 	gap-init ;s-buf #0007 gap-load POP lines-rebuild
 	#0000 gap-goto #0001 ;line/cur STA2
 	#00 ;edit/mode STA #00 ;edit/focus STA
@@ -135,6 +159,7 @@ BRK
 	JMP2r
 
 @s-buf "h c3 a4 0a "x "y 0a
+@s-lines "l1 0a "l2 0a "l3 0a "l4 0a "l5 0a "l6 0a "l7 0a "l8 0a "l9 0a "l10 0a "l11 0a "l12 0a "l13 0a "l14 0a "l15 0a "l16 0a
 @mo-esc-mode "esc-mode 00
 @mo-esc-focus "esc-focus 00
 @mo-esc-count "esc-count 00
@@ -183,6 +208,14 @@ BRK
 @mo-dx-op "dx-op 00
 @mo-X-len "X-len 00
 @mo-X-cnt "X-cnt 00
+@mo-vf-j "vf-j 00
+@mo-vf-top "vf-top 00
+@mo-vf-k "vf-k 00
+@mo-vf-k-top "vf-k-top 00
+@mo-vf-k2 "vf-k2 00
+@mo-vf-up "vf-up 00
+@mo-vf-G "vf-G 00
+@mo-vf-G-top "vf-G-top 00
 
 ~../rom/lib/gap.tal
 ~../rom/lib/gaplog.tal
@@ -193,5 +226,6 @@ BRK
 ~../rom/lib/modal.tal
 ~../rom/lib/normal.tal
 ~../rom/lib/host.tal
+~../rom/lib/layout.tal
 ~../vendor/tap/tap.tal
 ~../rom/vars.tal
