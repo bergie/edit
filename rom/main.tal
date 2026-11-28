@@ -1,0 +1,24 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( main.tal — edit.rom entry: Varvara vectors and reset.
+  Spec: SPEC.md (version 100K). The register file (rom/vars.tal) is placed at
+  0x2f00 instead of the spec's zero page, which is the Varvara device page. )
+
+|00 @System &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|10 @Console &vector $2 &read $5 &type $1 &write $1 &error $1
+|20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
+|80 @Controller &vector $2 &button $1 &key $1
+|90 @Mouse &vector $2 &x $2 &y $2 &state $1 &pad $3 &scrollx $2 &scrolly $2
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|b0 @File2 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+
+|0100
+
+;meta #06 DEO2
+@on-reset ( -> )
+	BRK
+
+@meta $1
+	"Edit 0a "Modal 20 "text 20 "editor 20 "for 20 "Volvelle 00
+	01 56 0050
+
+~vars.tal

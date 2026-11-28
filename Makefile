@@ -1,0 +1,44 @@
+# edit.rom — Volvelle text editor (SPEC.md, version 100K)
+#
+# Assembles rom/main.tal into rom/edit.rom. Prefers the reference `uxnasm`
+# binary when installed; falls back to the JS assembler from the pi-uxn dev
+# tooling (dev machine only — the committed .rom is the shipped artifact).
+
+UXNASM ?= $(shell command -v uxnasm 2>/dev/null)
+PIUXN  ?= $(HOME)/.pi/agent/npm/node_modules/@meri-imperiumi/pi-uxn/src/runner.js
+PIUXNASM ?= $(HOME)/.pi/agent/npm/node_modules/@meri-imperiumi/pi-uxn/src/assembler.js
+export PIUXN PIUXNASM
+
+TALS := $(wildcard rom/*.tal) $(wildcard rom/lib/*.tal)
+ROM  := rom/edit.rom
+
+ifeq ($(UXNASM),)
+ASSEMBLE_TO = node --input-type=module -e 'const {assemble} = await import(process.env.PIUXNASM); const r = await assemble("rom/main.tal", {outPath: process.argv[1]}); if (!r.ok) { for (const e of r.errors) console.error(e.file + ":" + e.line + " " + e.message); process.exit(1); }' $(1)
+else
+ASSEMBLE_TO = $(UXNASM) rom/main.tal $(1)
+endif
+
+all: rom
+
+rom: $(ROM)
+
+$(ROM): $(TALS)
+	$(call ASSEMBLE_TO,$@)
+
+# Re-assemble and compare against the committed ROM.
+check:
+	@mkdir -p build
+	@$(call ASSEMBLE_TO,build/edit.check.rom)
+	@cmp -s build/edit.check.rom $(ROM) && echo "ROM up to date" || { echo "$(ROM) out of date — run make rom and commit"; exit 1; }
+
+# Assemble and run every TAP test rom via the pi-uxn dev tooling.
+test:
+	@node --input-type=module -e 'const {runTests} = await import(process.env.PIUXN); for (const f of process.argv.slice(1)) { const r = await runTests(f); if (!r.ok) { console.error("FAIL " + f); if (r.lintBlock) console.error(r.lintBlock); if (r.failure) console.error(r.failure); if (r.output) console.error(r.output); process.exitCode = 1; } else { console.log("PASS " + f + " (" + r.assertions + " ok, " + r.cycles + " cycles)"); } }' $(wildcard test/*-test.tal)
+
+lint:
+	@node --input-type=module -e 'const {lintPass} = await import(process.env.PIUXN); for (const f of process.argv.slice(1)) { const r = await lintPass(f); if (r.fatal) { console.error(r.report); process.exitCode = 1; } }' $(TALS)
+
+clean:
+	rm -rf build
+
+.PHONY: all rom check test lint clean

@@ -1,0 +1,32 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( vars.tal — edit.rom register file.
+  Spec SPEC.md §2.1 places this register map in the zero page (0x0000-0x00ff),
+  but in Varvara that region is the device page (System/Console/Screen/
+  Controller/Mouse/File registers are memory-mapped over it), so using it for
+  variables would clobber live device registers. Deviation from spec: the
+  register file lives at fixed RAM 0x2f00 with identical symbols and sizes;
+  the register file symbol is @edit (spec: @ed) since `ed` parses as a hex
+  token. Multi-byte values are big-endian shorts, per spec §2. )
+
+|2f00
+
+@buf $2 &base &gap-s &gap-e &end
+@sel $2 &anchor
+@view $2 &top &row $1 &col $1
+@edit $1 &mode &focus &dirty &flags &count $2 &op $1 &reg $1 &saved-mode $1
+@ptr $2 &down-x $2 &down-y $2 &prev $1 &hold $1 &gesture $1
+@tag $2 &len $2 &cur $2
+@line $2 &cnt $2 &cur $2
+@undo $2 &head $2 &tail $2
+@sys $2 &w $2 &h $2 &tier $1 &poll $1
+@tmp $10
+
+( -- constants -- )
+
+@GAP-BASE $2 00 54
+@GAP-END $2 fe ff
+@UNDO-RING $2 00 40
+@UNDO-RING-END $2 00 48
+@TAG-BUF $2 00 50
+@PATH-BUF $2 00 51
+@IO-BUF $2 00 52
