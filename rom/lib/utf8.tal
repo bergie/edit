@@ -1,0 +1,58 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( utf8.tal — UTF-8 sequence length helpers for edit.rom. Spec §3.2.
+  Uses tmp/ as leaf scratch (tmp/a..tmp/f; not preserved across JSR2, which
+  these routines must not rely on anyway — they make no JSR calls). )
+
+( b^ -- n^ : length of the UTF-8 sequence starting with leading byte b.
+  Continuation bytes and invalid starts (0xf8-0xff) count as 1 (error
+  recovery, spec §3.2). )
+@utf8-len ( b^ -- n^ )
+	DUP #05 SFT #06 EQU ?&two      ( 0xc0-0xdf )
+	DUP #04 SFT #0e EQU ?&three    ( 0xe0-0xef )
+	DUP #03 SFT #1e EQU ?&four     ( 0xf0-0xf7 )
+	POP #01 JMP2r
+	&two POP #02 JMP2r
+	&three POP #03 JMP2r
+	&four POP #04 JMP2r
+
+( p* base* -- n^ : number of bytes a left-step across cursor position p
+  must cross, i.e. how many bytes precede the cursor as one UTF-8 unit.
+  Implements the spec's Step Left rule: repeat while the boundary byte is a
+  continuation, bounded by base (never scans below it) and by 4 total. )
+@utf8-back ( p* base* -- n^ )
+	;tmp/a STA2
+	;tmp/b STA2
+	#00 ;tmp/c STA                 ( n = 0 )
+	&loop
+		( p - n > base ? )
+		;tmp/b LDA2 ;tmp/c LDA #00 SWP SUB2
+		;tmp/a LDA2 GTH2 ?&step
+		!&done
+		&step
+		( n++ )
+		;tmp/c LDA INC ;tmp/c STA
+		( [p - n] is a continuation byte? then keep scanning )
+		;tmp/b LDA2 ;tmp/c LDA #00 SWP SUB2
+		LDA #c0 AND #80 EQU ?&loop
+		!&done
+	&done
+	;tmp/c LDA
+	JMP2r
+
+( p* end* -- n^ : length of the codepoint starting at p, clamped so it
+  never runs past end. Spec §3.2 cur-right/del. )
+@utf8-fwd ( p* end* -- n^ )
+	;tmp/d STA2
+	;tmp/e STA2
+	( len = utf8-len([p]) as short )
+	;tmp/e LDA2 LDA utf8-len #00 SWP
+	( avail = end - p )
+	;tmp/d LDA2 ;tmp/e LDA2 SUB2
+	OVR2 OVR2 LTH2 ?&keep-len      ( len < avail ? )
+	SWP2 POP2                       ( min = avail )
+	!&out
+	&keep-len
+	POP2                            ( min = len )
+	&out
+	NIP
+	JMP2r

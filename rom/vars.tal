@@ -19,7 +19,7 @@
 @line $2 &cnt $2 &cur $2
 @undo $2 &head $2 &tail $2
 @sys $2 &w $2 &h $2 &tier $1 &poll $1
-@tmp $10
+@tmp &a $2 &b $2 &c $1 &d $2 &e $2 &f $2 &g $1 &h $1 &i $1 &j $1
 
 ( -- constants -- )
 

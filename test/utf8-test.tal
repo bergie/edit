@@ -1,0 +1,78 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( utf8-test.tal — TAP tests for rom/lib/utf8.tal (spec §3.2, §8.1). )
+
+|0100
+	tap-init
+	#0014 tap-plan
+
+	( utf8-len: leading byte classes )
+	#41 utf8-len #00 SWP #0001 ;m-len-ascii tap-is
+	#c3 utf8-len #00 SWP #0002 ;m-len-2byte tap-is
+	#e2 utf8-len #00 SWP #0003 ;m-len-3byte tap-is
+	#f0 utf8-len #00 SWP #0004 ;m-len-4byte tap-is
+	( continuation and invalid starts recover as 1, spec §3.2 )
+	#80 utf8-len #00 SWP #0001 ;m-len-cont tap-is
+	#ff utf8-len #00 SWP #0001 ;m-len-invalid tap-is
+	#7f utf8-len #00 SWP #0001 ;m-len-7f tap-is
+
+	( utf8-back: length of the codepoint before the cursor at p )
+	;d-ascii INC2 ;d-ascii utf8-back #00 SWP #0001 ;m-back-ascii tap-is
+	;d-2byte INC2 INC2 ;d-2byte utf8-back #00 SWP #0002 ;m-back-2byte tap-is
+	;d-3byte INC2 INC2 INC2 ;d-3byte utf8-back #00 SWP #0003 ;m-back-3byte tap-is
+	;d-4byte INC2 INC2 INC2 INC2 ;d-4byte utf8-back #00 SWP #0004 ;m-back-4byte tap-is
+	( bounded by base: lone continuation at base counts as 1 )
+	;d-lone-cont INC2 ;d-lone-cont utf8-back #00 SWP #0001 ;m-back-bound tap-is
+	( ASCII before cursor is its own 1-byte unit )
+	;d-dangling INC2 ;d-dangling utf8-back #00 SWP #0001 ;m-back-ascii2 tap-is
+
+	( utf8-fwd: forward length with end clamp )
+	;d-ascii ;d-ascii INC2 INC2 utf8-fwd #00 SWP #0001 ;m-fwd-ascii tap-is
+	;d-2byte ;d-2byte INC2 INC2 INC2 utf8-fwd #00 SWP #0002 ;m-fwd-2byte tap-is
+	;d-3byte ;d-3byte INC2 INC2 INC2 INC2 utf8-fwd #00 SWP #0003 ;m-fwd-3byte tap-is
+	;d-4byte ;d-4byte INC2 INC2 INC2 INC2 INC2 utf8-fwd #00 SWP #0004 ;m-fwd-4byte tap-is
+	( clamp at end: 3-byte seq with less room )
+	;d-3byte ;d-3byte INC2 INC2 utf8-fwd #00 SWP #0002 ;m-fwd-clamp2 tap-is
+	;d-3byte ;d-3byte INC2 utf8-fwd #00 SWP #0001 ;m-fwd-clamp1 tap-is
+	( continuation as forward start recovers as 1 )
+	;d-lone-cont ;d-lone-cont INC2 INC2 utf8-fwd #00 SWP #0001 ;m-fwd-cont tap-is
+	( no room: end == p gives 0 )
+	;d-ascii ;d-ascii utf8-fwd #00 SWP #0000 ;m-fwd-no-room tap-is
+
+	tap-done
+	BRK
+
+( test data: sequences whose cursor (p) sits before the byte following the
+  multi-byte sequence )
+@d-ascii 58 59 00          ( "XY" — cursor before 'Y' )
+@d-2byte c3 a4 58 00       ( "äX" — cursor before X )
+@d-3byte e2 80 94 58 00    ( "—X" — cursor before X )
+@d-4byte f0 9f 9a 80 58 00 ( "🚀X" — cursor before X )
+@d-lone-cont 80 58 00      ( lone continuation at base )
+@d-dangling c3 58 58 00    ( dangling lead, then ASCII )
+
+( messages )
+@m-len-ascii "len-ascii 00
+@m-len-2byte "len-2byte 00
+@m-len-3byte "len-3byte 00
+@m-len-4byte "len-4byte 00
+@m-len-cont "len-cont-as-1 00
+@m-len-invalid "len-invalid-as-1 00
+@m-len-7f "len-7f-ascii 00
+@m-back-ascii "back-ascii-1 00
+@m-back-2byte "back-2byte 00
+@m-back-3byte "back-3byte 00
+@m-back-4byte "back-4byte 00
+@m-back-bound "back-base-bound 00
+@m-back-ascii2 "back-after-ascii 00
+@m-fwd-ascii "fwd-ascii-1 00
+@m-fwd-2byte "fwd-2byte 00
+@m-fwd-3byte "fwd-3byte 00
+@m-fwd-4byte "fwd-4byte 00
+@m-fwd-clamp2 "fwd-clamp-2 00
+@m-fwd-clamp1 "fwd-clamp-1 00
+@m-fwd-cont "fwd-cont-as-1 00
+@m-fwd-no-room "fwd-no-room 00
+
+~../rom/lib/utf8.tal
+~../vendor/tap/tap.tal
+~../rom/vars.tal

@@ -1,0 +1,10 @@
+[
+  {
+    "name": "tap",
+    "version": "1.0.0",
+    "license": "EUPL-1.2",
+    "source": "pi-uxn harness tal/tap.tal",
+    "sha256": "4796b570d18131be9458c2794eb7247c4adc92bd41d029a57e16c6903693816f",
+    "justification": "TAP assertion library for headless Uxntal tests; EUPL-1.2 compatible"
+  }
+]
