@@ -2,3 +2,6 @@
 
 ## [Unreleased]
 - Project skeleton: Makefile build, ROM metadata header, register file at 0x2f00 (SPEC §2.1 deviation: Varvara device page occupies 0x0000-0x00ff).
+- utf8.tal: sequence-length helpers (leading-byte classes, bounded back-scan, end-clamped forward length) with TAP tests.
+- undo.tal: doubly-framed LIFO undo ring with wrap fillers, capacity eviction, INS/DEL records, undo-peek, and INS coalescing for contiguous single-byte inserts (spec §3.3).
+- gap.tal: UTF-8 gap buffer — invariants, gap moves, UTF-8-atomic insert/backspace/delete, goto, peek, bulk load, and undo-apply round-trips (spec §3.1-3.3). 30 gap + 21 utf8 TAP assertions green, no stack leaks.
