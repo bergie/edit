@@ -1,0 +1,35 @@
+|0100
+	gap-init
+	;s-abae #0004 gap-load POP
+	#58 gap-log-ins POP
+	#59 gap-log-ins POP
+	gap-len #00 SWP #0006 ;m-len-xy tap-is
+	( state after the two coalesced inserts )
+	;undo/head LDA2 #0009 ;m-head tap-is
+	;undo/tail LDA2 #0000 ;m-tail tap-is
+	undo-peek #00 SWP #0001 ;m-peek tap-is
+	;rec/type LDA #00 SWP #0001 ;m-type tap-is
+	;rec/off LDA2 #0004 ;m-off tap-is
+	;rec/len LDA2 #0002 ;m-len tap-is
+	gap-undo-apply #00 SWP #0001 ;m-apply tap-is
+	gap-len #00 SWP #0004 ;m-len2 tap-is
+	gap-cur #0004 ;m-cur tap-is
+	tap-done
+	BRK
+
+@s-abae 61 62 c3 a4 00
+@m-len-xy "len-xy 00
+@m-head "head 00
+@m-tail "tail 00
+@m-peek "peek 00
+@m-type "type 00
+@m-off "off 00
+@m-len "len 00
+@m-apply "apply 00
+@m-len2 "len2 00
+@m-cur "cur 00
+
+~../rom/lib/gap.tal
+~../rom/lib/utf8.tal
+~../vendor/tap/tap.tal
+~../rom/vars.tal

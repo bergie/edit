@@ -1,0 +1,199 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( undo.tal — doubly-framed undo ring, 0x4000..0x47ff. Spec §3.3.
+  Record: [type:1][off:2][len:2][payload:len][len:2]; type 1 = INS
+  (undo deletes len bytes at off), 2 = DEL (undo reinserts payload at off).
+  0x00 bytes are wrap filler. Payload length is capped below 0x100 so the
+  low byte of the trailing length frame is never 0x00, which makes the
+  filler-skipping in undo-peek unambiguous.
+  Pure ring mechanics: no gap-buffer calls. Scratch: rec/, tmp/e..tmp/h. )
+
+@UNDO-INS 01
+@UNDO-DEL 02
+
+( -- )
+@undo-init ( -- )
+	#0000 ;undo/head STA2
+	#0000 ;undo/tail STA2
+	JMP2r
+
+( type^ off* n* src* -- ok^ : append a record copying n bytes from src.
+  Drops oldest records when the ring is full. Returns 0 only when the
+  record cannot fit a fresh ring. )
+@undo-push ( type^ off* n* src* -- ok^ )
+	;rec/src STA2
+	;rec/len STA2
+	;rec/off STA2
+	;rec/type STA
+	( size = 7 + len ; reject anything a fresh ring cannot hold )
+	;rec/len LDA2 #0007 ADD2 ;tmp/f STA2
+	;tmp/f LDA2 #07ff GTH2 ?&toobig
+	( wrap: head + size > 0x800 -> fill [head, 0x800) with filler, head = 0 )
+	;undo/head LDA2 ;tmp/f LDA2 ADD2 #0800 GTH2 ?&wrap
+	!&after-wrap
+	&wrap
+		&fill
+			;undo/head LDA2 #0800 EQU2 ?&fill-done
+			#00 ;UNDO-RING LDA2 ;undo/head LDA2 ADD2 STA
+			;undo/head LDA2 INC2 ;undo/head STA2
+			!&fill
+		&fill-done
+		#0000 ;undo/head STA2
+	&after-wrap
+	( collision: while tail > head and size > tail - head, drop old records )
+	&coll
+		;undo/tail LDA2 ;undo/head LDA2 GTH2 ?&coll-wrapped
+		!&coll-done
+		&coll-wrapped
+		( delta = tail - head ; advance while size > delta )
+		;tmp/f LDA2 ;undo/tail LDA2 ;undo/head LDA2 SUB2 GTH2 ?&coll-advance
+		!&coll-done
+		&coll-advance
+		undo-advance-tail
+		!&coll
+	&coll-done
+	( write the record at r0 = RING + head )
+	;UNDO-RING LDA2 ;undo/head LDA2 ADD2 ;rec/start STA2
+	;rec/type LDA ;rec/start LDA2 STA
+	;rec/off LDA2 ;rec/start LDA2 INC2 STA2
+	;rec/len LDA2 ;rec/start LDA2 #0003 ADD2 STA2
+	( payload: rec/len bytes from rec/src to r0+5 )
+	;rec/start LDA2 #0005 ADD2 ;rec/src LDA2 undo-copy-payload
+	( trailing length frame at r0 + size - 2 )
+	;rec/len LDA2 ;rec/start LDA2 ;tmp/f LDA2 #0002 SUB2 ADD2 STA2
+	( head += size )
+	;undo/head LDA2 ;tmp/f LDA2 ADD2 ;undo/head STA2
+	#01 JMP2r
+	&toobig
+	#00 JMP2r
+
+( type^ off* n* src* -- ok^ : like undo-push, but coalesces with a previous
+  INS record when this insert is contiguous with it and the combined
+  payload stays within the 64-byte limit, spec §3.3. )
+@undo-push-ins-cont ( off* n* src* -- ok^ )
+	( args live in tmp/a (src), tmp/f (n), tmp/b (off): slots untouched )
+	( by undo-peek (tmp/d) and undo-copy-payload (tmp/d..tmp/e) )
+	;tmp/a STA2
+	;tmp/f STA2
+	;tmp/b STA2
+	undo-peek ?&last-have
+	!&fresh
+	&last-have
+	( coalesce when: INS, contiguous, within the limit, and the extended
+	  trailing frame still ends at or before the ring end )
+	;rec/type LDA #01 EQU ?&is-ins
+	!&fresh
+	&is-ins
+	;rec/off LDA2 ;rec/len LDA2 ADD2 ;tmp/b LDA2 EQU2 ?&contig
+	!&fresh
+	&contig
+	( combined len <= 64 ? )
+	;rec/len LDA2 ;tmp/f LDA2 ADD2 #0040 GTH2 #00 EQU ?&within
+	!&fresh
+	&within
+	( extend only when head + n still ends at or before the ring end )
+	;undo/head LDA2 ;tmp/f LDA2 ADD2 #0800 GTH2 ?&fresh
+	( extend: the new bytes overwrite the old trailing frame and continue )
+	;rec/len LDA2 STH2
+	;tmp/f LDA2 ;rec/len STA2
+	;UNDO-RING LDA2 ;undo/head LDA2 #0002 SUB2 ADD2 ;tmp/a LDA2 undo-copy-payload
+	STH2r ;tmp/f LDA2 ADD2 ;rec/len STA2
+	( trailing frame at RING + head + n - 2 )
+	;rec/len LDA2 ;UNDO-RING LDA2 ;undo/head LDA2 ;tmp/f LDA2 ADD2 #0002 SUB2 ADD2 STA2
+	( leading len frame at RING + rec/start + 3 )
+	;rec/len LDA2 ;UNDO-RING LDA2 ;rec/start LDA2 #0003 ADD2 ADD2 STA2
+	( head += n )
+	;undo/head LDA2 ;tmp/f LDA2 ADD2 ;undo/head STA2
+	#01 JMP2r
+	&fresh
+	#01 ;tmp/b LDA2 ;tmp/f LDA2 ;tmp/a LDA2 undo-push
+	JMP2r
+
+( -- ok^ : fill rec/ with the newest record without applying it. prev is
+  a ring OFFSET in [0, 0x800); all reads go through RING+prev. Returns 0
+  when the ring is empty; a corrupt frame resets the ring. )
+@undo-peek ( -- ok^ )
+	( empty when head == tail )
+	;undo/head LDA2 ;undo/tail LDA2 EQU2 ?&fail
+	( prev = head == 0 ? 0x800 : head )
+	;undo/head LDA2 DUP2 #0000 EQU2 ?&prev-800
+	!&prev-have
+	&prev-800
+	POP2
+	#0800
+	&prev-have
+	;tmp/d STA2
+	( skip wrap fillers backward; prev == 0 means all filler )
+	&skip
+		;tmp/d LDA2 #0000 EQU2 ?&fail
+		;UNDO-RING LDA2 ;tmp/d LDA2 #0001 SUB2 ADD2 LDA ?&skip-done
+		;tmp/d LDA2 #0001 SUB2 ;tmp/d STA2
+		!&skip
+	&skip-done
+	( trailing length frame at [prev-2, prev) )
+	;UNDO-RING LDA2 ;tmp/d LDA2 #0002 SUB2 ADD2 LDA2
+	( len must be below 0x100 so the low frame byte is nonzero )
+	DUP2 #0100 LTH2 ?&len-ok
+	POP2
+	!&reset
+	&len-ok
+	( start = prev - 7 - len, must stay within the ring )
+	#0007 ADD2 ;tmp/d LDA2 SWP2 SUB2
+	DUP2 #0000 LTH2 ?&start-corrupt
+	;rec/start STA2
+	( type must be INS or DEL )
+	;UNDO-RING LDA2 ;rec/start LDA2 ADD2 LDA
+	DUP #01 EQU SWP #02 EQU ORA ?&type-ok
+	!&reset
+	&type-ok
+	;UNDO-RING LDA2 ;rec/start LDA2 ADD2 LDA ;rec/type STA
+	( off = mem[RING + start + 1] )
+	;UNDO-RING LDA2 ;rec/start LDA2 INC2 ADD2 LDA2 ;rec/off STA2
+	( len = mem[RING + start + 3] )
+	;UNDO-RING LDA2 ;rec/start LDA2 INC2 INC2 INC2 ADD2 LDA2 ;rec/len STA2
+	( src = RING + start + 5 )
+	;UNDO-RING LDA2 ;rec/start LDA2 #0005 ADD2 ADD2 ;rec/src STA2
+	#01 JMP2r
+	&start-corrupt
+	POP2
+	!&reset
+	&reset
+	#0000 ;undo/head STA2
+	#0000 ;undo/tail STA2
+	#00
+	JMP2r
+	&fail
+	#00 JMP2r
+
+( -- : advance the tail past the record (or filler) it sits on. )
+@undo-advance-tail ( -- )
+	;UNDO-RING LDA2 ;undo/tail LDA2 ADD2 LDA ?&real
+	#0000 ;undo/tail STA2
+	!&ret
+	&real
+	( size = 7 + len )
+	;UNDO-RING LDA2 ;undo/tail LDA2 ADD2 INC2 INC2 INC2 LDA2
+	#0007 ADD2 ;undo/tail LDA2 ADD2
+	DUP2 #0800 EQU2 ?&norm
+	;undo/tail STA2
+	!&ret
+	&norm
+	POP2
+	#0000 ;undo/tail STA2
+	&ret
+	JMP2r
+
+( dst* src* -- : copy rec/len bytes from src to dst, forward. )
+@undo-copy-payload ( dst* src* -- )
+	;tmp/e STA2
+	;tmp/d STA2
+	#00 ;tmp/h STA
+	&loop
+		;tmp/h LDA ;rec/len INC LDA EQU ?&done
+		( mem[dst + i] = mem[src + i] )
+		;tmp/e LDA2 ;tmp/h LDA #00 SWP ADD2 LDA
+		;tmp/d LDA2 ;tmp/h LDA #00 SWP ADD2
+		STA
+		;tmp/h LDA INC ;tmp/h STA
+		!&loop
+	&done
+	JMP2r

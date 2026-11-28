@@ -1,0 +1,33 @@
+|0100
+	gap-init
+	;s-abae #0004 gap-load POP
+	#58 gap-log-ins POP
+	#59 gap-ins POP
+	( after X: head should be 8; after Y raw: gs = 5406 )
+	;undo/head LDA2 #0008 ;m-head1 tap-is
+	( now push the Y record with coalescing: off=5, n=1, src=0x5405 )
+	#0005 #0001 #5405 undo-push-ins-cont #00 SWP ;m-cont tap-is
+	;undo/head LDA2 #0009 ;m-head2 tap-is
+	( record: [01, 00 04, 00 02, 58, 59, 00 02] )
+	;UNDO-RING LDA2 LDA #00 SWP #0001 ;m-r0 tap-is
+	;UNDO-RING LDA2 INC2 INC2 LDA #00 SWP #0004 ;m-offlo tap-is
+	;UNDO-RING LDA2 INC2 INC2 INC2 INC2 LDA #00 SWP #0002 ;m-lenlo tap-is
+	;UNDO-RING LDA2 INC2 INC2 INC2 INC2 INC2 LDA #00 SWP #0058 ;m-p0 tap-is
+	;UNDO-RING LDA2 INC2 INC2 INC2 INC2 INC2 INC2 LDA #00 SWP #0059 ;m-p1 tap-is
+	tap-done
+	BRK
+
+@s-abae 61 62 c3 a4 00
+@m-head1 "head1 00
+@m-cont "cont 00
+@m-head2 "head2 00
+@m-r0 "r0 00
+@m-offlo "offlo 00
+@m-lenlo "lenlo 00
+@m-p0 "p0 00
+@m-p1 "p1 00
+
+~../rom/lib/gap.tal
+~../rom/lib/utf8.tal
+~../vendor/tap/tap.tal
+~../rom/vars.tal

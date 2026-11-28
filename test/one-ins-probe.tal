@@ -1,0 +1,14 @@
+|0100
+	gap-init
+	#58 gap-log-ins POP
+	( halt here; ROM-side probe state below )
+	;undo/head LDA2 #0008 ;m-head tap-is
+	tap-done
+	BRK
+
+@m-head "head 00
+
+~../rom/lib/gap.tal
+~../rom/lib/utf8.tal
+~../vendor/tap/tap.tal
+~../rom/vars.tal

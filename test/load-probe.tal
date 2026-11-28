@@ -1,0 +1,22 @@
+|0100
+	gap-init
+	;s-abae #0004 gap-load #00 SWP #0001 ;m-load tap-is
+	gap-len #00 SWP #0004 ;m-len tap-is
+	gap-cur #0004 ;m-cur tap-is
+	;buf/gap-s LDA2 #5404 ;m-gs tap-is
+	;buf/gap-e LDA2 #fffe ;m-ge tap-is
+	tap-done
+	BRK
+
+( probe: load and state dump )
+@s-abae 61 62 c3 a4 00
+@m-load "load 00
+@m-len "len 00
+@m-cur "cur 00
+@m-gs "gs 00
+@m-ge "ge 00
+
+~../rom/lib/gap.tal
+~../rom/lib/utf8.tal
+~../vendor/tap/tap.tal
+~../rom/vars.tal

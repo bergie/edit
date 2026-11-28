@@ -1,0 +1,37 @@
+|0100
+	( push INS record: off=4, len=2, payload "XY" at 0x5400 )
+	;UNDO-INS LDA #0004 #0002 ;s-xy undo-push #00 SWP #0001 ;m-push tap-is
+	;undo/head LDA2 #0009 ;m-head tap-is
+	;undo/tail LDA2 #0000 ;m-tail tap-is
+	( record bytes )
+	;UNDO-RING LDA2 LDA #00 SWP #0001 ;m-r0 tap-is
+	;UNDO-RING LDA2 INC2 LDA #00 SWP #0000 ;m-r1 tap-is
+	;UNDO-RING LDA2 INC2 INC2 LDA #00 SWP #0004 ;m-r2 tap-is
+	;UNDO-RING LDA2 INC2 INC2 INC2 LDA #00 SWP #0000 ;m-r3 tap-is
+	;UNDO-RING LDA2 INC2 INC2 INC2 INC2 LDA #00 SWP #0002 ;m-r4 tap-is
+	( peek )
+	undo-peek #00 SWP #0001 ;m-peek tap-is
+	;rec/type LDA #00 SWP #0001 ;m-type tap-is
+	;rec/off LDA2 #0004 ;m-off tap-is
+	;rec/len LDA2 #0002 ;m-len tap-is
+	tap-done
+	BRK
+
+( payload data: put XY at a known address near the buffer )
+@s-xy 58 59 00
+@m-push "push 00
+@m-head "head 00
+@m-tail "tail 00
+@m-r0 "r0 00
+@m-r1 "r1 00
+@m-r2 "r2 00
+@m-r3 "r3 00
+@m-r4 "r4 00
+@m-peek "peek 00
+@m-type "type 00
+@m-off "off 00
+@m-len "len 00
+
+~../rom/lib/undo.tal
+~../vendor/tap/tap.tal
+~../rom/vars.tal

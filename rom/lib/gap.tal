@@ -1,0 +1,196 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( gap.tal — UTF-8 gap buffer mechanics. Spec §3.1-3.2.
+  Invariants: base <= gs <= ge <= end; cursor p = gs - base; the logical
+  content is the left region plus the right region. Routines below the
+  logging section do not touch the undo ring; the gap-log-* wrappers record
+  one undo entry per atomic UTF-8 operation, spec §3.2-3.3.
+  Scratch: tmp/f, tmp/g, rec/ )
+~undo.tal
+( -- )
+@gap-init ( -- )
+	;GAP-BASE LDA2 DUP2 ;buf/base STA2
+	;buf/gap-s STA2
+	( the gap spans the whole free arena; gs == ge means empty content )
+	;GAP-END LDA2 DUP2
+	;buf/gap-e STA2
+	;buf/end STA2
+	JMP2r
+( -- p* : logical byte offset of the cursor. )
+@gap-cur ( -- p* )
+	;buf/gap-s LDA2 ;buf/base LDA2 SUB2
+	JMP2r
+( -- L* : logical byte length. )
+@gap-len ( -- L* )
+	;buf/gap-s LDA2 ;buf/base LDA2 SUB2
+	;buf/end LDA2 ;buf/gap-e LDA2 SUB2
+	ADD2
+	JMP2r
+( p* -- : move the gap so the cursor sits at logical offset p. )
+@gap-goto ( p* -- )
+	&loop
+		DUP2 gap-cur LTH2 ?&back
+		DUP2 gap-cur GTH2 ?&fwd
+		!&done
+		&back
+		gap-move-left
+		!&loop
+		&fwd
+		gap-move-right
+		!&loop
+	&done
+	POP2
+	JMP2r
+( b^ -- ok^ : insert one byte at the cursor. )
+@gap-ins ( b^ -- ok^ )
+	;buf/gap-s LDA2 ;buf/gap-e LDA2 LTH2 ?&ok
+	POP
+	#00 JMP2r
+	&ok
+	;buf/gap-s LDA2 STA
+	;buf/gap-s LDA2 INC2 ;buf/gap-s STA2
+	#01 JMP2r
+( -- : one-byte gap moves; no-op at the boundaries. )
+@gap-move-left ( -- )
+	;buf/gap-s LDA2 ;buf/base LDA2 EQU2 ?&ret
+	;buf/gap-e LDA2 #0001 SUB2 ;buf/gap-e STA2
+	;buf/gap-s LDA2 #0001 SUB2 ;buf/gap-s STA2
+	( the byte leaving the left side joins the right )
+	;buf/gap-s LDA2 LDA ;buf/gap-e LDA2 STA
+	&ret
+	JMP2r
+@gap-move-right ( -- )
+	;buf/gap-e LDA2 ;buf/end LDA2 EQU2 ?&ret
+	( the byte leaving the right side joins the left )
+	;buf/gap-e LDA2 LDA ;buf/gap-s LDA2 STA
+	;buf/gap-s LDA2 INC2 ;buf/gap-s STA2
+	;buf/gap-e LDA2 INC2 ;buf/gap-e STA2
+	&ret
+	JMP2r
+( n* -- : n single-byte gap moves. )
+@gap-step-left-n ( n* -- )
+	&loop
+		DUP2 #0000 EQU2 ?&done
+		gap-move-left
+		#0001 SUB2
+		!&loop
+	&done
+	POP2
+	JMP2r
+@gap-step-right-n ( n* -- )
+	&loop
+		DUP2 #0000 EQU2 ?&done
+		gap-move-right
+		#0001 SUB2
+		!&loop
+	&done
+	POP2
+	JMP2r
+( p* -- b^ : read the logical byte at offset p. )
+@gap-peek ( p* -- b^ )
+	;tmp/d STA2
+	( cur = gs - base ; left when p < cur, right when p >= cur )
+	;buf/gap-s LDA2 ;buf/base LDA2 SUB2 ;tmp/e STA2
+	;tmp/d LDA2 ;tmp/e LDA2 LTH2 ?&left
+	( right: ge + (p - cur) )
+	;tmp/d LDA2 ;tmp/e LDA2 SUB2 ;buf/gap-e LDA2 ADD2 LDA
+	JMP2r
+	&left
+	( base + p )
+	;tmp/d LDA2 ;buf/base LDA2 ADD2 LDA
+	JMP2r
+( src* n* -- ok^ : bulk-copy n bytes from src into the buffer at the
+  cursor. Rejects when capacity is short. )
+@gap-load ( src* n* -- ok^ )
+	;tmp/e STA2
+	;tmp/d STA2
+	( avail = ge - gs ; fail when avail < n )
+	;buf/gap-e LDA2 ;buf/gap-s LDA2 SUB2
+	;tmp/e LDA2 LTH2 ?&fail
+	( advance gs by n first, then fill the span inside the gap )
+	;buf/gap-s LDA2 DUP2 ;tmp/e LDA2 ADD2 ;buf/gap-s STA2
+	;tmp/f STA2
+	&copy
+		;tmp/e LDA2 #0000 EQU2 ?&done
+		;tmp/d LDA2 LDA
+		;tmp/f LDA2 STA
+		;tmp/f LDA2 INC2 ;tmp/f STA2
+		;tmp/d LDA2 INC2 ;tmp/d STA2
+		;tmp/e LDA2 #0001 SUB2 ;tmp/e STA2
+		!&copy
+	&done
+	#01 JMP2r
+	&fail
+	#00 JMP2r
+( off* n* -- : make the range part of the gap. Undo of INS. )
+@gap-delete-at ( off* n* -- )
+	SWP2
+	gap-goto
+	;buf/gap-e LDA2 SWP2 ADD2 ;buf/gap-e STA2
+	JMP2r
+( -- ok^ : insert one byte and log one INS record, coalescing with
+  contiguous single-byte inserts, spec §3.3. )
+@gap-log-ins ( b^ -- ok^ )
+	gap-ins ?&logged
+	#00 JMP2r
+	&logged
+	( off = (gs-1) - base ; src = gs-1 ; n = 1 )
+	;buf/gap-s LDA2 #0001 SUB2 ;buf/base LDA2 SUB2
+	#0001
+	;buf/gap-s LDA2 #0001 SUB2
+	undo-push-ins-cont
+	JMP2r
+( -- ok^ : delete the UTF-8 codepoint before the cursor (one undo record). )
+@gap-log-bs ( -- ok^ )
+	;buf/gap-s LDA2 ;buf/base LDA2 EQU2 ?&fail
+	( n = utf8-back(gs, base) )
+	;buf/gap-s LDA2 ;buf/base LDA2 utf8-back
+	#00 SWP
+	;tmp/f STA2
+	( DEL record: off = gs-n-base, payload copied before the move )
+	#02
+	;buf/gap-s LDA2 ;tmp/f LDA2 SUB2 ;buf/base LDA2 SUB2
+	;tmp/f LDA2
+	;buf/gap-s LDA2 ;tmp/f LDA2 SUB2
+	undo-push
+	( extend the gap left over the deleted bytes: gs -= rec/len )
+	;buf/gap-s LDA2 ;rec/len LDA2 SUB2 ;buf/gap-s STA2
+	#01 JMP2r
+	&fail
+	#00 JMP2r
+( -- ok^ : delete the UTF-8 codepoint after the cursor, one undo record. )
+@gap-log-del ( -- ok^ )
+	;buf/gap-e LDA2 ;buf/end LDA2 EQU2 ?&fail
+	( n = utf8-fwd(ge, end) )
+	;buf/gap-e LDA2 ;buf/end LDA2 utf8-fwd
+	#00 SWP
+	;tmp/f STA2
+	( DEL record: off = cursor, payload copied before the advance )
+	#02
+	gap-cur
+	;tmp/f LDA2
+	;buf/gap-e LDA2
+	undo-push
+	( the payload bytes become gap: ge += rec/len )
+	;buf/gap-e LDA2 ;rec/len LDA2 ADD2 ;buf/gap-e STA2
+	#01 JMP2r
+	&fail
+	#00 JMP2r
+( -- ok^ : pop the newest undo record and apply it to the buffer. )
+@gap-undo-apply ( -- ok^ )
+	undo-peek ?&have
+	#00 JMP2r
+	&have
+	;rec/type LDA #01 EQU ?&undo-ins
+	( DEL: reinsert rec/len bytes from rec/src at rec/off )
+	;rec/off LDA2 gap-goto
+	;rec/len LDA2 ;tmp/f STA2
+	;buf/gap-s LDA2 ;rec/src LDA2 undo-copy-payload
+	;buf/gap-s LDA2 ;tmp/f LDA2 ADD2 ;buf/gap-s STA2
+	!&finish
+	&undo-ins
+	( INS: delete rec/len bytes at rec/off )
+	;rec/off LDA2 ;rec/len LDA2 gap-delete-at
+	&finish
+	( head = rec/start )
+	;rec/start LDA2 ;undo/head STA2
+	#01 JMP2r

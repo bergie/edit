@@ -1,0 +1,60 @@
+|0100
+	gap-init
+	;s-abae #0004 gap-load POP
+	#0000 gap-goto
+	( 3 dels from the front )
+	gap-log-del POP
+	gap-log-del POP
+	gap-log-del POP
+	gap-len #00 SWP #0002 ;m-len0 tap-is
+	( undo 1: restores the first ä, len 4, cur 2 )
+	gap-undo-apply #00 SWP #0001 ;m-u1 tap-is
+	gap-len #00 SWP #0004 ;m-l1 tap-is
+	gap-cur #0002 ;m-c1 tap-is
+	( undo 2: restores b, len 5, cur 1 )
+	gap-undo-apply #00 SWP #0001 ;m-u2 tap-is
+	gap-len #00 SWP #0005 ;m-l2 tap-is
+	gap-cur #0001 ;m-c2 tap-is
+	( undo 3: restores a, len 6, cur 1 )
+	gap-undo-apply #00 SWP #0001 ;m-u3 tap-is
+	gap-len #00 SWP #0006 ;m-l3 tap-is
+	( content starts with "abä" again )
+	#0000 #0004 ;s-abae buf-eq #00 SWP #0001 ;m-eq tap-is
+	tap-done
+	BRK
+
+@buf-eq ( p* n* addr* -- f^ )
+	;tmp/f STA2
+	;tmp/b STA2
+	;tmp/a STA2
+	#00 ;tmp/g STA
+	&loop
+		;tmp/g LDA ;tmp/b LDA EQU ?&eq
+		;tmp/a LDA2 ;tmp/g LDA #00 SWP ADD2 gap-peek
+		;tmp/f LDA2 ;tmp/g LDA #00 SWP ADD2 LDA
+		EQU ?&next
+		#00
+		JMP2r
+		&next
+		;tmp/g LDA INC ;tmp/g STA
+		!&loop
+	&eq
+	#01
+	JMP2r
+
+@s-abae 61 62 c3 a4 00
+@m-len0 "len0 00
+@m-u1 "u1 00
+@m-l1 "len1 00
+@m-c1 "cur1 00
+@m-u2 "u2 00
+@m-l2 "len2 00
+@m-c2 "cur2 00
+@m-u3 "u3 00
+@m-l3 "len3 00
+@m-eq "eq 00
+
+~../rom/lib/gap.tal
+~../rom/lib/utf8.tal
+~../vendor/tap/tap.tal
+~../rom/vars.tal

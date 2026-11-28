@@ -1,0 +1,146 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( gap-test.tal — TAP tests for rom/lib/gap.tal: buffer invariants, UTF-8
+  atomic insert/delete, undo round-trips, capacity handling. Spec §3.1-3.3,
+  §8.1. Helper buf-eq compares a logical range against literal bytes. )
+
+|0100
+	tap-init
+	#001e tap-plan
+
+	( init: empty invariants )
+	gap-init
+	gap-len #00 SWP #0000 ;g-len-empty tap-is
+	gap-cur #0000 ;g-cur-empty tap-is
+
+	( bulk load "abä" )
+	;s-abae #0004 gap-load
+	#00 SWP #0001 ;g-load-ok tap-is
+	gap-len #00 SWP #0004 ;g-len-loaded tap-is
+	gap-cur #0004 ;g-cur-loaded tap-is
+	( peek across the loaded content, in gap order )
+	#0000 gap-peek #00 SWP #0061 ;g-peek-a tap-is
+	#0001 gap-peek #00 SWP #0062 ;g-peek-b tap-is
+	#0002 gap-peek #00 SWP #00c3 ;g-peek-c3 tap-is
+	#0003 gap-peek #00 SWP #00a4 ;g-peek-a4 tap-is
+
+	( insert "XY" as two coalescing single-byte inserts )
+	#58 gap-log-ins #00 SWP #0001 ;g-ins-x tap-is
+	#59 gap-log-ins #00 SWP #0001 ;g-ins-y tap-is
+	gap-len #00 SWP #0006 ;g-len-xy tap-is
+	#0000 #0006 ;s-abxy buf-eq #00 SWP #0001 ;g-eq-abxy tap-is
+
+	( one undo removes the whole coalesced "XY" )
+	gap-undo-apply #00 SWP #0001 ;g-undo-xy tap-is
+	gap-len #00 SWP #0004 ;g-len-after-undo tap-is
+	( ring is empty now )
+	gap-undo-apply #00 SWP #0000 ;g-undo-empty tap-is
+	gap-len #00 SWP #0004 ;g-len-still-4 tap-is
+
+	( re-insert ä as two coalesced bytes; bs removes the whole codepoint )
+	#c3 gap-log-ins POP
+	#a4 gap-log-ins POP
+	gap-len #00 SWP #0006 ;g-len-2ae tap-is
+	gap-log-bs #00 SWP #0001 ;g-bs-ae-ok tap-is
+	gap-len #00 SWP #0004 ;g-len-after-bs tap-is
+	( undo restores the whole ä )
+	gap-undo-apply #00 SWP #0001 ;g-undo-ae tap-is
+	gap-len #00 SWP #0006 ;g-len-restored-ae tap-is
+
+	( del: delete a, b, then the whole ä from the front; the re-inserted
+	  second ä remains, so the length is 2 afterwards )
+	#0000 gap-goto
+	gap-log-del POP
+	gap-log-del POP
+	gap-log-del POP
+	gap-len #00 SWP #0002 ;g-len-all-del tap-is
+	( one more del succeeds (removes the second ä) and the buffer empties )
+	gap-log-del POP
+	gap-len #00 SWP #0000 ;g-len-empty2 tap-is
+	( del on an empty buffer fails )
+	gap-log-del #00 SWP #0000 ;g-del-empty tap-is
+	( undo restores ä, b, a in LIFO order, plus the untouched second ä )
+	gap-undo-apply POP
+	gap-undo-apply POP
+	gap-undo-apply POP
+	gap-undo-apply POP
+	gap-len #00 SWP #0006 ;g-len-del-restored tap-is
+	#0000 #0004 ;s-abae buf-eq #00 SWP #0001 ;g-eq-del-restored tap-is
+
+	( capacity: a tiny arena rejects inserts when full )
+	gap-init
+	;GAP-BASE LDA2 #0008 ADD2 DUP2
+	;buf/end STA2
+	;buf/gap-e STA2
+	;s-eight #0008 gap-load #00 SWP #0001 ;g-load-8 tap-is
+	#41 gap-ins #00 SWP #0000 ;g-ins-full tap-is
+	( restore the full arena )
+	gap-init
+
+	( bs at the very start fails )
+	gap-log-bs #00 SWP #0000 ;g-bs-empty tap-is
+
+	tap-done
+	BRK
+
+( p* n* addr* -- f^ : compare n logical bytes at p against addr. )
+@buf-eq ( p* n* addr* -- f^ )
+	;tmp/f STA2
+	;tmp/b STA2
+	;tmp/a STA2
+	#00 ;tmp/g STA
+	&loop
+		;tmp/g LDA ;tmp/b LDA EQU ?&eq
+		( got = gap-peek(p + i), exp = mem[addr + i] )
+		;tmp/a LDA2 ;tmp/g LDA #00 SWP ADD2 gap-peek
+		;tmp/f LDA2 ;tmp/g LDA #00 SWP ADD2 LDA
+		EQU ?&next
+		#00
+		JMP2r
+		&next
+		;tmp/g LDA INC ;tmp/g STA
+		!&loop
+	&eq
+	#01
+	JMP2r
+
+( literal data )
+@s-abae 61 62 c3 a4 00
+@s-abxy 61 62 c3 a4 58 59 00
+@s-eight 61 62 63 64 65 66 67 68 00
+
+( messages )
+@g-len-empty "len-empty 00
+@g-cur-empty "cur-empty 00
+@g-load-ok "load-ok 00
+@g-len-loaded "len-loaded 00
+@g-cur-loaded "cur-loaded 00
+@g-peek-a "peek-a 00
+@g-peek-b "peek-b 00
+@g-peek-c3 "peek-c3 00
+@g-peek-a4 "peek-a4 00
+@g-ins-x "ins-x 00
+@g-ins-y "ins-y 00
+@g-len-xy "len-xy 00
+@g-eq-abxy "eq-abxy 00
+@g-undo-xy "undo-xy 00
+@g-len-after-undo "len-after-undo 00
+@g-undo-empty "undo-empty 00
+@g-len-still-4 "len-still-4 00
+@g-len-2ae "len-2ae 00
+@g-bs-ae-ok "bs-ae-ok 00
+@g-len-after-bs "len-after-bs 00
+@g-undo-ae "undo-ae 00
+@g-len-restored-ae "len-restored-ae 00
+@g-len-all-del "len-all-del 00
+@g-len-empty2 "len-empty2 00
+@g-del-empty "del-empty 00
+@g-len-del-restored "len-del-restored 00
+@g-eq-del-restored "eq-del-restored 00
+@g-load-8 "load-8 00
+@g-ins-full "ins-full 00
+@g-bs-empty "bs-empty 00
+
+~../rom/lib/gap.tal
+~../rom/lib/utf8.tal
+~../vendor/tap/tap.tal
+~../rom/vars.tal
