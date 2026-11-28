@@ -22,6 +22,25 @@
 	;COLOR-INK LDA
 	;sys/w LDA2 #03 SFT2 NIP
 	;FONT-TAG gfx-text-len
+	( the status text at the right edge when present, spec §5: transient
+	  messages like "Unsaved! Use Abort or Put" )
+	;status LDA #00 GTH ?&status
+	!&after-status
+	&status
+		;status str-len ;tmp/j STA2
+		;tmp/j LDA2 #0000 EQU2 ?&after-status
+		( x = width - len*8, right-aligned )
+		;sys/w LDA2 ;tmp/j LDA2 #00 SWP #30 SFT2 SUB2 DUP2
+		;tmp/f STA2 POP2
+		;status
+		;tmp/j LDA2
+		;tmp/f LDA2
+		#0000
+		;COLOR-INK LDA
+		;tmp/j LDA2 #00 SWP
+		;FONT-TAG
+		gfx-text-len
+	&after-status
 	( the tag caret when the tag has focus )
 	;edit/focus LDA #01 EQU ?&tag-caret
 	JMP2r

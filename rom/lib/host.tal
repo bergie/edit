@@ -1,0 +1,165 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( host.tal — host-facing file and tag-command protocols, spec §7.
+  file-save streams the gap buffer to PATH-BUF in 512-byte chunks staged
+  through IO-BUF; tag-command executes the Acme tag segment under tag/cur
+  (Put / Exit / Abort / Undo — Search and Plumb come later); path-is-temp
+  detects the $VISUAL temp markers that switch the tag bar to the
+  "Put Exit | Abort | Undo" layout. Scratch: tmp/b..tmp/f. )
+
+( s* s2* n* -- ok^ : the first n bytes of s and s2 are equal. )
+@pfx-eq ( s* s2* n* -- ok^ )
+	;tmp/f STA2
+	;tmp/e STA2
+	;tmp/b STA2
+	#0000 ;tmp/d STA2
+	&loop
+		;tmp/d LDA2 ;tmp/f LDA2 EQU2 ?&yes
+		( s[i] vs s2[i] — each byte consumed by a byte op immediately )
+		;tmp/b LDA2 ;tmp/d LDA2 ADD2 LDA
+		;tmp/e LDA2 ;tmp/d LDA2 ADD2 LDA EQU #00 EQU ?&no
+		;tmp/d LDA2 INC2 ;tmp/d STA2
+		!&loop
+	&yes
+	#01 JMP2r
+	&no
+	#00 JMP2r
+
+( s* len* s2* -- ok^ : the segment s/len equals NUL-terminated s2.
+  On mismatch s/len return for the next comparison; on match they are
+  drained and the flag is 1. )
+@cmd-is ( s* len* s2* -- ok^ )
+	;tmp/f STA2
+	;tmp/e STA2
+	;tmp/b STA2
+	#0000 ;tmp/d STA2
+	&cmp
+		( i == len ? match iff s2 ends here too )
+		;tmp/e LDA2 ;tmp/d LDA2 EQU2 ?&tail
+		( s2[i] NUL or s[i] different ? fail )
+		;tmp/d LDA2 ;tmp/f LDA2 ADD2 LDA
+		DUP #00 EQU ?&fail
+		;tmp/b LDA2 ;tmp/d LDA2 ADD2 LDA EQU #00 EQU ?&fail
+		;tmp/d LDA2 INC2 ;tmp/d STA2
+		!&cmp
+	&tail
+		;tmp/d LDA2 ;tmp/f LDA2 ADD2 LDA #00 EQU
+		?&yes
+		!&fail
+		&yes
+		#01 JMP2r
+	&fail
+		( no match: put s/len back for the next comparison )
+		;tmp/b LDA2 ;tmp/e LDA2
+		#00 JMP2r
+
+( -- ok^ : write the whole buffer to PATH-BUF in 512-byte chunks staged
+  through IO-BUF; a short write stops the stream. )
+@file-save ( -- ok^ )
+	( no path ? fail )
+	;path-len LDA2 #0000 EQU2 ?&fail
+	;PATH-BUF LDA2 .File1/name DEO2
+	#0000 ;tmp/c STA2
+	&chunk
+		( chunk = min(0x200, len - off) )
+		gap-len ;tmp/c LDA2 SUB2 DUP2
+		#0200 LTH2 ?&have
+		POP2 #0200
+		&have
+		DUP2 #0000 EQU2 ?&done
+		;tmp/e STA2
+		( stage the chunk: IO-BUF[i] = peek(off + i) )
+		#0000 ;tmp/d STA2
+		&fill
+			;tmp/d LDA2 ;tmp/e LDA2 EQU2 ?&filled
+			;tmp/c LDA2 ;tmp/d LDA2 ADD2 gap-peek
+			;IO-BUF LDA2 ;tmp/d LDA2 ADD2 STA
+			;tmp/d LDA2 INC2 ;tmp/d STA2
+			!&fill
+		&filled
+		( the first write replaces the file; later chunks append )
+		;tmp/c LDA2 #0000 EQU2 #01 SWP SUB .File1/append DEO
+		;tmp/e LDA2 .File1/length DEO2
+		;IO-BUF LDA2 .File1/write DEO2
+		.File1/success DEI2 ;tmp/e LDA2 EQU2 #00 EQU ?&okdone
+		;tmp/c LDA2 ;tmp/e LDA2 ADD2 ;tmp/c STA2
+		!&chunk
+	&okdone
+	POP2
+	#01 JMP2r
+	&done
+	POP2
+	#01 JMP2r
+	&fail
+	#00 JMP2r
+
+( -- : load the file at PATH-BUF into the gap buffer. One read of up to
+  the free arena straight into the left edge of the gap — left's
+  textarea/<put-file> pattern — then gs advances by the byte count.
+  Files larger than the arena truncate at the capacity. )
+@file-load ( -> )
+	;PATH-BUF LDA2 .File1/name DEO2
+	;buf/gap-e LDA2 ;buf/gap-s LDA2 SUB2 .File1/length DEO2
+	;buf/gap-s LDA2 .File1/read DEO2
+	.File1/success DEI2 ;buf/gap-s LDA2 ADD2 ;buf/gap-s STA2
+	JMP2r
+
+( -- ok^ : does PATH-BUF name a $VISUAL temp file, spec §7.1.2?
+  /tmp/, /var/tmp/, /dev/shm/ prefixes or a COMMIT_EDITMSG suffix. )
+@path-is-temp ( -- ok^ )
+	;PATH-BUF LDA2 ;s-tmp1 #0005 pfx-eq ?&yes
+	;PATH-BUF LDA2 ;s-tmp2 #0009 pfx-eq ?&yes
+	;PATH-BUF LDA2 ;s-tmp3 #0009 pfx-eq ?&yes
+	;path-len LDA2 #000e LTH2 ?&no
+	;PATH-BUF LDA2 ;path-len LDA2 ADD2 #000e SUB2
+	;s-commit #000e pfx-eq
+	JMP2r
+	&yes
+	#01 JMP2r
+	&no
+	#00 JMP2r
+
+( s* len* -- : execute the Acme tag command segment. )
+@tag-command ( s* len* -- )
+	;s-cmd-undo cmd-is ?&do-undo
+	;s-cmd-put cmd-is ?&do-put
+	;s-cmd-abort cmd-is ?&do-abort
+	;s-cmd-exit cmd-is ?&do-exit
+	( Search / Plumb: routed in a later slice )
+	POP2
+	JMP2r
+	&do-undo gap-undo-apply POP !&touch
+	&do-put file-save ?&put-ok
+		;s-no-file str-len ;s-no-file SWP2 tag-status
+		!&redraw
+		&put-ok
+		( saved: clear the unsaved flag )
+		;edit/dirty LDA #fe AND ;edit/dirty STA
+		!&redraw
+	&do-abort
+		#01 .System/state DEO
+		JMP2r
+	&do-exit
+		( refuse when unsaved, spec §7.1.3 )
+		;edit/dirty LDA #01 AND ?&exit-dirty
+		#80 .System/state DEO
+		JMP2r
+		&exit-dirty
+		;s-unsaved str-len ;s-unsaved SWP2 tag-status
+		!&redraw
+	&touch
+	lines-rebuild
+	#03 ;edit/dirty LDA ORA ;edit/dirty STA
+	&redraw
+	#02 ;edit/dirty LDA ORA ;edit/dirty STA
+	JMP2r
+
+@s-cmd-put "Put 00
+@s-cmd-exit "Exit 00
+@s-cmd-abort "Abort 00
+@s-cmd-undo "Undo 00
+@s-tmp1 "/tmp/ 00
+@s-tmp2 "/var/tmp/ 00
+@s-tmp3 "/dev/shm/ 00
+@s-commit "COMMIT_EDITMSG 00
+@s-unsaved "Unsaved! 20 "Use 20 "Abort 20 "or 20 "Put 00
+@s-no-file "No 20 "file 20 "name 00

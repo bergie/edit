@@ -1,10 +1,12 @@
 ( SPDX-License-Identifier: EUPL-1.2 )
 ( gap.tal — UTF-8 gap buffer mechanics, spec §3.1-3.2.
   Invariants: base <= gs <= ge <= end; cursor p = gs - base; the logical
-  content is the left region plus the right region. The gap-log-* wrappers
-  record one undo entry per atomic UTF-8 operation, spec §3.2-3.3.
-  Scratch: tmp/f, tmp/g, rec/ )
-~undo.tal
+  content is the left region plus the right region. The undo-logging
+  wrappers live in gaplog.tal. Long cursor jumps slide whole spans with
+  the System/expansion device so they cost O(1) VM cycles; the expansion
+  record is staged at IO-BUF, which nothing else holds across a goto.
+  Scratch: none beyond IO-BUF inside goto — callers keep tmp live. )
+
 ( -- )
 @gap-init ( -- )
 	;GAP-BASE LDA2 DUP2 ;buf/base STA2
@@ -22,18 +24,58 @@
 	;buf/end LDA2 ;buf/gap-e LDA2 SUB2
 	ADD2
 	JMP2r
-( p* -- : move the gap so the cursor sits at logical offset p. )
+( n* -- : slide n bytes from the left region's tail across to the gap's
+  right edge via a System/expansion cpyr record, then gs -= n, ge -= n. )
+@gap-slide-left ( n* -- )
+	#02 ;xrec/op STA
+	;xrec/len STA2
+	;xrec/len LDA2
+	#0000 ;xrec/sbank STA2
+	( src = gs - n )
+	;buf/gap-s LDA2 OVR2 SUB2 ;xrec/saddr STA2
+	#0000 ;xrec/dbank STA2
+	( dst = ge - n )
+	;buf/gap-e LDA2 OVR2 SUB2 ;xrec/daddr STA2
+	;xrec .System/expansion DEO2
+	( gs -= n ; ge -= n )
+	;xrec/len LDA2
+	;buf/gap-s LDA2 SWP2 SUB2 ;buf/gap-s STA2
+	;xrec/len LDA2
+	;buf/gap-e LDA2 SWP2 SUB2 ;buf/gap-e STA2
+	POP2
+	JMP2r
+( n* -- : slide n bytes from the right region's head across to the gap's
+  left edge via a System/expansion cpyl record, then gs += n, ge += n. )
+@gap-slide-right ( n* -- )
+	#01 ;xrec/op STA
+	;xrec/len STA2
+	#0000 ;xrec/sbank STA2
+	( src = ge )
+	;buf/gap-e LDA2 ;xrec/saddr STA2
+	#0000 ;xrec/dbank STA2
+	( dst = gs )
+	;buf/gap-s LDA2 ;xrec/daddr STA2
+	;xrec .System/expansion DEO2
+	( gs += n ; ge += n )
+	;xrec/len LDA2
+	;buf/gap-s LDA2 ADD2 ;buf/gap-s STA2
+	;xrec/len LDA2
+	;buf/gap-e LDA2 ADD2 ;buf/gap-e STA2
+	JMP2r
+( p* -- : move the gap so the cursor sits at logical offset p. Long
+  jumps slide whole spans; a zero distance is a no-op. )
 @gap-goto ( p* -- )
-	&loop
-		DUP2 gap-cur LTH2 ?&back
-		DUP2 gap-cur GTH2 ?&fwd
-		!&done
-		&back
-		gap-move-left
-		!&loop
-		&fwd
-		gap-move-right
-		!&loop
+	gap-cur
+	SUB2
+	DUP2 #8000 AND2 POP ?&left
+	DUP2 #0000 EQU2 ?&done
+	gap-slide-right
+	JMP2r
+	&left
+	#0000 SWP2 SUB2
+	DUP2 #0000 EQU2 ?&done
+	gap-slide-left
+	JMP2r
 	&done
 	POP2
 	JMP2r
@@ -92,107 +134,27 @@
 	;buf/base LDA2 ADD2 LDA
 	JMP2r
 ( src* n* -- ok^ : bulk-copy n bytes from src into the buffer at the
-  cursor; rejects when capacity is short. )
+  cursor via a System/expansion cpyl record; rejects when the gap is
+  shorter than n. Files larger than the arena truncate. )
 @gap-load ( src* n* -- ok^ )
-	;tmp/e STA2
-	;tmp/d STA2
 	( fail when avail = ge - gs < n )
-	;buf/gap-e LDA2 ;buf/gap-s LDA2 SUB2
-	;tmp/e LDA2 LTH2 ?&fail
-	( advance gs by n first, then fill the span inside the gap )
-	;buf/gap-s LDA2 DUP2 ;tmp/e LDA2 ADD2 ;buf/gap-s STA2
-	;tmp/f STA2
-	&copy
-		;tmp/e LDA2 #0000 EQU2 ?&done
-		;tmp/d LDA2 LDA
-		;tmp/f LDA2 STA
-		;tmp/f LDA2 INC2 ;tmp/f STA2
-		;tmp/d LDA2 INC2 ;tmp/d STA2
-		;tmp/e LDA2 #0001 SUB2 ;tmp/e STA2
-		!&copy
-	&done
+	;buf/gap-e LDA2 ;buf/gap-s LDA2 SUB2 OVR2 LTH2 ?&fail
+	#01 ;xrec/op STA
+	;xrec/len STA2
+	#0000 ;xrec/sbank STA2
+	;xrec/saddr STA2
+	#0000 ;xrec/dbank STA2
+	;buf/gap-s LDA2 ;xrec/daddr STA2
+	;xrec .System/expansion DEO2
+	( gs += n )
+	;xrec/len LDA2
+	;buf/gap-s LDA2 ADD2 ;buf/gap-s STA2
 	#01 JMP2r
 	&fail
+	POP2 POP2
 	#00 JMP2r
 @gap-delete-at ( off* n* -- )
 	SWP2
 	gap-goto
 	;buf/gap-e LDA2 SWP2 ADD2 ;buf/gap-e STA2
 	JMP2r
-( -- ok^ : insert one byte, logging one coalescing INS record (§3.3). )
-@gap-log-ins ( b^ -- ok^ )
-	gap-ins ?&logged
-	#00 JMP2r
-	&logged
-	( off = (gs-1) - base ; src = gs-1 ; n = 1 )
-	;buf/gap-s LDA2 #0001 SUB2 ;buf/base LDA2 SUB2	#0001
-	;buf/gap-s LDA2 #0001 SUB2
-	undo-push-ins-cont
-	JMP2r
-( -- ok^ : delete the UTF-8 codepoint before the cursor (one undo record). )
-@gap-log-bs ( -- ok^ )
-	;buf/gap-s LDA2 ;buf/base LDA2 EQU2 ?&fail
-	( n = utf8-back(gs, base) )
-	;buf/gap-s LDA2 ;buf/base LDA2 utf8-back
-	#00 SWP
-	;tmp/f STA2
-	( DEL record: off = gs-n-base, payload copied before the move )	#02
-	;buf/gap-s LDA2 ;tmp/f LDA2 SUB2 ;buf/base LDA2 SUB2
-	;tmp/f LDA2
-	;buf/gap-s LDA2 ;tmp/f LDA2 SUB2
-	undo-push
-		;buf/gap-s LDA2 ;rec/len LDA2 SUB2 ;buf/gap-s STA2
-	#01 JMP2r
-	&fail
-	#00 JMP2r
-( -- ok^ : delete the UTF-8 codepoint after the cursor, one undo record. )
-@gap-log-del ( -- ok^ )
-	;buf/gap-e LDA2 ;buf/end LDA2 EQU2 ?&fail
-	( n = utf8-fwd(ge, end) )
-	;buf/gap-e LDA2 ;buf/end LDA2 utf8-fwd
-	#00 SWP
-	;tmp/f STA2
-	( DEL record: off = cursor, payload copied before the advance )	#02
-	gap-cur
-	;tmp/f LDA2
-	;buf/gap-e LDA2
-	undo-push
-		;buf/gap-e LDA2 ;rec/len LDA2 ADD2 ;buf/gap-e STA2
-	#01 JMP2r
-	&fail
-	#00 JMP2r
-( off* n* -- ok^ : delete the n bytes at off as one DEL undo record;
-  the gap moves to off first so the payload is contiguous at gap-e. )
-@gap-log-del-at ( off* n* -- ok^ )
-	;tmp/c STA2
-	gap-goto
-	( DEL record: off = cursor, len, src = gap-e — copied before the move )
-	#02
-	gap-cur
-	;tmp/c LDA2
-	;buf/gap-e LDA2
-	undo-push
-	( the payload bytes become gap: ge += n — tmp/c survives undo-push,
-	  which clobbers tmp/a-f via undo-copy-payload )
-	;buf/gap-e LDA2 ;tmp/c LDA2 ADD2 ;buf/gap-e STA2
-	#01 JMP2r
-( -- ok^ : pop the newest undo record and apply it. DEL reinserts the
-  payload at rec/off; INS deletes it again. )
-@gap-undo-apply ( -- ok^ )
-	undo-peek ?&have
-	#00 JMP2r
-	&have
-	;rec/type LDA #01 EQU ?&undo-ins
-	( DEL: reinsert rec/len bytes from rec/src at rec/off )
-	;rec/off LDA2 gap-goto
-	;rec/len LDA2 ;tmp/f STA2
-	;buf/gap-s LDA2 ;rec/src LDA2 undo-copy-payload
-	;buf/gap-s LDA2 ;tmp/f LDA2 ADD2 ;buf/gap-s STA2
-	!&finish
-	&undo-ins
-	( INS: delete rec/len bytes at rec/off )
-	;rec/off LDA2 ;rec/len LDA2 gap-delete-at
-	&finish
-	( head = rec/start )
-	;rec/start LDA2 ;undo/head STA2
-	#01 JMP2r

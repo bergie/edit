@@ -32,17 +32,21 @@
 	&tag-key
 		DUP #08 EQU ?&t-bs
 		DUP #7f EQU ?&t-del
-		DUP #0d EQU ?&t-ignored
+		DUP #0d EQU ?&t-enter
 		tag-ins POP
 		#02 ;edit/dirty LDA ORA ;edit/dirty STA
 		JMP2r
+		&t-enter POP tag-word tag-command
+			( priority 2: execute the segment, then back to body Normal )
+			#00 ;edit/focus STA
+			#00 ;edit/mode STA
+			#02 ;edit/dirty LDA ORA ;edit/dirty STA
+			JMP2r
 		&t-bs POP tag-bs POP
 		#02 ;edit/dirty LDA ORA ;edit/dirty STA
 		JMP2r
 		&t-del POP tag-del POP
 		#02 ;edit/dirty LDA ORA ;edit/dirty STA
-		JMP2r
-		&t-ignored POP
 		JMP2r
 
 ( k^ -- : insert-mode typing; CR normalizes to LF so the line index

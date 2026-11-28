@@ -1,0 +1,38 @@
+( probe: what do lines-start/lines-end return for a loaded buffer? )
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
+
+|0100
+	#0007 tap-plan
+
+	gap-init
+	( build a buffer directly in the gap: "Hello Uxn!\nSecond line here.\n" )
+	;probe-str #001d gap-load POP
+	lines-rebuild
+
+	( buffer state after load )
+	gap-len #001d ;m-len tap-is
+	gap-cur #0000 ;m-cur tap-is
+	;line/cnt LDA2 #0002 ;m-cnt tap-is
+	#0001 lines-start #0000 ;m-s1 tap-is
+	#0001 lines-end #000a ;m-e1 tap-is
+	#0002 lines-end #001c ;m-e2 tap-is
+	#0002 lines-start #000b ;m-s2 tap-is
+
+	tap-done
+BRK
+@probe-str "Hello 20 "Uxn! 0a "Second 20 "line 20 "here. 0a
+@m-len "len=29 00
+@m-cur "cur=0 00
+@m-cnt "cnt=2 00
+@m-s1 "s1=0 00
+@m-e1 "e1=10 00
+@m-e2 "e2=28 00
+@m-s2 "s2=11 00
+
+~../vendor/tap/tap.tal
+~../rom/vars.tal
+~../rom/lib/lines.tal
+~../rom/lib/gap.tal
+~../rom/lib/gaplog.tal
+~../rom/lib/utf8.tal

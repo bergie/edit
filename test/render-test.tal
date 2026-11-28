@@ -1,7 +1,7 @@
 ( SPDX-License-Identifier: EUPL-1.2 )
 ( render-test.tal — unit tests for rom/lib/render.tal and layout helpers )
 
-|00 @System &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
 |20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
 
 |0100
@@ -48,6 +48,7 @@ BRK
 
 ~../rom/lib/lines.tal
 ~../rom/lib/gap.tal
+~../rom/lib/gaplog.tal
 ~../rom/lib/utf8.tal
 ~../rom/lib/tag.tal
 ~../rom/lib/mem.tal

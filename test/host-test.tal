@@ -1,0 +1,111 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( host-test.tal — TAP tests for rom/lib/host.tal: prefix/segment matching,
+  $VISUAL temp detection, and save/load round-trips through the File
+  device, including a multi-chunk save of 600 bytes. )
+
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+
+|0100
+	tap-init
+	#0011 tap-plan
+
+	( prefix matching )
+	;s-abc ;s-ab #0002 pfx-eq #00 SWP #0001 ;h-pfx-yes tap-is
+	;s-abc ;s-ax #0002 pfx-eq #00 SWP #0000 ;h-pfx-no tap-is
+	;s-abc ;s-abc #0003 pfx-eq #00 SWP #0001 ;h-pfx-full tap-is
+	;s-abc ;s-abc #0000 pfx-eq #00 SWP #0001 ;h-pfx-zero tap-is
+
+	( segment matching )
+	;s-put #0003 ;s-cmd-put cmd-is #00 SWP #0001 ;h-put tap-is
+	;s-put #0003 ;s-cmd-undo cmd-is #00 SWP #0000 ;h-put-no tap-is
+	;s-puts #0004 ;s-cmd-put cmd-is #00 SWP #0000 ;h-put-long tap-is
+	;s-put #0002 ;s-cmd-put cmd-is #00 SWP #0000 ;h-put-short tap-is
+
+	( $VISUAL temp detection on the path buffer )
+	;s-tmpfile str-len ;s-tmpfile SWP2 set-path
+	path-is-temp #00 SWP #0001 ;h-tmp-yes tap-is
+	;s-plain str-len ;s-plain SWP2 set-path
+	path-is-temp #00 SWP #0000 ;h-tmp-no tap-is
+	;s-commitp str-len ;s-commitp SWP2 set-path
+	path-is-temp #00 SWP #0001 ;h-tmp-commit tap-is
+
+	( save round-trip: 9 bytes, one chunk )
+	gap-init ;s-body #0009 gap-load POP lines-rebuild
+	;s-rpath str-len ;s-rpath SWP2 set-path
+	file-save #00 SWP #0001 ;h-save-ok tap-is
+	gap-init
+	file-load
+	gap-len #0009 ;h-reload-len tap-is
+	#0000 gap-peek #00 SWP #0068 ;h-reload-h tap-is
+	#0008 gap-peek #00 SWP #000a ;h-reload-nl tap-is
+
+	( multi-chunk save: 600 bytes of filler, two write chunks )
+	gap-init
+	#0258 ;tmp/a STA2
+	&fill
+		;tmp/a LDA2 #0000 EQU2 ?&filled
+		#61 gap-ins POP
+		;tmp/a LDA2 #0001 SUB2 ;tmp/a STA2
+		!&fill
+	&filled
+	file-save #00 SWP #0001 ;h-save-big tap-is
+	gap-init
+	file-load
+	gap-len #0258 ;h-reload-big tap-is
+
+	tap-done
+BRK
+
+( s* len* -- : copy s into PATH-BUF and set path-len. )
+@set-path ( s* len* -- )
+	;tmp/e STA2
+	;tmp/d STA2
+	#0000 ;tmp/f STA2
+	&cp
+		;tmp/f LDA2 ;tmp/e LDA2 EQU2 ?&done
+		;tmp/d LDA2 ;tmp/f LDA2 ADD2 LDA
+		;PATH-BUF LDA2 ;tmp/f LDA2 ADD2 STA
+		;tmp/f LDA2 INC2 ;tmp/f STA2
+		!&cp
+	&done
+	;tmp/e LDA2 ;path-len STA2
+	JMP2r
+
+@s-abc "abc 00
+@s-ab "ab 00
+@s-ax "ax 00
+@s-put "Put 00
+@s-puts "Putt 00
+@s-tmpfile "/tmp/notes.md 00
+@s-plain "notes.md 00
+@s-commitp "dir/COMMIT_EDITMSG 00
+@s-body "hi 0a "there 0a
+@s-rpath "tmp/host-roundtrip.txt 00
+@h-pfx-yes "pfx-yes 00
+@h-pfx-no "pfx-no 00
+@h-pfx-full "pfx-full 00
+@h-pfx-zero "pfx-zero 00
+@h-put "put 00
+@h-put-no "put-no 00
+@h-put-long "put-long 00
+@h-put-short "put-short 00
+@h-tmp-yes "tmp-yes 00
+@h-tmp-no "tmp-no 00
+@h-tmp-commit "tmp-commit 00
+@h-save-ok "save-ok 00
+@h-reload-len "reload-len 00
+@h-reload-h "reload-h 00
+@h-reload-nl "reload-nl 00
+@h-save-big "save-big 00
+@h-reload-big "reload-big 00
+
+~../rom/lib/gap.tal
+~../rom/lib/gaplog.tal
+~../rom/lib/utf8.tal
+~../rom/lib/tag.tal
+~../rom/lib/mem.tal
+~../rom/lib/lines.tal
+~../rom/lib/host.tal
+~../vendor/tap/tap.tal
+~../rom/vars.tal

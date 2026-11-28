@@ -1,0 +1,85 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( gaplog.tal — the gap buffer's undo-logging wrappers, spec §3.2-3.3:
+  one undo record per atomic UTF-8 insert/backspace/delete, an arbitrary
+  range delete, and undo-apply. Requires gap.tal and utf8.tal to be
+  included first; owns the ~undo.tal include. )
+
+~undo.tal
+
+( -- ok^ : insert one byte, logging one coalescing INS record (§3.3). )
+@gap-log-ins ( b^ -- ok^ )
+	gap-ins ?&logged
+	#00 JMP2r
+	&logged
+	( off = (gs-1) - base ; src = gs-1 ; n = 1 )
+	;buf/gap-s LDA2 #0001 SUB2 ;buf/base LDA2 SUB2	#0001
+	;buf/gap-s LDA2 #0001 SUB2
+	undo-push-ins-cont
+	JMP2r
+( -- ok^ : delete the UTF-8 codepoint before the cursor (one undo record). )
+@gap-log-bs ( -- ok^ )
+	;buf/gap-s LDA2 ;buf/base LDA2 EQU2 ?&fail
+	( n = utf8-back(gs, base) )
+	;buf/gap-s LDA2 ;buf/base LDA2 utf8-back
+	#00 SWP
+	;tmp/f STA2
+	( DEL record: off = gs-n-base, payload copied before the move )	#02
+	;buf/gap-s LDA2 ;tmp/f LDA2 SUB2 ;buf/base LDA2 SUB2
+	;tmp/f LDA2
+	;buf/gap-s LDA2 ;tmp/f LDA2 SUB2
+	undo-push
+		;buf/gap-s LDA2 ;rec/len LDA2 SUB2 ;buf/gap-s STA2
+	#01 JMP2r
+	&fail
+	#00 JMP2r
+( -- ok^ : delete the UTF-8 codepoint after the cursor, one undo record. )
+@gap-log-del ( -- ok^ )
+	;buf/gap-e LDA2 ;buf/end LDA2 EQU2 ?&fail
+	( n = utf8-fwd(ge, end) )
+	;buf/gap-e LDA2 ;buf/end LDA2 utf8-fwd
+	#00 SWP
+	;tmp/f STA2
+	( DEL record: off = cursor, payload copied before the advance )	#02
+	gap-cur
+	;tmp/f LDA2
+	;buf/gap-e LDA2
+	undo-push
+		;buf/gap-e LDA2 ;rec/len LDA2 ADD2 ;buf/gap-e STA2
+	#01 JMP2r
+	&fail
+	#00 JMP2r
+( off* n* -- ok^ : delete the n bytes at off as one DEL undo record;
+  the gap moves to off first so the payload is contiguous at gap-e. )
+@gap-log-del-at ( off* n* -- ok^ )
+	;tmp/c STA2
+	gap-goto
+	( DEL record: off = cursor, len, src = gap-e — copied before the move )
+	#02
+	gap-cur
+	;tmp/c LDA2
+	;buf/gap-e LDA2
+	undo-push
+	( the payload bytes become gap: ge += n — tmp/c survives undo-push,
+	  which clobbers tmp/a-f via undo-copy-payload )
+	;buf/gap-e LDA2 ;tmp/c LDA2 ADD2 ;buf/gap-e STA2
+	#01 JMP2r
+( -- ok^ : pop the newest undo record and apply it. DEL reinserts the
+  payload at rec/off; INS deletes it again. )
+@gap-undo-apply ( -- ok^ )
+	undo-peek ?&have
+	#00 JMP2r
+	&have
+	;rec/type LDA #01 EQU ?&undo-ins
+	( DEL: reinsert rec/len bytes from rec/src at rec/off )
+	;rec/off LDA2 gap-goto
+	;rec/len LDA2 ;tmp/f STA2
+	;buf/gap-s LDA2 ;rec/src LDA2 undo-copy-payload
+	;buf/gap-s LDA2 ;tmp/f LDA2 ADD2 ;buf/gap-s STA2
+	!&finish
+	&undo-ins
+	( INS: delete rec/len bytes at rec/off )
+	;rec/off LDA2 ;rec/len LDA2 gap-delete-at
+	&finish
+	( head = rec/start )
+	;rec/start LDA2 ;undo/head STA2
+	#01 JMP2r

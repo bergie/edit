@@ -3,19 +3,21 @@
   atomic insert/delete, undo round-trips, capacity handling. Spec §3.1-3.3,
   §8.1. Helper buf-eq compares a logical range against literal bytes. )
 
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+
 |0100
 	tap-init
 	#001e tap-plan
 
 	( init: empty invariants )
 	gap-init
-	gap-len #00 SWP #0000 ;g-len-empty tap-is
+	gap-len #0000 ;g-len-empty tap-is
 	gap-cur #0000 ;g-cur-empty tap-is
 
 	( bulk load "abä" )
 	;s-abae #0004 gap-load
 	#00 SWP #0001 ;g-load-ok tap-is
-	gap-len #00 SWP #0004 ;g-len-loaded tap-is
+	gap-len #0004 ;g-len-loaded tap-is
 	gap-cur #0004 ;g-cur-loaded tap-is
 	( peek across the loaded content, in gap order )
 	#0000 gap-peek #00 SWP #0061 ;g-peek-a tap-is
@@ -26,25 +28,25 @@
 	( insert "XY" as two coalescing single-byte inserts )
 	#58 gap-log-ins #00 SWP #0001 ;g-ins-x tap-is
 	#59 gap-log-ins #00 SWP #0001 ;g-ins-y tap-is
-	gap-len #00 SWP #0006 ;g-len-xy tap-is
+	gap-len #0006 ;g-len-xy tap-is
 	#0000 #0006 ;s-abxy buf-eq #00 SWP #0001 ;g-eq-abxy tap-is
 
 	( one undo removes the whole coalesced "XY" )
 	gap-undo-apply #00 SWP #0001 ;g-undo-xy tap-is
-	gap-len #00 SWP #0004 ;g-len-after-undo tap-is
+	gap-len #0004 ;g-len-after-undo tap-is
 	( ring is empty now )
 	gap-undo-apply #00 SWP #0000 ;g-undo-empty tap-is
-	gap-len #00 SWP #0004 ;g-len-still-4 tap-is
+	gap-len #0004 ;g-len-still-4 tap-is
 
 	( re-insert ä as two coalesced bytes; bs removes the whole codepoint )
 	#c3 gap-log-ins POP
 	#a4 gap-log-ins POP
-	gap-len #00 SWP #0006 ;g-len-2ae tap-is
+	gap-len #0006 ;g-len-2ae tap-is
 	gap-log-bs #00 SWP #0001 ;g-bs-ae-ok tap-is
-	gap-len #00 SWP #0004 ;g-len-after-bs tap-is
+	gap-len #0004 ;g-len-after-bs tap-is
 	( undo restores the whole ä )
 	gap-undo-apply #00 SWP #0001 ;g-undo-ae tap-is
-	gap-len #00 SWP #0006 ;g-len-restored-ae tap-is
+	gap-len #0006 ;g-len-restored-ae tap-is
 
 	( del: delete a, b, then the whole ä from the front; the re-inserted
 	  second ä remains, so the length is 2 afterwards )
@@ -52,10 +54,10 @@
 	gap-log-del POP
 	gap-log-del POP
 	gap-log-del POP
-	gap-len #00 SWP #0002 ;g-len-all-del tap-is
+	gap-len #0002 ;g-len-all-del tap-is
 	( one more del succeeds (removes the second ä) and the buffer empties )
 	gap-log-del POP
-	gap-len #00 SWP #0000 ;g-len-empty2 tap-is
+	gap-len #0000 ;g-len-empty2 tap-is
 	( del on an empty buffer fails )
 	gap-log-del #00 SWP #0000 ;g-del-empty tap-is
 	( undo restores ä, b, a in LIFO order, plus the untouched second ä )
@@ -63,7 +65,7 @@
 	gap-undo-apply POP
 	gap-undo-apply POP
 	gap-undo-apply POP
-	gap-len #00 SWP #0006 ;g-len-del-restored tap-is
+	gap-len #0006 ;g-len-del-restored tap-is
 	#0000 #0004 ;s-abae buf-eq #00 SWP #0001 ;g-eq-del-restored tap-is
 
 	( capacity: a tiny arena rejects inserts when full )
@@ -141,6 +143,7 @@
 @g-bs-empty "bs-empty 00
 
 ~../rom/lib/gap.tal
+~../rom/lib/gaplog.tal
 ~../rom/lib/utf8.tal
 ~../vendor/tap/tap.tal
 ~../rom/vars.tal

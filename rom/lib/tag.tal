@@ -30,6 +30,8 @@
 	#00ff ;tag/len STA2
 	&copy
 	;TAG-BUF LDA2 ;tmp/d LDA2 ;tmp/e LDA2 mem-cpy
+	( NUL-terminate so stale tails beyond the new length never read )
+	#00 ;TAG-BUF LDA2 ;tag/len LDA2 ADD2 STA
 	;tag/len LDA2 ;tag/cur STA2
 	JMP2r
 
