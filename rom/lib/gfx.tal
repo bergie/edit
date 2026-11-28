@@ -105,23 +105,30 @@
 	JMP2r
 
 ( x* y* color^ -- : solid 8x16 cursor cell on the foreground layer.
-  Pure stack, no tmp slots: callers re-read their own slots after. )
+  Args drain into tmp/c, tmp/d and tmp/h — no render loop holds those
+  live across a cursor draw. )
 @gfx-cell ( x* y* color^ -- )
+	;tmp/h STA
+	;tmp/d STA2
+	;tmp/c STA2
 	;gfx-cell-sprite .Screen/addr DEO2
-	ROT .Screen/x DEO2
-	SWP .Screen/y DEO2
+	;tmp/c LDA2 .Screen/x DEO2
+	;tmp/d LDA2 .Screen/y DEO2
 	#15 .Screen/auto DEO
-	#40 ORA .Screen/sprite DEO
+	;tmp/h LDA #40 ORA .Screen/sprite DEO
 	#00 .Screen/auto DEO
 	JMP2r
 
 ( x* y* color^ -- : solid 2x16 insert-mode caret on the foreground layer. )
 @gfx-caret ( x* y* color^ -- )
+	;tmp/h STA
+	;tmp/d STA2
+	;tmp/c STA2
 	;gfx-caret-sprite .Screen/addr DEO2
-	ROT .Screen/x DEO2
-	SWP .Screen/y DEO2
+	;tmp/c LDA2 .Screen/x DEO2
+	;tmp/d LDA2 .Screen/y DEO2
 	#15 .Screen/auto DEO
-	#40 ORA .Screen/sprite DEO
+	;tmp/h LDA #40 ORA .Screen/sprite DEO
 	#00 .Screen/auto DEO
 	JMP2r
 

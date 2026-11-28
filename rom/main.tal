@@ -122,6 +122,24 @@ BRK
 
 ( -- : controller vector; all keys route through the modal machine. )
 @on-controller ( -> )
+	( the tag bar moves its cursor with the left/right buttons )
+	;edit/focus LDA #01 EQU ?&tag-btn
+	!&key
+	&tag-btn
+		.Controller/button DEI
+		DUP #40 EQU ?&btn-l
+		#80 EQU ?&btn-r
+		!&key
+		&btn-l
+			POP
+			tag-left
+			#02 ;edit/dirty LDA ORA ;edit/dirty STA
+			BRK
+		&btn-r
+			tag-right
+			#02 ;edit/dirty LDA ORA ;edit/dirty STA
+			BRK
+	&key
 	.Controller/key DEI DUP #00 EQU ?&done
 	modal-key
 	BRK
@@ -132,6 +150,49 @@ BRK
 ( -- : mouse vector. Wheel scrolls the viewport by three lines without
   moving the cursor, spec §6.2 rule 10. )
 @on-mouse ( -> )
+	( taps, spec §6.2 rules 5/8/9: a left-button press records the down
+	  point; the release dispatches to the tag bar or the body )
+	.Mouse/state DEI
+	DUP #01 EQU ?&down
+	#00 EQU ?&up
+	!&wheel
+	&down
+		.Mouse/x DEI2 ;ptr/down-x STA2
+		.Mouse/y DEI2 ;ptr/down-y STA2
+		#01 ;ptr/hold STA
+		!&wheel
+	&up
+		( no pending press ? not a tap )
+		;ptr/hold LDA #00 EQU ?&wheel
+		#00 ;ptr/hold STA
+		( the down point decides the target )
+		;ptr/down-y LDA2 render-tag-h GTH2 ?&tap-body
+		( rule 8: tag tap — focus the tag in insert mode, cursor at the
+		  clicked column clamped to the text length )
+		#01 ;edit/focus STA
+		#01 ;edit/mode STA
+		.Mouse/x DEI2 #03 SFT2
+		DUP2 ;tag/len LDA2 GTH2 ?&tag-clamp
+		!&tag-set
+		&tag-clamp
+			POP2 ;tag/len LDA2
+			&tag-set
+			;tag/cur STA2
+			#02 ;edit/dirty LDA ORA ;edit/dirty STA
+			!&wheel
+	&tap-body
+		( rule 9: place the body cursor at the clicked cell; the focus
+		  returns to the body, the mode is kept )
+		#00 ;edit/focus STA
+		( line = top-line + (down-y - tag-h) / 16 )
+		;ptr/down-y LDA2 render-tag-h SUB2 #04 SFT2
+		render-top-line ADD2
+		( col = (down-x - gutter) / 8 ; lines-goto clamps both ends )
+		;ptr/down-x LDA2 gutter-w SUB2 #03 SFT2
+		lines-goto
+		modal-moved
+		!&wheel
+	&wheel
 	.Mouse/scrolly DEI2 #0000 EQU2 ?&done
 	( positive wheel scrolls down, negative up, three lines at a time )
 	render-top-line
