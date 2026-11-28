@@ -21,7 +21,7 @@
 	undo-init
 	tag-init
 	#0000 ;view/top STA2
-	#0000 ;line/cur STA2
+	#0001 ;line/cur STA2
 	#00 ;edit/mode STA
 	#00 ;edit/focus STA
 	#01 ;edit/reg STA
@@ -130,34 +130,12 @@ BRK
 	&skip
 BRK
 
-( -- : controller vector. Insert-mode typing, then mode handling. )
+( -- : controller vector; all keys route through the modal machine. )
 @on-controller ( -> )
-	.Controller/key DEI DUP #00 EQU ?&key-done
-	( the key routing: backspace, delete, or a printable insert )
-	DUP #08 EQU ?&do-bs
-	DUP #7f EQU ?&do-del
-	( printable or newline: codepoint-atomic insert, one undo record )
-	gap-log-ins
-	#02 ;edit/dirty LDA ORA ;edit/dirty STA
-	( refresh the index, cache, and cursor line tracking )
-	lines-rebuild
-	gap-cur lines-line-of #0001 SUB2 ;line/cur STA2
-	JMP2r
-	&do-bs
-		POP
-		gap-log-bs
-		#02 ;edit/dirty LDA ORA ;edit/dirty STA
-		lines-rebuild
-		gap-cur lines-line-of #0001 SUB2 ;line/cur STA2
-		JMP2r
-	&do-del
-		POP
-		gap-log-del
-		#02 ;edit/dirty LDA ORA ;edit/dirty STA
-		lines-rebuild
-		gap-cur lines-line-of #0001 SUB2 ;line/cur STA2
-		JMP2r
-	&key-done
+	.Controller/key DEI DUP #00 EQU ?&done
+	modal-key
+	BRK
+	&done
 	POP
 BRK
 
@@ -195,5 +173,6 @@ BRK
 ~lib/gfx.tal
 ~lib/render.tal
 ~lib/layout.tal
+~lib/modal.tal
 ~vars.tal
 ~lib/font-atlas.tal

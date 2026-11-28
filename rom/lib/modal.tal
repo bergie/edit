@@ -1,0 +1,183 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( modal.tal — keyboard dispatch over focus and mode. Spec §6.3. Every
+  key enters @modal-key and is routed by priority: ESC anywhere, then the
+  tag bar's insert keys, then body keys by mode. This slice covers ESC,
+  tag-bar typing, insert-mode typing (CR normalizes to LF) and the
+  Normal-mode core: count digits, h/j/k/l/0/$/G/Enter motions, the
+  i/a/I/A/o/O enter-insert keys, x delete and u undo. Visual modes,
+  operators, plumb and paste arrive with later slices. Stack contract:
+  modal-key enters with the key, every branch drains it before its exit;
+  edits go through @modal-touch (rebuild + refresh), pure motions through
+  @modal-moved. line/cur stays 1-based everywhere. )
+
+( k^ -- : dispatch one controller key. )
+@modal-key ( k^ -- )
+	( priority 1: ESC returns to Normal body focus from anywhere )
+	DUP #1b EQU ?&esc
+	( tag focus: the tag bar edits in insert fashion )
+	;edit/focus LDA #01 EQU ?&tag-key
+	( body focus: dispatch on mode, keeping the key beneath )
+	;edit/mode LDA DUP #00 EQU ?&normal-key
+	#01 EQU ?&insert-key
+	( visual modes: not routed yet )
+	POP2
+	JMP2r
+
+	&esc
+		POP
+		#ffff ;sel/anchor STA2
+		#0000 ;edit/count STA2
+		#00 ;edit/op STA
+		#00 ;edit/focus STA
+		#00 ;edit/mode STA
+		#02 ;edit/dirty LDA ORA ;edit/dirty STA
+		JMP2r
+
+	&tag-key
+		DUP #08 EQU ?&t-bs
+		DUP #7f EQU ?&t-del
+		DUP #0d EQU ?&t-ignored
+		tag-ins POP
+		#02 ;edit/dirty LDA ORA ;edit/dirty STA
+		JMP2r
+		&t-bs POP tag-bs POP
+		#02 ;edit/dirty LDA ORA ;edit/dirty STA
+		JMP2r
+		&t-del POP tag-del POP
+		#02 ;edit/dirty LDA ORA ;edit/dirty STA
+		JMP2r
+		&t-ignored POP
+		JMP2r
+
+( k^ -- : insert-mode typing; CR normalizes to LF so the line index
+  stays consistent. The mode copy was consumed by the dispatch. )
+	&insert-key
+		DUP #08 EQU ?&i-bs
+		DUP #7f EQU ?&i-del
+		DUP #0d EQU ?&i-cr
+		gap-log-ins POP
+		!modal-touch
+		&i-cr POP #0a gap-log-ins POP
+		!modal-touch
+		&i-bs POP gap-log-bs POP
+		!modal-touch
+		&i-del POP gap-log-del POP
+		!modal-touch
+
+( k^ -- : Normal mode. The mode copy is already dropped. Digits
+  accumulate ed/count; every other key spends it via modal-count. )
+	&normal-key
+		POP
+		DUP #0d EQU ?&n-enter
+		DUP #24 EQU ?&n-dollar
+		DUP #30 GTH ?&n-digit-upper
+		( k <= '0': a bare 0 homes when no count is pending, otherwise
+		  it is a digit )
+		;edit/count LDA2 #0000 EQU2 ?&n-home
+		!&n-digit
+		&n-digit-upper
+		DUP #39 GTH ?&n-not-digit
+		&n-digit
+			#30 SUB #00 SWP ;edit/count LDA2 #000a MUL2 ADD2 ;edit/count STA2
+			JMP2r
+		&n-not-digit
+		DUP #68 EQU ?&n-h
+		DUP #6c EQU ?&n-l
+		DUP #6a EQU ?&n-j
+		DUP #6b EQU ?&n-k
+		DUP #24 EQU ?&n-dollar
+		DUP #47 EQU ?&n-gG
+		DUP #69 EQU ?&n-i
+		DUP #61 EQU ?&n-a
+		DUP #49 EQU ?&n-I
+		DUP #41 EQU ?&n-A
+		DUP #6f EQU ?&n-o
+		DUP #4f EQU ?&n-O
+		DUP #78 EQU ?&n-x
+		DUP #75 EQU ?&n-u
+		( unmapped Normal keys fall through )
+		POP
+		JMP2r
+		&n-h POP modal-count
+			&h-loop DUP2 #0000 EQU2 ?&h-done
+			modal-cp-left #0001 SUB2 !&h-loop
+			&h-done POP2 !modal-moved
+		&n-l POP modal-count
+			&l-loop DUP2 #0000 EQU2 ?&l-done
+			modal-cp-right #0001 SUB2 !&l-loop
+			&l-done POP2 !modal-moved
+		&n-j POP ;line/cur LDA2 modal-count ADD2
+			lines-col-of INC2 lines-goto !modal-moved
+		&n-k POP ;line/cur LDA2 modal-count SUB2
+			lines-col-of INC2 lines-goto !modal-moved
+		&n-home POP ;line/cur LDA2 #0001 lines-goto !modal-moved
+		&n-dollar POP ;line/cur LDA2
+			;line/cur LDA2 lines-len INC2 lines-goto
+			modal-cp-left !modal-moved
+		&n-gG ;edit/count LDA2 #0000 EQU2 ?&g-eof
+			( count G: line = count, keeping the key for the shared tail )
+			lines-col-of INC2
+			#0000 ;edit/count STA2
+			lines-goto POP !modal-moved
+			&g-eof POP
+			;line/cnt LDA2 lines-col-of INC2 lines-goto !modal-moved
+		&n-i POP #01 ;edit/mode STA
+			#02 ;edit/dirty LDA ORA ;edit/dirty STA
+			JMP2r
+		&n-a POP modal-cp-right #01 ;edit/mode STA
+			#02 ;edit/dirty LDA ORA ;edit/dirty STA
+			JMP2r
+		&n-I POP ;line/cur LDA2 #0001 lines-goto
+			#01 ;edit/mode STA !modal-moved
+		&n-A POP ;line/cur LDA2
+			;line/cur LDA2 lines-len INC2 lines-goto
+			#01 ;edit/mode STA !modal-moved
+		&n-o POP ;line/cur LDA2
+			;line/cur LDA2 lines-len INC2 lines-goto
+			#0a gap-log-ins POP #01 ;edit/mode STA !modal-touch
+		&n-O POP ;line/cur LDA2 #0001 lines-goto
+			gap-cur #0a gap-log-ins POP gap-goto
+			#01 ;edit/mode STA !modal-touch
+		&n-x POP gap-log-del POP !modal-touch
+		&n-u POP gap-undo-apply POP !modal-touch
+		&n-enter POP ;line/cur LDA2 modal-count ADD2
+			lines-col-of INC2 lines-goto !modal-moved
+
+( -- : refresh after a cursor edit: rebuild the line index, track the
+  cursor line and mark the screen dirty. )
+@modal-touch ( -- )
+	lines-rebuild
+	gap-cur lines-line-of ;line/cur STA2
+	#02 ;edit/dirty LDA ORA ;edit/dirty STA
+	JMP2r
+
+( -- : refresh after a pure motion: no rebuild needed. )
+@modal-moved ( -- )
+	gap-cur lines-line-of ;line/cur STA2
+	#02 ;edit/dirty LDA ORA ;edit/dirty STA
+	JMP2r
+
+( -- n* : the pending count, at least 1; clears it for the next command. )
+@modal-count ( -- n* )
+	;edit/count LDA2 DUP2 #0000 EQU2 ?&zero
+	#0000 ;edit/count STA2
+	JMP2r
+	&zero
+	POP2 #0001
+	JMP2r
+
+( -- : step one codepoint left, clamped at the buffer start. )
+@modal-cp-left ( -- )
+	;buf/gap-s LDA2 ;buf/base LDA2 EQU2 ?&ret
+	;buf/gap-s LDA2 ;buf/base LDA2 utf8-back
+	#00 SWP gap-step-left-n
+	&ret
+	JMP2r
+
+( -- : step one codepoint right, clamped at the buffer end. )
+@modal-cp-right ( -- )
+	;buf/gap-s LDA2 ;buf/end LDA2 EQU2 ?&ret
+	;buf/gap-s LDA2 ;buf/end LDA2 utf8-fwd
+	#00 SWP gap-step-right-n
+	&ret
+	JMP2r

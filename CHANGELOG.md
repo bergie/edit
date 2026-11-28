@@ -10,4 +10,5 @@
 - gap.tal: UTF-8 gap buffer — invariants, gap moves, UTF-8-atomic insert/backspace/delete, goto, peek, bulk load, and undo-apply round-trips (spec §3.1-3.3). 30 gap + 21 utf8 TAP assertions green, no stack leaks.
 - layout.tal + render.tal: dirty-gated full redraw — display tier, row geometry, tag bar, body viewport with per-line scanning, and the mode-dependent cursor cell (106 TAP assertions across all suites).
 - main.tal: reset/theme/file-load/console-args/screen/controller/mouse wiring; the ROM loads a file from uxncli-style console arguments and paints the buffer.
+- modal.tal: §6.3 keyboard dispatch — ESC to Normal from anywhere, tag-bar insert keys, insert-mode typing with CR→LF normalization, and the Normal-mode core: count digits, h/j/k/l/0/$/G/Enter motions (count-aware, UTF-8-atomic steps), i/a/I/A/o/O enter-insert, x delete, u undo (31 TAP assertions).
 - Render/gap leaf-routine stack discipline: gap-peek is pure-stack and gfx-glyph/gfx-cell/gfx-caret stash only what no caller loop holds live — fixes the render-body char loop clobbering the line end and row y, which hung the redraw in an infinite scan.

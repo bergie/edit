@@ -1,0 +1,135 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( modal-test.tal — TAP tests for rom/lib/modal.tal: mode dispatch, count
+  accumulation, Normal motions, enter-insert keys, x and u. Buffer for
+  most groups: "hä\nxy\n" (7 bytes; newlines at 3 and 6, so line 1 is
+  "hä" and line 2 is "xy"). )
+
+|00 @System &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+
+|0100
+	tap-init
+	#0016 tap-plan
+
+	( ESC clears focus/mode/count from anywhere )
+	m-reset #01 ;edit/focus STA #01 ;edit/mode STA
+		#0012 ;edit/count STA2
+		#1b modal-key
+		;edit/mode LDA #00 SWP #0000 ;mo-esc-mode tap-is
+		;edit/focus LDA #00 SWP #0000 ;mo-esc-focus tap-is
+		;edit/count LDA2 #0000 ;mo-esc-count tap-is
+
+	( digits accumulate the count; bare 0 homes only when count is 0 )
+	m-reset #31 modal-key #32 modal-key
+		;edit/count LDA2 #000c ;mo-count-12 tap-is
+	m-reset #30 modal-key
+		;edit/count LDA2 #0000 ;mo-count-bare0 tap-is
+	m-reset #31 modal-key #30 modal-key
+		;edit/count LDA2 #000a ;mo-count-10 tap-is
+
+	( l walks one codepoint at a time: 0 -> 1 -> 3 (over ä) )
+	m-reset #6c modal-key gap-cur #0001 ;mo-l1 tap-is
+	m-reset #6c modal-key #6c modal-key gap-cur #0003 ;mo-l2 tap-is
+	( h walks back over the same codepoint )
+	m-reset #0003 gap-goto #68 modal-key gap-cur #0001 ;mo-h tap-is
+	( 3l walks three codepoints: 0 -> 1 -> 3 -> 4, clamped by the line )
+	m-reset #33 modal-key #6c modal-key gap-cur #0004 ;mo-3l-end tap-is
+
+	( j/k move between lines keeping the column )
+	m-reset #6a modal-key gap-cur #0004 ;mo-j tap-is
+		;line/cur LDA2 #0002 ;mo-j-line tap-is
+	m-reset #0004 gap-goto #0002 ;line/cur STA2 #6b modal-key
+		gap-cur #0000 ;mo-k tap-is
+
+	( $ lands on the last body char of the line )
+	m-reset #24 modal-key gap-cur #0001 ;mo-dollar tap-is
+	( G goes to the last line, col kept )
+	m-reset #47 modal-key gap-cur #0004 ;mo-G tap-is
+
+	( x deletes the codepoint under the cursor, u undoes it )
+	m-reset #78 modal-key gap-len #00 SWP #0006 ;mo-x-len tap-is
+	gap-undo-apply POP gap-len #00 SWP #0007 ;mo-u-len tap-is
+
+	( i enters insert; typing then appends at the cursor; ESC returns )
+	m-reset #69 modal-key
+		;edit/mode LDA #00 SWP #0001 ;mo-i tap-is
+	#7a modal-key gap-len #00 SWP #0008 ;mo-type-len tap-is
+	#1b modal-key
+		;edit/mode LDA #00 SWP #0000 ;mo-esc2 tap-is
+
+	( a steps right then enters insert )
+	m-reset #61 modal-key
+		gap-cur #0001 ;mo-a-cur tap-is
+		;edit/mode LDA #00 SWP #0001 ;mo-a-mode tap-is
+
+	( I goes to col 1, A to the line end, both insert )
+	m-reset #0004 gap-goto #0002 ;line/cur STA2 #49 modal-key
+		gap-cur #0004 ;mo-I-cur tap-is
+		;edit/mode LDA #00 SWP #0001 ;mo-I-mode tap-is
+	m-reset #41 modal-key gap-cur #0003 ;mo-A-cur tap-is
+
+	( o appends a newline at the line end and lands on the new line )
+	m-reset #6f modal-key
+		;line/cur LDA2 #0002 ;mo-o-line tap-is
+		;edit/mode LDA #00 SWP #0001 ;mo-o-mode tap-is
+		gap-len #00 SWP #0008 ;mo-o-len tap-is
+	( O opens a line above; the cursor stays on the opened line )
+	m-reset #4f modal-key
+		;line/cur LDA2 #0001 ;mo-O-line tap-is
+		gap-len #00 SWP #0008 ;mo-O-len tap-is
+
+	( insert-mode CR becomes LF so the index stays consistent )
+	m-reset #69 modal-key #0d modal-key lines-rebuild
+		;line/cnt LDA2 #0003 ;mo-cr-cnt tap-is
+
+	tap-done
+BRK
+
+( reset helper: fresh buffer "hä\nxy\n", cursor at 0, Normal body )
+@m-reset ( -- )
+	gap-init ;s-buf #0007 gap-load POP lines-rebuild
+	#0000 gap-goto #0001 ;line/cur STA2
+	#00 ;edit/mode STA #00 ;edit/focus STA
+	#0000 ;edit/count STA2
+	JMP2r
+
+@s-buf "h c3 a4 0a "x "y 0a
+@mo-esc-mode "esc-mode 00
+@mo-esc-focus "esc-focus 00
+@mo-esc-count "esc-count 00
+@mo-count-12 "count-12 00
+@mo-count-bare0 "count-bare0 00
+@mo-count-10 "count-10 00
+@mo-l1 "l1 00
+@mo-l2 "l2 00
+@mo-h "h 00
+@mo-3l-end "3l-end 00
+@mo-j "j 00
+@mo-j-line "j-line 00
+@mo-k "k 00
+@mo-dollar "dollar 00
+@mo-G "G 00
+@mo-x-len "x-len 00
+@mo-u-len "u-len 00
+@mo-i "i 00
+@mo-type-len "type-len 00
+@mo-esc2 "esc2 00
+@mo-a-cur "a-cur 00
+@mo-a-mode "a-mode 00
+@mo-I-cur "I-cur 00
+@mo-I-mode "I-mode 00
+@mo-A-cur "A-cur 00
+@mo-o-line "o-line 00
+@mo-o-mode "o-mode 00
+@mo-o-len "o-len 00
+@mo-O-line "O-line 00
+@mo-O-len "O-len 00
+@mo-cr-cnt "cr-cnt 00
+
+~../rom/lib/gap.tal
+~../rom/lib/utf8.tal
+~../rom/lib/tag.tal
+~../rom/lib/mem.tal
+~../rom/lib/lines.tal
+~../rom/lib/modal.tal
+~../vendor/tap/tap.tal
+~../rom/vars.tal
