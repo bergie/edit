@@ -1,0 +1,101 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( lines-test.tal — TAP tests for rom/lib/lines.tal: index rebuild,
+  line start/end/length, goto with clamping, line/col lookups. )
+
+|0100
+	tap-init
+	#0012 tap-plan
+
+	gap-init
+	( content: "one\ntwo\nthr" — lines 1..3, the last unterminated )
+	;s-text #000b gap-load POP
+	lines-rebuild
+	;line/cnt LDA2 #0002 ;m-cnt tap-is
+
+	( starts )
+	#0001 lines-start #0000 ;m-s1 tap-is
+	#0002 lines-start #0004 ;m-s2 tap-is
+	#0003 lines-start #0008 ;m-s3 tap-is
+	( ends: line 1 ends at 3 (its newline), line 3 ends at the length )
+	#0001 lines-end #0003 ;m-e1 tap-is
+	#0002 lines-end #0007 ;m-e2 tap-is
+	#0003 lines-end #000b ;m-e3 tap-is
+	( lengths )
+	#0001 lines-len #0003 ;m-len1 tap-is
+	#0003 lines-len #0003 ;m-len3 tap-is
+
+	( goto: line 2 col 1 lands on 't' at offset 4 )
+	#0002 #0001 lines-goto
+	gap-cur #0004 ;m-g1 tap-is
+	( col clamped: line 1 has 3 chars, col 9 clamps to col 4 = the newline )
+	#0001 #0009 lines-goto
+	gap-cur #0003 ;m-g2 tap-is
+	( line clamped: line 9 clamps to the last line, col 1 )
+	#0009 #0001 lines-goto
+	gap-cur #0008 ;m-g3 tap-is
+	( col 0 becomes col 1 )
+	#0002 #0000 lines-goto
+	gap-cur #0004 ;m-g4 tap-is
+
+	( lookups )
+	#0005 lines-line-of #0002 ;m-lo1 tap-is
+	#0003 lines-line-of #0001 ;m-lo2 tap-is
+	( the newline at offset 3 belongs to line 1 )
+	#0003 lines-line-of #0001 ;m-lo3 tap-is
+	( the col of the cursor on line 2 after goto line 2 col 3 )
+	#0002 #0003 lines-goto
+	lines-col-of #0002 ;m-col tap-is
+	( the length of the cursor's line )
+	lines-col-count #0003 ;m-cc tap-is
+
+	tap-done
+	BRK
+
+( p* n* addr* -- f^ : compare n logical bytes at p against addr. )
+@buf-eq ( p* n* addr* -- f^ )
+	;tmp/f STA2
+	;tmp/b STA2
+	;tmp/a STA2
+	#00 ;tmp/g STA
+	&loop
+		;tmp/g LDA ;tmp/b LDA EQU ?&eq
+		;tmp/a LDA2 ;tmp/g LDA #00 SWP ADD2 gap-peek
+		;tmp/f LDA2 ;tmp/g LDA #00 SWP ADD2 LDA
+		EQU ?&next
+		#00
+		JMP2r
+		&next
+		;tmp/g LDA INC ;tmp/g STA
+		!&loop
+	&eq
+	#01
+	JMP2r
+
+( literal data )
+@s-text 6f 6e 65 0a 74 77 6f 0a 74 68 72 00
+
+( messages )
+@m-cnt "cnt 00
+@m-s1 "s1 00
+@m-s2 "s2 00
+@m-s3 "s3 00
+@m-e1 "e1 00
+@m-e2 "e2 00
+@m-e3 "e3 00
+@m-len1 "len1 00
+@m-len3 "len3 00
+@m-g1 "g1 00
+@m-g2 "g2 00
+@m-g3 "g3 00
+@m-g4 "g4 00
+@m-lo1 "lo1 00
+@m-lo2 "lo2 00
+@m-lo3 "lo3 00
+@m-col "col 00
+@m-cc "cc 00
+
+~../rom/lib/lines.tal
+~../rom/lib/gap.tal
+~../rom/lib/utf8.tal
+~../vendor/tap/tap.tal
+~../rom/vars.tal

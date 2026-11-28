@@ -1,0 +1,138 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( lines.tal — line index over the gap buffer. Spec §2.2.
+  The index stores big-endian 16-bit logical offsets of each newline for
+  the first 1024 lines: entry i is the offset of the i-th newline, which
+  is one past the last byte of line i+1. line/cnt holds the entry count.
+  Lines beyond the index exist but are only reachable by walking.
+  Scratch: tmp/a..tmp/e. )
+
+@LINES-MAX 04 00
+
+( -- : rebuild the line index from the buffer content. )
+@lines-rebuild ( -- )
+	#0000 ;line/cnt STA2
+	gap-len ;tmp/a STA2
+	#0000 ;tmp/b STA2
+	&scan
+		( done when p >= length )
+		;tmp/a LDA2 ;tmp/b LDA2 LTH2 ?&done
+		( record when the byte at p is a newline, else advance )
+		;tmp/b LDA2 gap-peek #0a EQU ?&record
+		!&next
+		&record
+			( stop indexing after 1024 entries )
+			#0400 ;line/cnt LDA2 GTH2 #00 EQU ?&next
+			( entry addr = LINE-IDX + cnt*2, value = p )
+			;tmp/b LDA2 ;line/cnt LDA2 #10 SFT2 ;LINE-IDX LDA2 ADD2 STA2
+			;line/cnt LDA2 INC2 ;line/cnt STA2
+			!&next
+		&next
+			;tmp/b LDA2 INC2 ;tmp/b STA2
+			!&scan
+	&done
+	JMP2r
+
+( L* -- p* : start offset of the 1-based line L. Line 1 starts at 0; when
+  the buffer has no indexed newlines the whole content is line 1. )
+@lines-start ( L* -- p* )
+	;line/cnt LDA2 #0000 EQU2 ?&single
+	;tmp/a STA2
+	( L > 1 ? entry L-2 clamped to cnt-1 : 0 )
+	;tmp/a LDA2 #0001 GTH2 ?&indexed
+	#0000
+	JMP2r
+	&single
+	#0000
+	JMP2r
+	&indexed
+	;tmp/a LDA2 #0002 SUB2 ;tmp/b STA2
+	;line/cnt LDA2 #0001 SUB2 ;tmp/b LDA2 GTH2 ?&e-ok
+	;line/cnt LDA2 #0001 SUB2 ;tmp/b STA2
+	&e-ok
+	( entry read: p = line-idx entry + 1 )
+	;tmp/b LDA2 #10 SFT2 ;LINE-IDX LDA2 ADD2 LDA2 INC2
+	JMP2r
+
+( L* -- p* : offset one past the last byte of the 1-based line L; the
+  final line ends at the buffer length. )
+@lines-end ( L* -- p* )
+	;tmp/a STA2
+	( L > cnt ? end of buffer : entry L-1 )
+	;tmp/a LDA2 ;line/cnt LDA2 GTH2 ?&last
+	( entry addr = LINE-IDX + (L-1)*2 )
+	;tmp/a LDA2 #0001 SUB2 #10 SFT2 ;LINE-IDX LDA2 ADD2 LDA2
+	JMP2r
+	&last
+	gap-len
+	JMP2r
+
+( L* -- n* : length of the 1-based line L. )
+@lines-len ( L* -- n* )
+	DUP2 lines-end SWP2 lines-start SUB2
+	JMP2r
+
+( L* col* -- : move the cursor to the 1-based col of the 1-based line L.
+  L is clamped to [1, cnt+1]; col to [1, len+1]; the cursor may rest on a
+  newline. Sets line/cur. )
+@lines-goto ( L* col* -- )
+	( col in tmp/e; L in tmp/a; maxcol in tmp/d; start in tmp/f )
+	;tmp/e STA2
+	;tmp/a STA2
+	( clamp L: L > cnt+1 -> cnt+1 ; L < 1 -> 1 )
+	;line/cnt LDA2 INC2 ;tmp/a LDA2 GTH2 ?&keep-max
+	;line/cnt LDA2 INC2 ;tmp/a STA2
+	&keep-max
+	;tmp/a LDA2 #0001 GTH2 ?&keep-low
+	#0001 ;tmp/a STA2
+	&keep-low
+	( col: 0 becomes 1 ; col > len+1 becomes len+1 )
+	;tmp/e LDA2 #0000 EQU2 ?&col-low
+	!&col-have
+	&col-low
+	#0001 ;tmp/e STA2
+	&col-have
+	;tmp/a LDA2 lines-len INC2 ;tmp/d STA2
+	;tmp/d LDA2 ;tmp/e LDA2 GTH2 ?&col-ok
+	;tmp/d LDA2 ;tmp/e STA2
+	&col-ok
+	( cursor = start + col - 1 )
+	;tmp/a LDA2 lines-start ;tmp/f STA2
+	;tmp/f LDA2 ;tmp/e LDA2 #0001 SUB2 ADD2 gap-goto
+	;tmp/a LDA2 ;line/cur STA2
+	JMP2r
+
+( p* -- L* : 1-based line number containing offset p. Offsets past the
+  last indexed newline report the last line, cnt+1. )
+@lines-line-of ( p* -- L* )
+	;tmp/e STA2
+	#0001 ;tmp/a STA2
+	#0000 ;tmp/b STA2
+	&loop
+		( i >= cnt ? report the final line )
+		;line/cnt LDA2 ;tmp/b LDA2 GTH2 ?&entry
+		;line/cnt LDA2 INC2 ;tmp/a STA2
+		!&done
+		&entry
+			( p > entry ? advance : done )
+			;tmp/b LDA2 #10 SFT2 ;LINE-IDX LDA2 ADD2 LDA2
+			;tmp/e LDA2 LTH2 ?&advance
+			!&done
+			&advance
+			;tmp/a LDA2 INC2 ;tmp/a STA2
+			;tmp/b LDA2 INC2 ;tmp/b STA2
+			!&loop
+	&done
+	;tmp/a LDA2
+	JMP2r
+
+( -- col* : 0-based column of the cursor within its line. )
+@lines-col-of ( -- col* )
+	gap-cur ;tmp/e STA2
+	;tmp/e LDA2 lines-line-of lines-start
+	;tmp/e LDA2 SWP2 SUB2
+	JMP2r
+
+( -- n* : length of the line holding the cursor. )
+@lines-col-count ( -- n* )
+	gap-cur lines-line-of lines-len
+	JMP2r
