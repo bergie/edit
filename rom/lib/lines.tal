@@ -42,6 +42,7 @@
 	#0000
 	JMP2r
 	&single
+	POP2
 	#0000
 	JMP2r
 	&indexed

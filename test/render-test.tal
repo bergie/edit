@@ -1,0 +1,47 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( render-test.tal — unit tests for rom/lib/render.tal and layout helpers )
+
+|00 @System &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
+
+|0100
+	#0006 tap-plan
+
+	( fixed screen 320x240: mobile tier, tag height 16, rows 14 )
+	#0140 ;sys/w STA2
+	#00f0 ;sys/h STA2
+	render-tier
+	;sys/tier LDA #00 SWP #0001 ;m-tier tap-is
+	render-tag-h #0010 ;m-tagh tap-is
+	render-rows #000e ;m-rows tap-is
+
+	( visual col: one cell per leading byte, continuation bytes skip )
+	( base = ascii string in ROM )
+	;base-str #0005 ADD2 ;base-str render-visual-col #0004 ;m-vis1 tap-is
+	;base-str ;base-str render-visual-col #0000 ;m-vis2 tap-is
+
+	( top line for view/top = 0 is line 1 )
+	#0000 ;view/top STA2
+	render-top-line #0001 ;m-top tap-is
+
+	tap-done
+BRK
+@base-str "h c2 a9 "b 0a
+@m-tier "tier=1 00
+@m-tagh "tagh=16 00
+@m-rows "rows=14 00
+@m-vis1 "vis1=4 00
+@m-vis2 "vis2=0 00
+@m-top "top=1 00
+
+~../rom/lib/lines.tal
+~../rom/lib/gap.tal
+~../rom/lib/utf8.tal
+~../rom/lib/tag.tal
+~../rom/lib/mem.tal
+~../rom/lib/gfx.tal
+~../vendor/tap/tap.tal
+~../rom/lib/render.tal
+~../rom/lib/layout.tal
+~../rom/vars.tal
+~../rom/lib/font-atlas.tal

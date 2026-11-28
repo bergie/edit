@@ -1,0 +1,71 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( layout.tal — display tier, row geometry and viewport addressing for the
+  editor. Spec §6.1. Layout derives from the read-back Screen size; the
+  tag row is 12px on the compact tier and 16px otherwise; body rows are
+  16px tall; visible rows = (height - tag-h) / 16. view/top always points
+  at the first byte of the top visible line. Scratch: tmp/a..tmp/d. )
+
+@ROW-HEIGHT 10
+@TAG-H-COMPACT 0c
+@TAG-H-REG 10
+@COLOR-BG 00
+@COLOR-INK 01
+@COLOR-ACCENT 02
+@COLOR-MUTED 03
+
+( -- : pick the display tier from the screen width, spec §6.1. )
+@render-tier ( -> )
+	;sys/w LDA2 #0168 GTH2 ?&large
+	;sys/w LDA2 #0100 GTH2 ?&mobile
+	#00 ;sys/tier STA
+	JMP2r
+	&mobile
+	#01 ;sys/tier STA
+	JMP2r
+	&large
+	#02 ;sys/tier STA
+	JMP2r
+
+( -- n* : tag row height in pixels for the current tier. )
+@render-tag-h ( -- n* )
+	;sys/tier LDA #00 EQU ?&compact
+	;TAG-H-REG LDA #00 SWP
+	JMP2r
+	&compact
+	;TAG-H-COMPACT LDA #00 SWP
+	JMP2r
+
+( -- n* : number of fully visible 16px body rows. )
+@render-rows ( -- n* )
+	;sys/h LDA2 render-tag-h SUB2
+	;ROW-HEIGHT LDA #00 SWP DIV2
+	JMP2r
+
+( -- L* : 1-based line number of the top visible line. )
+@render-top-line ( -- L* )
+	;view/top LDA2 lines-line-of
+	JMP2r
+
+( p* base* -- c* : visual column of byte offset p counting one cell per
+  leading UTF-8 byte between base and p. )
+@render-visual-col ( p* base* -- c* )
+	;tmp/b STA2
+	( rel = p - base ; scan the leading bytes in [base, p) )
+	;tmp/a STA2
+	;tmp/a LDA2 ;tmp/b LDA2 SUB2 ;tmp/a STA2
+	#0000 ;tmp/c STA2
+	#0000 ;tmp/d STA2
+	&loop
+		( i >= rel ? done )
+		;tmp/a LDA2 ;tmp/d LDA2 GTH2 ?&adv
+		!&done
+		&adv
+			( continuation ? no cell : cell++ )
+			;tmp/d LDA2 ;tmp/b LDA2 ADD2 LDA #c0 AND #80 EQU ?&next
+			;tmp/c LDA2 INC2 ;tmp/c STA2
+		&next
+			;tmp/d LDA2 INC2 ;tmp/d STA2
+			!&loop
+	&done
+	;tmp/c LDA2
+	JMP2r

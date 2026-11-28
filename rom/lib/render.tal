@@ -1,0 +1,128 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( render.tal — dirty-gated full redraw of the editor screen: the Acme tag
+  bar, the body viewport and the cursor. Spec §5, §6.1. All text and
+  cursor cells draw on the foreground layer; the wash and tag frame paint
+  the background before anything else exists. Every routine drains its
+  arguments into tmp slots before looping so no value rides the stack
+  across iterations. )
+
+( -- : redraw everything; caller has gated on the screen dirty bit. )
+@render-redraw ( -- )
+	#0000 .Screen/x DEO2
+	#0000 .Screen/y DEO2
+	#80 .Screen/pixel DEO
+	render-tag-bar
+	render-body
+	render-cursor
+	JMP2r
+
+( -- : the Acme tag bar across the top row. )
+@render-tag-bar ( -- )
+	;TAG-BUF LDA2 ;tag/len LDA2 #0000 #0000
+	;COLOR-INK LDA
+	;sys/w LDA2 #03 SFT2 NIP
+	;FONT-TAG gfx-text-len
+	( the tag caret when the tag has focus )
+	;edit/focus LDA #01 EQU ?&tag-caret
+	JMP2r
+	&tag-caret
+		;tag/cur LDA2 ;TAG-BUF LDA2 render-visual-col
+		#30 SFT2 ;tmp/f STA2
+		;tmp/f LDA2 #0000 ;COLOR-INK LDA gfx-cell
+		;tmp/f LDA2 .Screen/x DEO2
+		#0000 .Screen/y DEO2
+		( the glyph under the caret when within the tag )
+		;tag/cur LDA2 ;tag/len LDA2 LTH2 ?&tag-glyph
+		JMP2r
+		&tag-glyph
+			;FONT-TAG
+			;TAG-BUF LDA2 ;tag/cur LDA2 ADD2 LDA
+			gfx-glyph-inv
+		JMP2r
+
+( -- : the body window below the tag bar. Draws one 16px row per visible
+  line, blank rows beyond the last line. )
+@render-body ( -- )
+	render-top-line ;tmp/c STA2
+	render-rows NIP ;tmp/h STA
+	#00 ;tmp/g STA
+	&row
+		( r >= rows ? done )
+		;tmp/h LDA ;tmp/g LDA GTH ?&have-row
+		JMP2r
+		&have-row
+			( line = top + r ; blank when past the last line )
+			;tmp/c LDA2 ;tmp/g LDA #00 SWP ADD2 DUP2
+			;line/cnt LDA2 INC2 GTH2 ?&blank-row
+			( scan the line's bytes: [start, end) — the line number is on
+			  the stack; drain it into the scan pointers before computing
+			  the row's y, which must not land on top of it )
+			DUP2 lines-start ;tmp/f STA2
+			lines-end ;tmp/b STA2
+			( y = tag-h + r * 16, in tmp/e )
+			;tmp/g LDA #00 SWP #40 SFT2 render-tag-h ADD2
+			;tmp/e STA2
+			( col counter in tmp/i )
+			#00 ;tmp/i STA
+			&char
+				( p >= line end ? done-row )
+				;tmp/f LDA2 ;tmp/b LDA2 GTH2 ?&row-done
+				( continuation ? skip without advancing the cell )
+				;tmp/f LDA2 gap-peek #c0 AND #80 EQU ?&skip-cont
+				( glyph: addr from atlas, x from col, y from row )
+				;FONT-BODY ;tmp/f LDA2 gap-peek gfx-glyph
+				.Screen/addr DEO2
+				;tmp/i LDA #00 SWP #30 SFT2 .Screen/x DEO2
+				;tmp/e LDA2 .Screen/y DEO2
+				#15 .Screen/auto DEO
+				;COLOR-INK LDA #40 ORA .Screen/sprite DEO
+				#00 .Screen/auto DEO
+				;tmp/i LDA INC ;tmp/i STA
+				;tmp/f LDA2 INC2 ;tmp/f STA2
+				!&char
+			&skip-cont
+				;tmp/f LDA2 INC2 ;tmp/f STA2
+				!&char
+			&row-done
+				!&next-row
+			&blank-row
+				POP2
+			&next-row
+				;tmp/g LDA INC ;tmp/g STA
+				!&row
+
+( -- : the body caret. Normal mode draws an inverted cell; insert mode a
+  2px accent bar. Both sit on the foreground layer. )
+@render-cursor ( -- )
+	( the body caret only when the body has focus )
+	;edit/focus LDA #00 EQU ?&body-caret
+	JMP2r
+	&body-caret
+	( row = cursor line (1-based) minus the top line; hidden if outside )
+	;line/cur LDA2 render-top-line SUB2 NIP ;tmp/g STA
+	render-rows ;tmp/g LDA #00 SWP GTH2 ?&in-range
+	JMP2r
+	&in-range
+	( x in tmp/f, y in tmp/e )
+	( visual column of the caret within its line )
+	gap-cur DUP2 lines-line-of lines-start render-visual-col
+	NIP ;tmp/i STA
+	;tmp/i LDA #00 SWP #30 SFT2 ;tmp/f STA2
+	;tmp/g LDA #00 SWP #40 SFT2 render-tag-h ADD2 ;tmp/e STA2
+	( the caret shape by mode: normal = inverted cell, insert = 2px bar )
+	;edit/mode LDA #00 EQU ?&normal-caret
+	;tmp/f LDA2 ;tmp/e LDA2 ;COLOR-ACCENT LDA gfx-caret
+	JMP2r
+	&normal-caret
+	( fill the cell with ink, then draw the glyph in paper color )
+	;tmp/f LDA2 ;tmp/e LDA2 ;COLOR-INK LDA gfx-cell
+	;tmp/f LDA2 .Screen/x DEO2
+	;tmp/e LDA2 .Screen/y DEO2
+	( the glyph under the caret only when the buffer has one there )
+	gap-cur gap-len LTH2 ?&caret-glyph
+	JMP2r
+	&caret-glyph
+		;FONT-BODY
+		gap-cur gap-peek
+		gfx-glyph-inv
+	JMP2r

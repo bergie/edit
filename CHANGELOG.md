@@ -8,3 +8,6 @@
 - lines.tal: line index over the gap buffer — rebuild, per-line start/end/length, clamped lines-goto, line/col lookups (18 TAP assertions).
 - gfx.tal: codepoint-atomic UTF-8 text drawing over the vendored Atkinson 8x16 atlases (mono for the body, sans for the tag), foreground-layer sprites, and 4-op background rectangle fills (5 TAP assertions). Fonts vendored unmodified from ../volvelle/lib; the harness's ~include is source-only, so make generates rom/lib/font-atlas.tal as hex literals from the .uf2 binaries.
 - gap.tal: UTF-8 gap buffer — invariants, gap moves, UTF-8-atomic insert/backspace/delete, goto, peek, bulk load, and undo-apply round-trips (spec §3.1-3.3). 30 gap + 21 utf8 TAP assertions green, no stack leaks.
+- layout.tal + render.tal: dirty-gated full redraw — display tier, row geometry, tag bar, body viewport with per-line scanning, and the mode-dependent cursor cell (106 TAP assertions across all suites).
+- main.tal: reset/theme/file-load/console-args/screen/controller/mouse wiring; the ROM loads a file from uxncli-style console arguments and paints the buffer.
+- Render/gap leaf-routine stack discipline: gap-peek is pure-stack and gfx-glyph/gfx-cell/gfx-caret stash only what no caller loop holds live — fixes the render-body char loop clobbering the line end and row y, which hung the redraw in an infinite scan.

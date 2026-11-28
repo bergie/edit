@@ -85,18 +85,16 @@
 	&done
 	POP2
 	JMP2r
-( p* -- b^ : read the logical byte at offset p. )
+( p* -- b^ : buffer byte at p, routed around the gap. Pure stack, no
+  tmp slots: this runs inside render loops that hold state in tmp. )
 @gap-peek ( p* -- b^ )
-	;tmp/d STA2
-	( cur = gs - base ; left when p < cur, right when p >= cur )
-	;buf/gap-s LDA2 ;buf/base LDA2 SUB2 ;tmp/e STA2
-	;tmp/d LDA2 ;tmp/e LDA2 LTH2 ?&left
-	( right: ge + (p - cur) )
-	;tmp/d LDA2 ;tmp/e LDA2 SUB2 ;buf/gap-e LDA2 ADD2 LDA
+	gap-cur OVR2 LTH2 ?&right
+	( left: base + p )
+	;buf/base LDA2 ADD2 LDA
 	JMP2r
-	&left
-	( base + p )
-	;tmp/d LDA2 ;buf/base LDA2 ADD2 LDA
+	&right
+	( ge + (p - cur) )
+	gap-cur SUB2 ;buf/gap-e LDA2 ADD2 LDA
 	JMP2r
 ( src* n* -- ok^ : bulk-copy n bytes from src into the buffer at the
   cursor. Rejects when capacity is short. )

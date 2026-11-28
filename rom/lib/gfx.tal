@@ -4,78 +4,97 @@
   0x20-0x7e, 16 bytes, 1bpp), built by make from vendor/volvelle-lib.
   Spec §4: each UTF-8 leading byte advances one 8px cell; continuation
   bytes draw nothing and advance nothing; unmapped bytes render blank.
-  Text draws on the foreground layer so background fills never erase it.
-  Scratch: tmp/a..tmp/j. )
+  Text and cursor cells draw on the foreground layer so background fills
+  never erase them. Sprite auto 0x15 draws one 8x16 glyph per DEO. )
 
-( b^ atlas* -- a* : sprite address for byte b within the atlas;
-  out-of-range bytes map to the blank (space) glyph at the atlas start. )
+( solid 8x16 block and 2x16 caret tiles for cursor cells )
+@gfx-cell-sprite
+	ff ff ff ff ff ff ff ff
+	ff ff ff ff ff ff ff ff
+@gfx-caret-sprite
+	c0 c0 c0 c0 c0 c0 c0 c0
+	c0 c0 c0 c0 c0 c0 c0 c0
+
+( atlas* b^ -- a* : sprite address for byte b within the atlas;
+  out-of-range bytes map to the blank (space) glyph at the atlas start.
+  Stashes only the byte in tmp/j — no caller loop holds tmp/j live
+  across this call (the char loops keep a/b/e/f/i). )
 @gfx-glyph ( atlas* b^ -- a* )
 	;tmp/j STA
-	;tmp/b STA2
 	( in range when b > 0x20 and b < 0x7f )
-	;tmp/j LDA #7f LTH ;tmp/j LDA #20 GTH AND ?&in-range
-	;tmp/b LDA2
+	;tmp/j LDA #20 GTH ;tmp/j LDA #7f LTH AND ?&glyph
 	JMP2r
-	&in-range
-	;tmp/b LDA2 ;tmp/j LDA #20 SUB #00 SWP #40 SFT2 ADD2
+	&glyph
+	;tmp/j LDA #20 SUB #00 SWP #40 SFT2 ADD2
 	JMP2r
 
-( str* x* y* color^ maxcols^ atlas* -- : draw UTF-8 text on the foreground
-  layer starting at pixel x,y, at most maxcols cells. )
-@gfx-text ( str* x* y* color^ maxcols^ atlas* -- )
+( str* len* x* y* color^ maxcols^ atlas* -- : draw up to len bytes of
+  UTF-8 text on the foreground layer starting at pixel x,y, stopping at
+  maxcols cells. Continuation bytes draw nothing and advance nothing. )
+@gfx-text-len ( str* len* x* y* color^ maxcols^ atlas* -- )
+	( atlas in tmp/b, str in tmp/a, len in tmp/c, y in tmp/d, x in tmp/e,
+	  color in tmp/g, maxcols in tmp/i, column counter in tmp/h )
+	;tmp/b STA2
 	;tmp/i STA
 	;tmp/g STA
 	;tmp/d STA2
 	;tmp/e STA2
-	;tmp/b STA2
+	;tmp/c STA2
+	;tmp/a STA2
 	#00 ;tmp/h STA
 	&loop
-		( terminator or column budget reached ? done )
-		LDAk #00 EQU ?&done
+		( byte budget spent or column budget reached ? done )
+		;tmp/c LDA2 #0000 EQU2 ?&done
 		;tmp/h LDA ;tmp/i LDA EQU ?&done
 		( continuation byte ? skip without advancing )
-		LDAk #c0 AND #80 EQU ?&skip-cont
-		;tmp/b LDA2 LDAk gfx-glyph .Screen/addr DEO2
+		;tmp/a LDA2 LDA #c0 AND #80 EQU ?&skip-cont
+		( draw the leading byte's glyph: two 8px sprite rows in one DEO )
+		;tmp/b LDA2 ;tmp/a LDA2 LDA gfx-glyph .Screen/addr DEO2
 		;tmp/e LDA2 .Screen/x DEO2
 		;tmp/d LDA2 .Screen/y DEO2
-		#05 .Screen/auto DEO
-		;tmp/g LDA .Screen/sprite DEO
-		;tmp/g LDA .Screen/sprite DEO
+		#15 .Screen/auto DEO
+		;tmp/g LDA #40 ORA .Screen/sprite DEO
 		#00 .Screen/auto DEO
 		;tmp/e LDA2 #0008 ADD2 ;tmp/e STA2
 		;tmp/h LDA INC ;tmp/h STA
+		;tmp/c LDA2 #0001 SUB2 ;tmp/c STA2
 		&skip-cont
-		INC2
+		;tmp/a LDA2 INC2 ;tmp/a STA2
 		!&loop
 	&done
-	POP2
 	JMP2r
 
 ( x* y* w* h* color^ -- : paint a rectangle on the background layer by
-  filling the whole screen with the color and erasing the four surrounds. )
+  filling the whole screen with the color and erasing the four surrounds.
+  Only safe before any other background content exists in the same frame,
+  e.g. the screen wash and the tag bar frame. )
 @gfx-fill-rect ( x* y* w* h* color^ -- )
 	;tmp/g STA
 	;tmp/e STA2
 	;tmp/d STA2
 	;tmp/b STA2
 	;tmp/a STA2
-	( fill everything )
+	( paint the whole screen in the fill color )
 	#0000 .Screen/x DEO2
 	#0000 .Screen/y DEO2
 	;tmp/g LDA #80 ORA .Screen/pixel DEO
-	( erase up-left, up-right, down-left, down-right surrounds )
+	( erase the four strips outside the rectangle )
+	( left strip: [0 .. x-1] x full height )
+	;tmp/a LDA2 SUB2 .Screen/x DEO2
+	#0000 .Screen/y DEO2
+	#90 .Screen/pixel DEO
+	( right strip: [x+w .. right] x full height )
+	;tmp/a LDA2 ;tmp/b LDA2 ADD2 .Screen/x DEO2
+	#0000 .Screen/y DEO2
+	#80 .Screen/pixel DEO
+	( top strip: [x .. right] x [0 .. y-1] )
 	;tmp/a LDA2 .Screen/x DEO2
-	;tmp/b LDA2 .Screen/y DEO2
-	;tmp/g LDA #b0 ORA .Screen/pixel DEO
-	;tmp/a LDA2 ;tmp/d LDA2 ADD2 .Screen/x DEO2
-	;tmp/b LDA2 .Screen/y DEO2
-	;tmp/g LDA #a0 ORA .Screen/pixel DEO
+	;tmp/d LDA2 SUB2 .Screen/y DEO2
+	#20 .Screen/pixel DEO
+	( bottom strip: [x .. right] x [y+h .. bottom] )
 	;tmp/a LDA2 .Screen/x DEO2
-	;tmp/b LDA2 ;tmp/e LDA2 ADD2 .Screen/y DEO2
-	;tmp/g LDA #90 ORA .Screen/pixel DEO
-	;tmp/a LDA2 ;tmp/d LDA2 ADD2 .Screen/x DEO2
-	;tmp/b LDA2 ;tmp/e LDA2 ADD2 .Screen/y DEO2
-	;tmp/g LDA #80 ORA .Screen/pixel DEO
+	;tmp/d LDA2 ;tmp/e LDA2 ADD2 .Screen/y DEO2
+	#00 .Screen/pixel DEO
 	JMP2r
 
 ( color^ -- : clear the whole foreground layer. )
@@ -83,4 +102,38 @@
 	#0000 .Screen/x DEO2
 	#0000 .Screen/y DEO2
 	#c0 ORA .Screen/pixel DEO
+	JMP2r
+
+( x* y* color^ -- : solid 8x16 cursor cell on the foreground layer.
+  Pure stack, no tmp slots: callers re-read their own slots after. )
+@gfx-cell ( x* y* color^ -- )
+	;gfx-cell-sprite .Screen/addr DEO2
+	ROT .Screen/x DEO2
+	SWP .Screen/y DEO2
+	#15 .Screen/auto DEO
+	#40 ORA .Screen/sprite DEO
+	#00 .Screen/auto DEO
+	JMP2r
+
+( x* y* color^ -- : solid 2x16 insert-mode caret on the foreground layer. )
+@gfx-caret ( x* y* color^ -- )
+	;gfx-caret-sprite .Screen/addr DEO2
+	ROT .Screen/x DEO2
+	SWP .Screen/y DEO2
+	#15 .Screen/auto DEO
+	#40 ORA .Screen/sprite DEO
+	#00 .Screen/auto DEO
+	JMP2r
+
+( atlas* b^ -- : draw one glyph at the current x/y in inverted colors:
+  on-pixels take color 0, off-pixels take color 1. The caller has filled
+  the cell with ink first, so blend 4 over the ink cell leaves paper
+  letter shapes. )
+@gfx-glyph-inv ( atlas* b^ -- )
+	;tmp/j STA
+	;tmp/b STA2
+	;tmp/b LDA2 ;tmp/j LDA gfx-glyph .Screen/addr DEO2
+	#15 .Screen/auto DEO
+	#44 .Screen/sprite DEO
+	#00 .Screen/auto DEO
 	JMP2r
