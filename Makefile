@@ -22,7 +22,16 @@ all: rom
 
 rom: $(ROM)
 
-$(ROM): $(TALS)
+# The 8x16 glyph atlases are generated from the vendored binaries -
+# committed, but rebuilt whenever the vendored sources change.
+rom/lib/font-atlas.tal: vendor/volvelle-lib/atkinson-mono-8x16.uf2 vendor/volvelle-lib/atkinson-8x16.uf2
+	@{ echo '( generated from vendor/volvelle-lib - do not edit )'; \
+	   echo '@FONT-BODY'; \
+	   xxd -p -c 16 vendor/volvelle-lib/atkinson-mono-8x16.uf2 | sed 's/../& /g; s/[[:space:]]*$$//'; \
+	   echo '@FONT-TAG'; \
+	   xxd -p -c 16 vendor/volvelle-lib/atkinson-8x16.uf2 | sed 's/../& /g; s/[[:space:]]*$$//'; } > $@
+
+$(ROM): $(TALS) rom/lib/font-atlas.tal
 	$(call ASSEMBLE_TO,$@)
 
 # Re-assemble and compare against the committed ROM.

@@ -6,4 +6,5 @@
 - undo.tal: doubly-framed LIFO undo ring with wrap fillers, capacity eviction, INS/DEL records, undo-peek, and INS coalescing for contiguous single-byte inserts (spec §3.3).
 - tag.tal: editable Acme tag bar — default text per $VISUAL temp mode, UTF-8-atomic editing, pipe-bounded segment and token extraction, status text (26 TAP assertions).
 - lines.tal: line index over the gap buffer — rebuild, per-line start/end/length, clamped lines-goto, line/col lookups (18 TAP assertions).
+- gfx.tal: codepoint-atomic UTF-8 text drawing over the vendored Atkinson 8x16 atlases (mono for the body, sans for the tag), foreground-layer sprites, and 4-op background rectangle fills (5 TAP assertions). Fonts vendored unmodified from ../volvelle/lib; the harness's ~include is source-only, so make generates rom/lib/font-atlas.tal as hex literals from the .uf2 binaries.
 - gap.tal: UTF-8 gap buffer — invariants, gap moves, UTF-8-atomic insert/backspace/delete, goto, peek, bulk load, and undo-apply round-trips (spec §3.1-3.3). 30 gap + 21 utf8 TAP assertions green, no stack leaks.

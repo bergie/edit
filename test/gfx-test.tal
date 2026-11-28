@@ -1,0 +1,34 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( gfx-test.tal — TAP tests for rom/lib/gfx.tal: glyph addressing and
+  range fallback. Drawing itself is verified later via the ui sim. )
+
+|00 @System &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
+
+|0100
+	tap-init
+	#0005 tap-plan
+
+	( glyph for 'A' (0x41): (0x41-0x20)*16 = 0x210 past the atlas )
+	;FONT-BODY #41 gfx-glyph ;FONT-BODY SUB2 #0210 ;m-a tap-is
+	( glyph for space (0x20): index 0 = the atlas itself )
+	;FONT-TAG #20 gfx-glyph ;FONT-TAG SUB2 #0000 ;m-b tap-is
+	( below 0x20 and above 0x7e map to the blank glyph at the atlas )
+	;FONT-BODY #05 gfx-glyph ;FONT-BODY SUB2 #0000 ;m-c tap-is
+	;FONT-BODY #ff gfx-glyph ;FONT-BODY SUB2 #0000 ;m-d tap-is
+	( last printable 'z' (0x7e): (0x7e-0x20)*16 = 0x5e0 )
+	;FONT-TAG #7e gfx-glyph ;FONT-TAG SUB2 #05e0 ;m-e tap-is
+
+	tap-done
+	BRK
+
+@m-a "glyph-a 00
+@m-b "glyph-space 00
+@m-c "glyph-below 00
+@m-d "glyph-above 00
+@m-e "glyph-z 00
+
+~../rom/lib/gfx.tal
+~../rom/lib/font-atlas.tal
+~../vendor/tap/tap.tal
+~../rom/vars.tal

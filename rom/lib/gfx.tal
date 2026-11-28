@@ -1,0 +1,86 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( gfx.tal — codepoint-atomic text and fill primitives over the generated
+  glyph atlases (FONT-BODY = mono, FONT-TAG = sans; 95 glyphs each,
+  0x20-0x7e, 16 bytes, 1bpp), built by make from vendor/volvelle-lib.
+  Spec §4: each UTF-8 leading byte advances one 8px cell; continuation
+  bytes draw nothing and advance nothing; unmapped bytes render blank.
+  Text draws on the foreground layer so background fills never erase it.
+  Scratch: tmp/a..tmp/j. )
+
+( b^ atlas* -- a* : sprite address for byte b within the atlas;
+  out-of-range bytes map to the blank (space) glyph at the atlas start. )
+@gfx-glyph ( atlas* b^ -- a* )
+	;tmp/j STA
+	;tmp/b STA2
+	( in range when b > 0x20 and b < 0x7f )
+	;tmp/j LDA #7f LTH ;tmp/j LDA #20 GTH AND ?&in-range
+	;tmp/b LDA2
+	JMP2r
+	&in-range
+	;tmp/b LDA2 ;tmp/j LDA #20 SUB #00 SWP #40 SFT2 ADD2
+	JMP2r
+
+( str* x* y* color^ maxcols^ atlas* -- : draw UTF-8 text on the foreground
+  layer starting at pixel x,y, at most maxcols cells. )
+@gfx-text ( str* x* y* color^ maxcols^ atlas* -- )
+	;tmp/i STA
+	;tmp/g STA
+	;tmp/d STA2
+	;tmp/e STA2
+	;tmp/b STA2
+	#00 ;tmp/h STA
+	&loop
+		( terminator or column budget reached ? done )
+		LDAk #00 EQU ?&done
+		;tmp/h LDA ;tmp/i LDA EQU ?&done
+		( continuation byte ? skip without advancing )
+		LDAk #c0 AND #80 EQU ?&skip-cont
+		;tmp/b LDA2 LDAk gfx-glyph .Screen/addr DEO2
+		;tmp/e LDA2 .Screen/x DEO2
+		;tmp/d LDA2 .Screen/y DEO2
+		#05 .Screen/auto DEO
+		;tmp/g LDA .Screen/sprite DEO
+		;tmp/g LDA .Screen/sprite DEO
+		#00 .Screen/auto DEO
+		;tmp/e LDA2 #0008 ADD2 ;tmp/e STA2
+		;tmp/h LDA INC ;tmp/h STA
+		&skip-cont
+		INC2
+		!&loop
+	&done
+	POP2
+	JMP2r
+
+( x* y* w* h* color^ -- : paint a rectangle on the background layer by
+  filling the whole screen with the color and erasing the four surrounds. )
+@gfx-fill-rect ( x* y* w* h* color^ -- )
+	;tmp/g STA
+	;tmp/e STA2
+	;tmp/d STA2
+	;tmp/b STA2
+	;tmp/a STA2
+	( fill everything )
+	#0000 .Screen/x DEO2
+	#0000 .Screen/y DEO2
+	;tmp/g LDA #80 ORA .Screen/pixel DEO
+	( erase up-left, up-right, down-left, down-right surrounds )
+	;tmp/a LDA2 .Screen/x DEO2
+	;tmp/b LDA2 .Screen/y DEO2
+	;tmp/g LDA #b0 ORA .Screen/pixel DEO
+	;tmp/a LDA2 ;tmp/d LDA2 ADD2 .Screen/x DEO2
+	;tmp/b LDA2 .Screen/y DEO2
+	;tmp/g LDA #a0 ORA .Screen/pixel DEO
+	;tmp/a LDA2 .Screen/x DEO2
+	;tmp/b LDA2 ;tmp/e LDA2 ADD2 .Screen/y DEO2
+	;tmp/g LDA #90 ORA .Screen/pixel DEO
+	;tmp/a LDA2 ;tmp/d LDA2 ADD2 .Screen/x DEO2
+	;tmp/b LDA2 ;tmp/e LDA2 ADD2 .Screen/y DEO2
+	;tmp/g LDA #80 ORA .Screen/pixel DEO
+	JMP2r
+
+( color^ -- : clear the whole foreground layer. )
+@gfx-clear-fg ( color^ -- )
+	#0000 .Screen/x DEO2
+	#0000 .Screen/y DEO2
+	#c0 ORA .Screen/pixel DEO
+	JMP2r
