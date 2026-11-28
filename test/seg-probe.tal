@@ -1,0 +1,19 @@
+|0100
+	tap-init
+	#0004 tap-plan
+	;s-tag-temp ;s-tag-temp str-len tag-set-str
+	#000c ;tag/cur STA2
+	tag-segment
+	SWP2 ;TAG-BUF LDA2 SUB2 #000a ;m-off tap-is
+	#000d ;m-len tap-is
+	tap-done
+	BRK
+
+@m-off "seg-off 00
+@m-len "seg-len 00
+
+~../rom/lib/tag.tal
+~../rom/lib/mem.tal
+~../rom/lib/utf8.tal
+~../vendor/tap/tap.tal
+~../rom/vars.tal

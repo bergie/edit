@@ -1,0 +1,16 @@
+|0100
+	tap-init
+	#0001 tap-plan
+	;s-status ;s-status str-len tag-status
+	;status LDA #00 SWP #0055 ;m-st tap-is
+	tap-done
+	BRK
+
+@s-status 55 6e 73 61 76 65 64 21 20 61 62 6f 72 74 00
+@m-st "st 00
+
+~../rom/lib/tag.tal
+~../rom/lib/mem.tal
+~../rom/lib/utf8.tal
+~../vendor/tap/tap.tal
+~../rom/vars.tal

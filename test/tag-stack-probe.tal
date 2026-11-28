@@ -1,0 +1,21 @@
+|0100
+	tap-init
+	#0002 tap-plan
+	;s-xae-y ;s-xae-y str-len tag-set-str
+	;tag/len LDA2 #0004 ;m-len tap-is
+	tap-mark
+	tag-bs
+	#01 tap-check
+	#00 SWP #0001 ;m-bs tap-is
+	tap-done
+	BRK
+
+@s-xae-y 78 c3 a4 79 00
+@m-len "len 00
+@m-bs "bs 00
+
+~../rom/lib/tag.tal
+~../rom/lib/mem.tal
+~../rom/lib/utf8.tal
+~../vendor/tap/tap.tal
+~../rom/vars.tal

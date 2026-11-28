@@ -1,0 +1,14 @@
+|0100
+	tap-init
+	#0001 tap-plan
+	#0002 ;rec/len STA2
+	#5404 ;rec/src STA2
+	tap-mark
+	#4005 #5404 #0002 mem-cpy
+	#00 tap-check
+	tap-done
+	BRK
+
+~../rom/lib/mem.tal
+~../vendor/tap/tap.tal
+~../rom/vars.tal

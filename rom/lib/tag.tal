@@ -1,0 +1,213 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( tag.tal — editable Acme tag bar. Spec §6.2, §7.1. Tag text at TAG-BUF
+  (256 B) with tag/len and tag/cur. Cursor movement and edits are UTF-8
+  codepoint-atomic. Status text lives in the status buffer, cleared on
+  any input. Scratch: tmp/g, tmp/h bytes; tmp/e short. )
+
+@s-tag-default "Put 20 "Undo 20 "Search 20 "Plumb 20 "Exit 00
+@s-tag-temp "Put 20 "Exit 20 7c 20 "Abort 20 7c 20 "Undo 00
+
+( -- )
+@tag-init ( -- )
+	;edit/flags LDA #01 AND ?&temp
+	;s-tag-default str-len
+	;s-tag-default SWP2 tag-set-str
+	JMP2r
+	&temp
+	;s-tag-temp str-len
+	;s-tag-temp SWP2 tag-set-str
+	JMP2r
+
+( s* len* -- : replace tag content, cursor at the end. )
+@tag-set-str ( s* len* -- )
+	;tmp/e STA2
+	;tmp/d STA2
+	( clamp len to 255 )
+	;tmp/e LDA2 #00ff GTH2 ?&oversize
+	;tmp/e LDA2 ;tag/len STA2
+	!&copy
+	&oversize
+	#00ff ;tag/len STA2
+	&copy
+	;TAG-BUF LDA2 ;tmp/d LDA2 ;tmp/e LDA2 mem-cpy
+	;tag/len LDA2 ;tag/cur STA2
+	JMP2r
+
+( s* len* -- : append to the tag, truncated at 255 bytes total. )
+@tag-append-str ( s* len* -- )
+	;tmp/e STA2
+	;tmp/d STA2
+	( n = min(n, 255 - len) ; zero means nothing to append )
+	#00ff ;tag/len LDA2 SUB2 DUP2
+	;tmp/e LDA2 GTH2 ?&fits
+	;tmp/e STA2
+	&fits
+	POP2
+	( nothing to append when the bar is full )
+	;tmp/e LDA2 #0000 EQU2 ?&done
+	( len += n, then copy n bytes at the old tail )
+	;tag/len LDA2 ;tmp/e LDA2 ADD2 ;tag/len STA2
+	;TAG-BUF LDA2 ;tag/len LDA2 ;tmp/e LDA2 SUB2 ADD2
+	;tmp/d LDA2
+	;tmp/e LDA2
+	mem-cpy
+	&done JMP2r
+
+( -- ok^ : insert one byte at tag/cur. )
+@tag-ins ( b^ -- ok^ )
+	;tmp/g STA
+	( full when len == 255 )
+	;tag/len LDA2 #00ff EQU2 ?&fail
+	;tag/len LDA2 ;tmp/e STA2
+	&shift
+		( done when i == cur )
+		;tmp/e LDA2 ;tag/cur LDA2 EQU2 ?&shift-done
+		( mem[i] = mem[i-1], i = tmp/e, then i-1 )
+		;tmp/e LDA2 #0001 SUB2 ;TAG-BUF LDA2 ADD2 LDA
+		;tmp/e LDA2 ;TAG-BUF LDA2 ADD2
+		STA
+		;tmp/e LDA2 #0001 SUB2 ;tmp/e STA2
+		!&shift
+	&shift-done
+	;tmp/g LDA ;TAG-BUF LDA2 ;tag/cur LDA2 ADD2 STA
+	;tag/len LDA2 INC2 ;tag/len STA2
+	;tag/cur LDA2 INC2 ;tag/cur STA2
+	#01 JMP2r
+	&fail
+	#00 JMP2r
+
+( -- ok^ : delete the codepoint before tag/cur. )
+@tag-bs ( -- ok^ )
+	( cur == 0 ? fail )
+	;tag/cur LDA2 #0000 EQU2 ?&fail
+	( n = utf8-back at the absolute cursor position )
+	;TAG-BUF LDA2 ;tag/cur LDA2 ADD2 ;TAG-BUF LDA2 utf8-back
+	;tmp/g STA
+	( shift the tail left over the deleted bytes )
+	;tag/len LDA2 ;tag/cur LDA2 SUB2 NIP ;tmp/h STA
+	;TAG-BUF LDA2 ;tag/cur LDA2 ;tmp/g LDA #00 SWP SUB2 ADD2
+	;TAG-BUF LDA2 ;tag/cur LDA2 ADD2
+	;tmp/h LDA #00 SWP
+	mem-cpy
+	( len -= n, cur -= n )
+	;tag/len LDA2 ;tmp/g LDA #00 SWP SUB2 ;tag/len STA2
+	;tag/cur LDA2 ;tmp/g LDA #00 SWP SUB2 ;tag/cur STA2
+	#01 JMP2r
+	&fail
+	#00 JMP2r
+
+( -- ok^ : delete the codepoint after tag/cur. )
+@tag-del ( -- ok^ )
+	( cur == len ? fail )
+	;tag/cur LDA2 ;tag/len LDA2 EQU2 ?&fail
+	;TAG-BUF LDA2 ;tag/cur LDA2 ADD2 ;TAG-BUF LDA2 ;tag/len LDA2 ADD2 utf8-fwd
+	;tmp/g STA
+	( shift the tail left over the deleted bytes )
+	;tag/len LDA2 ;tag/cur LDA2 SUB2 ;tmp/g LDA #00 SWP SUB2 NIP ;tmp/h STA
+	;TAG-BUF LDA2 ;tag/cur LDA2 ADD2
+	DUP2 ;tmp/g LDA #00 SWP ADD2
+	;tmp/h LDA #00 SWP
+	mem-cpy
+	( len -= n )
+	;tag/len LDA2 ;tmp/g LDA #00 SWP SUB2 ;tag/len STA2
+	#01 JMP2r
+	&fail
+	#00 JMP2r
+
+( -- : move tag/cur left / right by one codepoint. )
+@tag-left ( -- )
+	;tag/cur LDA2 #0000 EQU2 ?&ret
+	;TAG-BUF LDA2 ;tag/cur LDA2 ADD2 ;TAG-BUF LDA2 utf8-back
+	#00 SWP
+	;tag/cur LDA2 SWP2 SUB2
+	;tag/cur STA2
+	&ret JMP2r
+
+@tag-right ( -- )
+	;tag/cur LDA2 ;tag/len LDA2 EQU2 ?&ret
+	;TAG-BUF LDA2 ;tag/cur LDA2 ADD2 ;TAG-BUF LDA2 ;tag/len LDA2 ADD2 utf8-fwd
+	#00 SWP
+	;tag/cur LDA2 ADD2
+	;tag/cur STA2
+	&ret JMP2r
+
+( -- s* len* : the command segment around tag/cur, pipe-bounded. )
+@tag-segment ( -- s* len* )
+	;tag/cur LDA2 ;tmp/a STA2
+	#0000 ;tmp/b STA2
+	&scan-l
+		( left < cur ? check : done )
+		;tmp/b LDA2 ;tmp/a LDA2 LTH2 ?&check-l
+		!&left-done
+		&check-l
+			( pipe at left ? skip past it : advance )
+			;tmp/b LDA2 ;TAG-BUF LDA2 ADD2 LDA #7c EQU ?&pipe
+			;tmp/b LDA2 INC2 ;tmp/b STA2
+			!&scan-l
+			&pipe
+				;tmp/b LDA2 INC2 ;tmp/b STA2
+				!&left-done
+	&left-done
+	;tmp/a LDA2 ;tmp/d STA2
+	&scan-r
+		( right < len ? check : done )
+		;tmp/d LDA2 ;tag/len LDA2 LTH2 ?&check-r
+		!&right-done
+		&check-r
+			( pipe at right ? stop here : advance )
+			;tmp/d LDA2 ;TAG-BUF LDA2 ADD2 LDA #7c EQU ?&right-done
+			;tmp/d LDA2 INC2 ;tmp/d STA2
+			!&scan-r
+	&right-done
+	( return s = TAG-BUF + left, len = right - left )
+	;tmp/b LDA2 ;TAG-BUF LDA2 ADD2
+	;tmp/d LDA2 ;tmp/b LDA2 SUB2
+	JMP2r
+
+( -- s* len* : the token under tag/cur, space/pipe-bounded. )
+@tag-word ( -- s* len* )
+	;tag/cur LDA2 ;tmp/a STA2
+	;tmp/a LDA2 ;tmp/b STA2
+	&back
+		( left == 0 ? done )
+		;tmp/b LDA2 #0000 EQU2 ?&back-done
+		( separator at left-1 ? done : left-- )
+		;tmp/b LDA2 #0001 SUB2 ;TAG-BUF LDA2 ADD2 LDA
+		DUP #20 EQU SWP #7c EQU ORA ?&back-done
+		;tmp/b LDA2 #0001 SUB2 ;tmp/b STA2
+		!&back
+	&back-done
+	;tmp/a LDA2 ;tmp/d STA2
+	&fwd
+		( right < len ? check : done )
+		;tmp/d LDA2 ;tag/len LDA2 LTH2 ?&check-r
+		!&fwd-done
+		&check-r
+			( separator at right ? stop : advance )
+			;tmp/d LDA2 ;TAG-BUF LDA2 ADD2 LDA
+			DUP #20 EQU SWP #7c EQU ORA ?&fwd-done
+			;tmp/d LDA2 INC2 ;tmp/d STA2
+			!&fwd
+	&fwd-done
+	( return s = TAG-BUF + left, len = right - left )
+	;tmp/b LDA2 ;TAG-BUF LDA2 ADD2
+	;tmp/d LDA2 ;tmp/b LDA2 SUB2
+	JMP2r
+
+( msg* len* -- : set the status text at the tag bar's right edge. )
+@tag-status ( msg* len* -- )
+	;tmp/e STA2
+	;tmp/d STA2
+	( clamp n to 31 )
+	;tmp/e LDA2 #001f GTH2 ?&status-cap
+	!&status-have
+	&status-cap
+	#001f ;tmp/e STA2
+	&status-have
+	;tmp/e INC LDA ;tmp/h STA
+	;status ;tmp/d LDA2 ;tmp/e LDA2 mem-cpy
+	#00 ;status ;tmp/h LDA #00 SWP ADD2 STA JMP2r
+
+( -- : clear the status text. )
+@tag-clear-status ( -- )
+	#00 ;status STA JMP2r

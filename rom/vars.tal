@@ -21,6 +21,7 @@
 @sys $2 &w $2 &h $2 &tier $1 &poll $1
 @rec &type $1 &start $2 &off $2 &len $2 &src $2
 @tmp &a $2 &b $2 &c $1 &d $2 &e $2 &f $2 &g $1 &h $1 &i $1 &j $1
+@status $20
 
 ( -- constants -- )
 

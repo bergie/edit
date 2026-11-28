@@ -1,0 +1,52 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( mem.tal — byte-copy and byte-compare helpers.
+  mem-cpy copies forward, safe when dst < src (shifting edits left).
+  Scratch: tmp/d..tmp/f. )
+
+( dst* src* len* -- : copy len bytes from src to dst, forward. )
+@mem-cpy ( dst* src* len* -- )
+	;tmp/e STA2
+	;tmp/d STA2
+	;tmp/f STA2
+	&loop
+		;tmp/e LDA2 #0000 EQU2 ?&done
+		;tmp/d LDA2 LDA
+		;tmp/f LDA2 STA
+		;tmp/f LDA2 INC2 ;tmp/f STA2
+		;tmp/d LDA2 INC2 ;tmp/d STA2
+		;tmp/e LDA2 #0001 SUB2 ;tmp/e STA2
+		!&loop
+	&done
+	JMP2r
+
+( a* b* len* -- f^ : 1 when len bytes are equal. )
+@mem-eq ( a* b* len* -- f^ )
+	;tmp/e STA2
+	;tmp/d STA2
+	;tmp/f STA2
+	&loop
+		;tmp/e LDA2 #0000 EQU2 ?&eq
+		;tmp/d LDA2 LDA
+		;tmp/f LDA2 LDA EQU ?&next
+		#00
+		JMP2r
+		&next
+		;tmp/f LDA2 INC2 ;tmp/f STA2
+		;tmp/d LDA2 INC2 ;tmp/d STA2
+		;tmp/e LDA2 #0001 SUB2 ;tmp/e STA2
+		!&loop
+	&eq
+	#01
+	JMP2r
+
+( s* -- len* : length of a NUL-terminated string. )
+@str-len ( s* -- len* )
+	;tmp/f STA2
+	#0000 ;tmp/e STA2
+	&loop
+		;tmp/f LDA2 ;tmp/e LDA2 ADD2 LDA ?&next
+		;tmp/e LDA2
+		JMP2r
+		&next
+		;tmp/e LDA2 INC2 ;tmp/e STA2
+		!&loop

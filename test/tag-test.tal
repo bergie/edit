@@ -1,0 +1,128 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( tag-test.tal — TAP tests for rom/lib/tag.tal: init defaults, UTF-8
+  atomic editing, left/right, segment and word extraction, status. )
+
+|0100
+	tap-init
+	#001a tap-plan
+
+	( default tag with the flags clear )
+	#00 ;edit/flags STA
+	tag-init
+	;s-tag-default str-len #001a ;m-def-len tap-is
+	;tag/cur LDA2 #001a ;m-def-cur tap-is
+	;TAG-BUF LDA2 ;s-tag-default ;s-tag-default str-len mem-eq
+	#00 SWP #0001 ;m-def-eq tap-is
+
+	( $VISUAL temp mode gives the abort tag )
+	#01 ;edit/flags STA
+	tag-init
+	;s-tag-temp str-len #0017 ;m-temp-len tap-is
+	;TAG-BUF LDA2 ;s-tag-temp ;s-tag-temp str-len mem-eq
+	#00 SWP #0001 ;m-temp-eq tap-is
+	#00 ;edit/flags STA
+
+	( bs removes one codepoint at a time from the end )
+	;s-xae-y ;s-xae-y str-len tag-set-str
+	;tag/len LDA2 #0004 ;m-set-len tap-is
+	;tag/cur LDA2 #0004 ;m-set-cur tap-is
+	tag-bs
+	#00 SWP #0001 ;m-bs1-ok tap-is
+	;tag/len LDA2 #0003 ;m-bs1-len tap-is
+	;TAG-BUF LDA2 ;s-x-ae #0003 mem-eq
+	#00 SWP #0001 ;m-bs1-eq tap-is
+	tag-bs
+	POP
+	;tag/len LDA2 #0001 ;m-bs2-len tap-is
+	tag-bs
+	POP
+	;tag/len LDA2 #0000 ;m-bs3-len tap-is
+	tag-bs
+	#00 SWP #0000 ;m-bs4-fail tap-is
+
+	( del removes one codepoint at a time from the front )
+	;s-xae-y ;s-xae-y str-len tag-set-str
+	#0000 ;tag/cur STA2
+	tag-del
+	POP
+	;tag/len LDA2 #0003 ;m-del1-len tap-is
+	;TAG-BUF LDA2 ;s-ae-y #0003 mem-eq
+	#00 SWP #0001 ;m-del1-eq tap-is
+	tag-del
+	POP
+	tag-del
+	POP
+	;tag/len LDA2 #0000 ;m-del3-len tap-is
+	tag-del
+	#00 SWP #0000 ;m-del4-fail tap-is
+
+	( left/right move by whole codepoints )
+	;s-xae-y ;s-xae-y str-len tag-set-str
+	tag-left
+	tag-left
+	;tag/cur LDA2 #0001 ;m-left-cur tap-is
+	tag-right
+	tag-right
+	;tag/cur LDA2 #0004 ;m-right-cur tap-is
+
+	( the segment around the cursor inside "Abort" of the temp tag )
+	;s-tag-temp ;s-tag-temp str-len tag-set-str
+	#000c ;tag/cur STA2
+	tag-segment
+	SWP2 ;TAG-BUF LDA2 SUB2 #000a ;m-seg-off tap-is
+	#0007 ;m-seg-len tap-is
+
+	( the token under the cursor )
+	tag-word
+	SWP2 ;TAG-BUF LDA2 SUB2 #000b ;m-w-off tap-is
+	#0005 ;m-w-len tap-is
+
+	( status text set and cleared )
+	;s-status ;s-status str-len tag-status
+	;status LDA #00 SWP #0055 ;m-st tap-is
+	#00 ;status INC LDA #00 SWP #006e ;m-st2 tap-is
+	tag-clear-status
+	;status LDA #00 SWP #0000 ;m-stc tap-is
+
+	tap-done
+	BRK
+
+( literal data )
+@s-xae-y 78 c3 a4 79 00
+@s-x-ae 78 c3 a4 00
+@s-ae-y c3 a4 79 00
+@s-status "Unsaved 21 20 "abort 00
+
+( messages )
+@m-def-len "def-len 00
+@m-def-cur "def-cur 00
+@m-def-eq "def-eq 00
+@m-temp-len "temp-len 00
+@m-temp-eq "temp-eq 00
+@m-set-len "set-len 00
+@m-set-cur "set-cur 00
+@m-bs1-ok "bs1-ok 00
+@m-bs1-len "bs1-len 00
+@m-bs1-eq "bs1-eq 00
+@m-bs2-len "bs2-len 00
+@m-bs3-len "bs3-len 00
+@m-bs4-fail "bs4-fail 00
+@m-del1-len "del1-len 00
+@m-del1-eq "del1-eq 00
+@m-del3-len "del3-len 00
+@m-del4-fail "del4-fail 00
+@m-left-cur "left-cur 00
+@m-right-cur "right-cur 00
+@m-seg-off "seg-off 00
+@m-seg-len "seg-len 00
+@m-w-off "w-off 00
+@m-w-len "w-len 00
+@m-st "st 00
+@m-st2 "st2 00
+@m-stc "stc 00
+
+~../rom/lib/tag.tal
+~../rom/lib/mem.tal
+~../rom/lib/utf8.tal
+~../vendor/tap/tap.tal
+~../rom/vars.tal
