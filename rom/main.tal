@@ -141,15 +141,19 @@ BRK
 	&downward
 		#0003 ADD2
 	&clamp-line
-	( clamp to [1, line-count + 1] )
-	;line/cnt LDA2 INC2 SWP2 GTH2 ?&keep-line
-	;line/cnt LDA2 INC2
-	&keep-line
-	#0001 SWP2 GTH2 ?&have-line
-	POP2 #0001
-	&have-line
-	lines-start ;view/top STA2
-	#02 ;edit/dirty LDA ORA ;edit/dirty STA
+	( clamp the top line to [1, line-count + 1] )
+	DUP2 #0001 GTH2 #00 EQU ?&low
+	!&high
+	&low
+		POP2 #0001
+	&high
+	DUP2 ;line/cnt LDA2 INC2 GTH2 ?&set-max
+	!&have
+	&set-max
+		POP2 ;line/cnt LDA2 INC2
+	&have
+		lines-start ;view/top STA2
+		#02 ;edit/dirty LDA ORA ;edit/dirty STA
 	&done
 BRK
 

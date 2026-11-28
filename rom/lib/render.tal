@@ -11,6 +11,9 @@
 	#0000 .Screen/x DEO2
 	#0000 .Screen/y DEO2
 	#80 .Screen/pixel DEO
+	( wipe the foreground: scrolling and shorter lines would otherwise
+	  leave the previous frame's digits and text tails behind )
+	#00 gfx-clear-fg
 	render-tag-bar
 	render-body
 	render-cursor
