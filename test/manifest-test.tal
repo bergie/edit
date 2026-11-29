@@ -1,0 +1,63 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( manifest-test.tal — TAP tests for the ROM's action-vocabulary table
+  (docs/hig.md section 8.1): chord dispatch over the manifest, the
+  category shape, and the fallback for unbound chords. Global actions
+  only — plain typing keys must fall through to modal-key. )
+
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+
+|0100
+	tap-init
+	#000b tap-plan
+
+	( the File category: Alt+S and Ctrl+S both save )
+	#02 #73 manifest/scan ;act-put ;mf-alt-s tap-is
+	#01 #73 manifest/scan ;act-put ;mf-ctrl-s tap-is
+	( control-code delivery variant: Ctrl+S as key 0x13 )
+	#01 #13 manifest/scan ;act-put ;mf-ctrl-code tap-is
+	( Exit and Abort on Alt )
+	#02 #65 manifest/scan ;act-exit ;mf-alt-e tap-is
+	#02 #61 manifest/scan ;act-abort ;mf-alt-a tap-is
+	( the Edit category: Ctrl+Z undoes )
+	#01 #1a manifest/scan ;act-undo ;mf-ctrl-z tap-is
+	( misses: unbound chords and plain typing keys fall through )
+	#02 #71 manifest/scan LIT2 ffff ;mf-alt-q tap-is
+	#00 #73 manifest/scan LIT2 ffff ;mf-plain-s tap-is
+	#10 #00 manifest/scan LIT2 ffff ;mf-btn-only tap-is
+	( the File category's shape: name pointer and entry count )
+	;manifest/dat INC2 LDA2 ;dict-file ;mf-cat-name tap-is
+	;manifest/dat manifest/count #0005 ;mf-cat-count tap-is
+
+	tap-done
+BRK
+
+@mf-alt-s "Alt+S 20 "saves 00
+@mf-ctrl-s "Ctrl+S 20 "saves 00
+@mf-ctrl-code "Ctrl+S 20 "code 20 "variant 00
+@mf-alt-e "Alt+E 20 "exits 00
+@mf-alt-a "Alt+A 20 "aborts 00
+@mf-ctrl-z "Ctrl+Z 20 "undoes 00
+@mf-alt-q "Alt+Q 20 "unbound 00
+@mf-plain-s "plain 20 "s 20 "falls 20 "through 00
+@mf-btn-only "button-only 20 "unbound 00
+@mf-cat-name "File 20 "category 20 "name 00
+@mf-cat-count "File 20 "entry 20 "count 00
+
+~../rom/lib/gap.tal
+~../rom/lib/gaplog.tal
+~../rom/lib/utf8.tal
+~../rom/lib/tag.tal
+~../rom/lib/mem.tal
+~../rom/lib/lines.tal
+~../rom/lib/modal.tal
+~../vendor/tap/tap.tal
+~../rom/lib/normal.tal
+~../rom/lib/host.tal
+~../rom/lib/layout.tal
+~../rom/lib/wrap.tal
+~../rom/lib/appicon.tal
+~../vendor/volvelle-lib/manifest.tal
+~../rom/vars.tal
+~../rom/lib/font-atlas.tal

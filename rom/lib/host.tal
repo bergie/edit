@@ -120,38 +120,68 @@
 
 ( s* len* -- : execute the Acme tag command segment. )
 @tag-command ( s* len* -- )
-	;s-cmd-undo cmd-is ?&do-undo
-	;s-cmd-put cmd-is ?&do-put
-	;s-cmd-abort cmd-is ?&do-abort
-	;s-cmd-exit cmd-is ?&do-exit
+	;s-cmd-undo cmd-is ?act-undo
+	;s-cmd-put cmd-is ?act-put
+	;s-cmd-abort cmd-is ?act-abort
+	;s-cmd-exit cmd-is ?act-exit
 	( Search / Plumb: routed in a later slice )
 	POP2
 	JMP2r
-	&do-undo gap-undo-apply POP !&touch
-	&do-put file-save ?&put-ok
+
+( the tag verbs and the manifest table share these action routines:
+  each is a plain ( -> ) so the manifest dispatch can call it )
+@act-undo ( -> )
+	gap-undo-apply POP
+	!act-touch
+@act-put ( -> )
+	file-save ?&ok
 		;s-no-file str-len ;s-no-file SWP2 tag-status
-		!&redraw
-		&put-ok
-		( saved: clear the unsaved flag )
-		;edit/dirty LDA #fe AND ;edit/dirty STA
-		!&redraw
-	&do-abort
-		#01 .System/state DEO
-		JMP2r
-	&do-exit
-		( refuse when unsaved, spec §7.1.3 )
-		;edit/dirty LDA #01 AND ?&exit-dirty
-		#80 .System/state DEO
-		JMP2r
-		&exit-dirty
-		;s-unsaved str-len ;s-unsaved SWP2 tag-status
-		!&redraw
-	&touch
-	lines-rebuild
-	#03 ;edit/dirty LDA ORA ;edit/dirty STA
-	&redraw
+		!act-redraw
+	&ok
+	( saved: clear the unsaved flag )
+	;edit/dirty LDA #fe AND ;edit/dirty STA
+@act-redraw ( -> )
 	#02 ;edit/dirty LDA ORA ;edit/dirty STA
 	JMP2r
+@act-abort ( -> )
+	#01 .System/state DEO
+	JMP2r
+@act-exit ( -> )
+	( refuse when unsaved, spec §7.1.3 )
+	;edit/dirty LDA #01 AND ?&dirty
+	#80 .System/state DEO
+	JMP2r
+	&dirty
+		;s-unsaved str-len ;s-unsaved SWP2 tag-status
+		!act-redraw
+@act-touch ( -> )
+	lines-rebuild
+	#03 ;edit/dirty LDA ORA ;edit/dirty STA
+	!act-redraw
+
+( the ROM's action vocabulary, docs/hig.md section 8.1: categories of
+  [mod][key][routine][label] entries — mod 0x01 = Ctrl, 0x02 = Alt.
+  Global actions only: typing keys and motions stay in modal-key. )
+@manifest/dat
+@manifest-file _{ =dict-file
+	02 73 =act-put =dict-put
+	01 73 =act-put =dict-put
+	( alias: hosts that deliver Ctrl+S as the raw 0x13 control code )
+	01 13 =act-put =dict-put
+	02 65 =act-exit =dict-exit
+	02 61 =act-abort =dict-abort
+	}
+@manifest-edit _{ =dict-edit
+	01 1a =act-undo =dict-undo
+	}
+( ) 00
+
+@dict-file "File 00
+@dict-put "Put 00
+@dict-exit "Exit 00
+@dict-abort "Abort 00
+@dict-edit "Edit 00
+@dict-undo "Undo 00
 
 @s-cmd-put "Put 00
 @s-cmd-exit "Exit 00

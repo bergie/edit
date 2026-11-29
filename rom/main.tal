@@ -41,8 +41,15 @@
 BRK
 
 @meta $1
-	"Edit 0a "Modal 20 "text 20 "editor 20 "for 20 "Volvelle 00
-	01 56 0050
+	"Edit 0a
+	"bergie 0a
+	"2026-11-29 0a
+	"Modal 20 "text 20 "editor 00
+	04
+	56 0050 ( Varvara 80K )
+	57 0064 ( Volvelle platform 100K )
+	83 =appicon ( 24x24 icon, docs/hig.md section 8.1 )
+	a0 =manifest/dat ( action vocabulary )
 
 ( -- : console vector. Type 2 windows append to the path buffer; the
   arg end (4) or the first spacer (3) triggers the file load. Other
@@ -140,6 +147,15 @@ BRK
 			#02 ;edit/dirty LDA ORA ;edit/dirty STA
 			BRK
 	&key
+	( the manifest table answers global chords first: Alt+S/E/A,
+	  Ctrl+S/Z — the matched action is called and the key consumed )
+	.Controller/button DEI .Controller/key DEI
+	manifest/scan
+	DUP2 #ffff EQU2 ?&plain
+	NIP2 JSR2
+	BRK
+	&plain
+	POP2
 	.Controller/key DEI DUP #00 EQU ?&done
 	modal-key
 	BRK
@@ -230,8 +246,10 @@ BRK
 ~lib/render.tal
 ~lib/layout.tal
 ~lib/wrap.tal
+~lib/appicon.tal
 ~lib/modal.tal
 ~lib/normal.tal
 ~lib/host.tal
+~../vendor/volvelle-lib/manifest.tal
 ~vars.tal
 ~lib/font-atlas.tal
