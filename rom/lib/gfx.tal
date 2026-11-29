@@ -125,7 +125,9 @@
 	;tmp/c LDA2 .Screen/x DEO2
 	;tmp/d LDA2 .Screen/y DEO2
 	#15 .Screen/auto DEO
-	;tmp/h LDA #40 ORA .Screen/sprite DEO
+	( blend a: the bar's set pixels take the accent, its background is
+	  transparent so the glyph already on the cell stays visible )
+	#4a .Screen/sprite DEO
 	#00 .Screen/auto DEO
 	JMP2r
 

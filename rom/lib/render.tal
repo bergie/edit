@@ -190,10 +190,23 @@
 	;tmp/k LDA #00 SWP ADD2 ;tmp/f STA2
 	( y = tag-h + acc * 16 )
 	;tmp/j LDA2 #00 SWP #40 SFT2 render-tag-h ADD2 ;tmp/d STA2
-	( the caret shape by mode: normal = inverted cell, insert = 2px bar )
+	( the caret shape by mode: normal = inverted cell, insert = 2px bar
+	  with the cell's glyph drawn over it so the character under the
+	  caret stays readable )
 	;edit/mode LDA #00 EQU ?&normal-caret
 	;tmp/f LDA2 ;tmp/d LDA2 ;COLOR-ACCENT LDA gfx-caret
+	;tmp/f LDA2 .Screen/x DEO2
+	;tmp/d LDA2 .Screen/y DEO2
+	gap-cur gap-len LTH2 ?&insert-glyph
 	JMP2r
+	&insert-glyph
+		( blend 5 draws the ink with a transparent background, so the
+		  accent bar survives in the glyph's empty pixels )
+		;FONT-BODY gap-cur gap-peek gfx-glyph .Screen/addr DEO2
+		#15 .Screen/auto DEO
+		#45 .Screen/sprite DEO
+		#00 .Screen/auto DEO
+		JMP2r
 	&hidden
 	JMP2r
 	&normal-caret
