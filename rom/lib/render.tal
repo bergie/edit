@@ -48,7 +48,9 @@
 	;edit/focus LDA #01 EQU ?&tag-caret
 	JMP2r
 	&tag-caret
-		;tag/cur LDA2 ;TAG-BUF LDA2 render-visual-col
+		( the tag cursor is a logical offset from the buffer start — the
+		  base for render-visual-col is 0, not the TAG-BUF pointer )
+		;tag/cur LDA2 #0000 render-visual-col
 		#30 SFT2 ;tmp/f STA2
 		;tmp/f LDA2 #0000 ;COLOR-INK LDA gfx-cell
 		;tmp/f LDA2 .Screen/x DEO2
