@@ -15,20 +15,25 @@
 
 ( L* -- n* : the line's codepoint count. lines-start/lines-end yield
   logical offsets; render-visual-col scans physical bytes, so both get
-  the buffer base added. )
+  the buffer base added. The line rides the return stack (STH2) so the
+  routine never touches stack slots below its own frame — callers like
+  line-rows keep their own view-cols result underneath. )
 @line-cp-len ( L* -- n* )
-	DUP2 lines-end ;GAP-BASE LDA2 ADD2
-	SWP2 lines-start ;GAP-BASE LDA2 ADD2
+	DUP2 STH2
+	lines-end ;GAP-BASE LDA2 ADD2
+	STH2r
+	lines-start ;GAP-BASE LDA2 ADD2
 	render-visual-col
 	JMP2r
 
 ( L* -- n* : the wrapped rows a line occupies: its codepoint columns
   plus the end-of-line caret position, spread over view-cols, rounded
-  up — at least one row. view-cols first: line-cp-len clobbers tmp/a-d
-  but view-cols is pure. )
+  up — at least one row. line-cp-len FIRST so its L argument is on top
+  of the stack — pushing view-cols first would hand C to line-cp-len
+  as the line number. )
 @line-rows ( L* -- n* )
-	view-cols
 	line-cp-len INC2
+	view-cols SWP2
 	OVR2 #0001 SUB2 ADD2
 	SWP2 DIV2
 	JMP2r
@@ -68,22 +73,23 @@
 	render-top-line ;tmp/l STA2
 	( the caret above the top line ? park its wrapped row at the top )
 	;line/cur LDA2 ;tmp/l LDA2 GTH2 #00 EQU ?&up
-	( the top's sub-row, in rows )
-	;view/top LDA2 ;GAP-BASE LDA2 ADD2
-	;tmp/l LDA2 lines-start ;GAP-BASE LDA2 ADD2
-	render-visual-col
-	view-cols DIV2
-	;tmp/d STA2
-	( the caret's line and sub-row )
+	( the caret's line and sub-row — the sub-row seeds the accumulator:
+	  render-visual-col clobbers tmp/c-d, so no sub-row rides in them )
 	gap-cur lines-line-of ;tmp/m STA2
 	gap-cur ;GAP-BASE LDA2 ADD2
 	;tmp/m LDA2 lines-start ;GAP-BASE LDA2 ADD2
 	render-visual-col
 	view-cols DIV2
-	;tmp/c STA2
-	( acc = the wrapped rows between the top line and the caret line,
-	  plus the caret's sub-row, minus the top's sub-row )
-	#0000 ;tmp/f STA2
+	DUP2
+	;tmp/f STA2
+	( the caret's sub-row also parks in tmp/j for the down branch —
+	  the walk's render-visual-col calls clobber tmp/c-d )
+	;tmp/j STA2
+	;view/top LDA2 ;GAP-BASE LDA2 ADD2
+	;tmp/l LDA2 lines-start ;GAP-BASE LDA2 ADD2
+	render-visual-col
+	view-cols DIV2
+	;tmp/f LDA2 SWP2 SUB2 ;tmp/f STA2
 	( the walk counter: tmp/e is stale here — lines-line-of used it for
 	  the caret offset — so start at the top line itself )
 	;tmp/l LDA2 ;tmp/e STA2
@@ -95,20 +101,17 @@
 		!&walk
 	&walk-done
 	( acc = the caret's wrapped row, 0-based from the top's sub-row )
-	;tmp/f LDA2 ;tmp/c LDA2 ADD2 ;tmp/d LDA2 SUB2
-	;tmp/f STA2
 	render-rows NIP ;tmp/i STA
 	( the caret's row at or past the bottom ? scroll down )
 	;tmp/f LDA2 INC2 ;tmp/i LDA #00 SWP GTH2 ?&down
 	( inside the viewport )
 	JMP2r
 	&down
-		( the caret's wrapped row becomes the last visible row: walk back
-		  visible-1 wrapped rows from the caret, carrying across lines.
-		  The walk state lives in tmp/l (line) and tmp/c (sub-row); the
-		  prologue's slots are dead by here. )
-		;tmp/i LDA #00 SWP #0001 SUB2 ;tmp/f STA2
+		( the walk state: l = the caret's line, c = its sub-row — restored
+		  from tmp/j because the walk's own calls clobber tmp/c )
 		;tmp/m LDA2 ;tmp/l STA2
+		;tmp/j LDA2 ;tmp/c STA2
+		;tmp/i LDA #00 SWP #0001 SUB2 ;tmp/f STA2
 		&back
 			;tmp/f LDA2 ORA ?&step
 			( parked: the row start of (line, sub) )

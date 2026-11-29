@@ -9,7 +9,7 @@
 
 |0100
 	tap-init
-	#0008 tap-plan
+	#000a tap-plan
 
 	gap-init ;s-lines #0037 gap-load POP lines-rebuild
 	#0140 ;sys/w STA2
@@ -36,9 +36,22 @@
 		;line/cur LDA2 #0010 ;mw-G tap-is
 		;view/top LDA2 #0006 ;mw-G-top tap-is
 
+	( a 300-codepoint line wraps into 8 rows: walking 300l from line 4
+	  puts the caret 24 wrapped rows down, far past the bottom — the walk
+	  parks the top 13 rows back, on line 2's (the first long line's)
+	  second wrapped row: top = start(2) + 2 * cols bytes = 3 + 76 = 79 )
+	gap-init ;s-long #0260 gap-load POP lines-rebuild
+	#0000 gap-goto #0001 ;line/cur STA2
+	#0000 ;view/top STA2
+	#6a modal-key #6a modal-key
+	#33 modal-key #30 modal-key #30 modal-key #6c modal-key
+		;line/cur LDA2 #0003 ;mw-L-cur tap-is
+		;view/top LDA2 #004f ;mw-L-top tap-is
+
 	tap-done
 BRK
 
+@s-long "t1 0a "abcdefghijklmnopqrstuvwxyzabcdefghijklmn "opqrstuvwxyzabcdefghijklmnopqrstuvwxyzab "cdefghijklmnopqrstuvwxyzabcdefghijklmnop "qrstuvwxyzabcdefghijklmnopqrstuvwxyzabcd "efghijklmnopqrstuvwxyzabcdefghijklmnopqr "stuvwxyzabcdefghijklmnopqrstuvwxyzabcdef "ghijklmnopqrstuvwxyzabcdefghijklmnopqrst "uvwxyzabcdefghijklmn 0a "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMN "OPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZAB "CDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOP "QRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZABCD "EFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQR "STUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZABCDEF "GHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRST "UVWXYZABCDEFGHIJKLMN 0a "zz 0a
 @s-lines "l1 0a "l2 0a "l3 0a "l4 0a "l5 0a "l6 0a "l7 0a "l8 0a "l9 0a "l10 0a "l11 0a "l12 0a "l13 0a "l14 0a "l15 0a "l16 0a
 @mw-j "mw-j 00
 @mw-top "mw-top 00
@@ -48,6 +61,8 @@ BRK
 @mw-up "mw-up 00
 @mw-G "mw-G 00
 @mw-G-top "mw-G-top 00
+@mw-L-cur "mw-L-cur 00
+@mw-L-top "mw-L-top 00
 
 ~../rom/lib/gap.tal
 ~../rom/lib/gaplog.tal
