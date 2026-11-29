@@ -173,6 +173,9 @@
 	}
 @manifest-edit _{ =dict-edit
 	01 1a =act-undo =dict-undo
+	01 63 =act-snarf-copy =dict-copy
+	01 78 =act-snarf-cut =dict-cut
+	01 76 =act-snarf-paste =dict-paste
 	}
 ( ) 00
 
@@ -182,6 +185,9 @@
 @dict-abort "Abort 00
 @dict-edit "Edit 00
 @dict-undo "Undo 00
+@dict-copy "Copy 00
+@dict-cut "Cut 00
+@dict-paste "Paste 00
 
 @s-cmd-put "Put 00
 @s-cmd-exit "Exit 00
