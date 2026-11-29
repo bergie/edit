@@ -142,58 +142,65 @@
   the top line and the caret's line, plus the caret's wrapped sub-row,
   minus the top's sub-row. Hidden when off-screen. Walk state: c =
   caret line, b = top line, d = the caret's visible row, e = its
-  codepoint column, f = x, g = y, i = the top's sub-row. )
+  codepoint column, f = x, g = y, i = the top's sub-row. The walk's
+  state rides in tmp/l (top line), tmp/m (caret line + counter) and
+  tmp/j (acc): line-rows clobbers tmp/a-d through its callees, so the
+  walk state cannot live there. )
 @render-cursor ( -- )
 	( the body caret only when the body has focus )
 	;edit/focus LDA #00 EQU ?&body-caret
 	JMP2r
 	&body-caret
 	gutter-w NIP ;tmp/k STA
-	( the caret's line and codepoint column )
-	gap-cur lines-line-of ;tmp/c STA2
-	gap-cur ;GAP-BASE LDA2 ADD2
-	;tmp/c LDA2 lines-start ;GAP-BASE LDA2 ADD2
-	render-visual-col
-	;tmp/e STA2
-	( the top line and its sub-row, in rows )
-	render-top-line ;tmp/b STA2
+	( the caret's line )
+	gap-cur lines-line-of ;tmp/m STA2
+	( the top line and its sub-row, in rows — computed before the
+	  caret's column: lines-line-of clobbers tmp/e )
+	render-top-line ;tmp/l STA2
 	;view/top LDA2 ;GAP-BASE LDA2 ADD2
-	;tmp/b LDA2 lines-start ;GAP-BASE LDA2 ADD2
+	;tmp/l LDA2 lines-start ;GAP-BASE LDA2 ADD2
 	render-visual-col
 	view-cols DIV2 NIP ;tmp/i STA
+	( the caret's codepoint column )
+	gap-cur ;GAP-BASE LDA2 ADD2
+	;tmp/m LDA2 lines-start ;GAP-BASE LDA2 ADD2
+	render-visual-col
+	;tmp/e STA2
 	( acc = the wrapped rows between the top line and the caret line )
-	#0000 ;tmp/d STA2
+	#0000 ;tmp/j STA2
 	&walk
-		( walk only while the caret is below the top line — otherwise the
-		  counter would run away from its target )
-		;tmp/c LDA2 ;tmp/b LDA2 LTH2 #00 EQU ?&walk-done
-		;tmp/c LDA2 line-rows ;tmp/d LDA2 ADD2 ;tmp/d STA2
-		;tmp/c LDA2 INC2 ;tmp/c STA2
+		( walk while the caret is below the top line: acc += rows(top..caret-1) )
+		;tmp/m LDA2 ;tmp/l LDA2 GTH2 #00 EQU ?&walk-done
+		;tmp/l LDA2 line-rows ;tmp/j LDA2 ADD2 ;tmp/j STA2
+		;tmp/l LDA2 INC2 ;tmp/l STA2
 		!&walk
 	&walk-done
 	( acc += the caret's sub-row - the top's sub-row )
-	;tmp/e LDA2 view-cols DIV2 ;tmp/d LDA2 ADD2
-	;tmp/i LDA #00 SWP SUB2 ;tmp/d STA2
+	;tmp/e LDA2 view-cols DIV2 ;tmp/j LDA2 ADD2
+	;tmp/i LDA #00 SWP SUB2 ;tmp/j STA2
 	( hidden when negative or past the bottom row )
-	;tmp/d LDA2 #8000 AND2 POP ?&hidden
-	render-rows ;tmp/d LDA2 GTH2 #00 EQU ?&hidden
-	( x = gutter + (col - sub-row * cols) * 8 )
-	;tmp/e LDA2 ;tmp/i LDA #00 SWP view-cols MUL2 SUB2
+	;tmp/j LDA2 #8000 AND2 POP ?&hidden
+	render-rows ;tmp/j LDA2 GTH2 #00 EQU ?&hidden
+	( x = gutter + (the caret's column within its wrapped row) * 8 —
+	  the caret's own sub-row, not the top's, comes off the column )
+	;tmp/e LDA2 view-cols DIV2 NIP #00 SWP view-cols MUL2
+	;tmp/b STA2
+	;tmp/e LDA2 ;tmp/b LDA2 SUB2
 	#00 SWP #30 SFT2
 	;tmp/k LDA #00 SWP ADD2 ;tmp/f STA2
 	( y = tag-h + acc * 16 )
-	;tmp/d LDA2 #00 SWP #40 SFT2 render-tag-h ADD2 ;tmp/g STA2
+	;tmp/j LDA2 #00 SWP #40 SFT2 render-tag-h ADD2 ;tmp/d STA2
 	( the caret shape by mode: normal = inverted cell, insert = 2px bar )
 	;edit/mode LDA #00 EQU ?&normal-caret
-	;tmp/f LDA2 ;tmp/g LDA2 ;COLOR-ACCENT LDA gfx-caret
+	;tmp/f LDA2 ;tmp/d LDA2 ;COLOR-ACCENT LDA gfx-caret
 	JMP2r
 	&hidden
 	JMP2r
 	&normal-caret
 	( fill the cell with ink, then draw the glyph in paper color )
-	;tmp/f LDA2 ;tmp/g LDA2 ;COLOR-INK LDA gfx-cell
+	;tmp/f LDA2 ;tmp/d LDA2 ;COLOR-INK LDA gfx-cell
 	;tmp/f LDA2 .Screen/x DEO2
-	;tmp/g LDA2 .Screen/y DEO2
+	;tmp/d LDA2 .Screen/y DEO2
 	( the glyph under the caret only when the buffer has one there )
 	gap-cur gap-len LTH2 ?&caret-glyph
 	JMP2r
