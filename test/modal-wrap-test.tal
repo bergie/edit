@@ -1,0 +1,65 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( modal-wrap-test.tal — TAP tests for soft-wrap viewport following:
+  rom/lib/wrap.tal's view-follow under wrapped rows. Same 16-line buffer
+  as modal-test's former viewport group; 14 visible rows at 320x240. )
+
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+
+|0100
+	tap-init
+	#0008 tap-plan
+
+	gap-init ;s-lines #0037 gap-load POP lines-rebuild
+	#0140 ;sys/w STA2
+	#00f0 ;sys/h STA2
+	#0000 gap-goto #0001 ;line/cur STA2
+	#0000 ;view/top STA2
+	( 14j: cursor to line 15, one row past the bottom -> the caret's row
+	  parks on the bottom row: walk back 13 wrapped rows from line 15 ->
+	  top = the start of line 2 )
+	#31 modal-key #34 modal-key #6a modal-key
+		;line/cur LDA2 #000f ;mw-j tap-is
+		;view/top LDA2 #0003 ;mw-top tap-is
+	( one k: cursor 14, still on-screen, no scroll )
+	#6b modal-key
+		;line/cur LDA2 #000e ;mw-k tap-is
+		;view/top LDA2 #0003 ;mw-k-top tap-is
+	( 13k back to line 1, above the top -> its row parks at the top )
+	#31 modal-key #33 modal-key #6b modal-key
+		;line/cur LDA2 #0001 ;mw-k2 tap-is
+		;view/top LDA2 #0000 ;mw-up tap-is
+	( G: last line, cursor col 0 -> caret's row parks on the bottom row:
+	  walk back 13 wrapped rows from line 16 -> top = start of line 3 )
+	#47 modal-key
+		;line/cur LDA2 #0010 ;mw-G tap-is
+		;view/top LDA2 #0006 ;mw-G-top tap-is
+
+	tap-done
+BRK
+
+@s-lines "l1 0a "l2 0a "l3 0a "l4 0a "l5 0a "l6 0a "l7 0a "l8 0a "l9 0a "l10 0a "l11 0a "l12 0a "l13 0a "l14 0a "l15 0a "l16 0a
+@mw-j "mw-j 00
+@mw-top "mw-top 00
+@mw-k "mw-k 00
+@mw-k-top "mw-k-top 00
+@mw-k2 "mw-k2 00
+@mw-up "mw-up 00
+@mw-G "mw-G 00
+@mw-G-top "mw-G-top 00
+
+~../rom/lib/gap.tal
+~../rom/lib/gaplog.tal
+~../rom/lib/utf8.tal
+~../rom/lib/tag.tal
+~../rom/lib/mem.tal
+~../rom/lib/lines.tal
+~../rom/lib/modal.tal
+~../vendor/tap/tap.tal
+~../rom/lib/normal.tal
+~../rom/lib/host.tal
+~../rom/lib/layout.tal
+~../rom/lib/wrap.tal
+~../rom/vars.tal
+~../rom/lib/font-atlas.tal

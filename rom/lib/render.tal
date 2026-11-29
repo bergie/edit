@@ -67,54 +67,46 @@
 			gfx-glyph-inv
 		JMP2r
 
-( -- : the body window below the tag bar. Draws one 16px row per visible
-  line, blank rows beyond the last line. )
+( -- : the body window below the tag bar, soft-wrapped. Each line
+  occupies ceil((codepoints + 1) / view-cols) rows — the +1 covers the
+  end-of-line caret position. view/top is a byte offset and may sit
+  mid-line or mid-wrapped-row; the walk derives (line, sub-row) from
+  it. Walk state: c = line, d = line end, f = row start, g = row, h =
+  visible rows, i = cell, j = cols, k = gutter, e = y. )
 @render-body ( -- )
 	render-top-line ;tmp/c STA2
 	render-rows NIP ;tmp/h STA
+	view-cols NIP ;tmp/j STA
 	gutter-w NIP ;tmp/k STA
 	#00 ;tmp/g STA
+	;view/top LDA2 ;tmp/f STA2
+	;tmp/c LDA2 lines-end ;tmp/d STA2
 	&row
-		( r >= rows ? done )
+		( r >= visible rows ? done )
 		;tmp/h LDA ;tmp/g LDA GTH ?&have-row
 		JMP2r
 		&have-row
-			( line = top + r ; blank when past the last line )
-			;tmp/c LDA2 ;tmp/g LDA #00 SWP ADD2 DUP2
-			;line/cnt LDA2 INC2 GTH2 ?&blank-row
-			( scan the line's bytes: [start, end) — the line number is on
-			  the stack; drain it into the scan pointers before computing
-			  the row's y, which must not land on top of it )
-			DUP2 lines-start ;tmp/f STA2
-			lines-end ;tmp/b STA2
 			( y = tag-h + r * 16, in tmp/e )
 			;tmp/g LDA #00 SWP #40 SFT2 render-tag-h ADD2
 			;tmp/e STA2
-			( gutter number: absolute in insert mode, relative otherwise,
-			  with the cursor row showing its absolute line )
-			;tmp/c LDA2 ;tmp/g LDA #00 SWP ADD2
-			;edit/mode LDA #01 EQU ?&num-abs
-			DUP2
-			;line/cur LDA2 EQU2 ?&num-abs
-			DUP2 ;line/cur LDA2 LTH2 ?&num-below
-			;line/cur LDA2 SUB2
-			!&num-have
-			&num-below
-			;line/cur LDA2 SWP2 SUB2
-			!&num-have
-			&num-abs
-			&num-have
-			( right edge = gutter width minus the padding cell )
+			( blank when beyond the phantom line )
+			;tmp/c LDA2 ;line/cnt LDA2 INC2 GTH2 ?&blank-row
+			( the gutter number when this row starts the line )
+			;tmp/f LDA2 ;tmp/c LDA2 lines-start EQU2 #00 EQU ?&draw-row
 			;tmp/k LDA #00 SWP #0008 SUB2
-			SWP2 render-num
-			( col counter in tmp/i )
+			;tmp/c LDA2
+			render-num
+			&draw-row
+			( scan this row's cells )
 			#00 ;tmp/i STA
 			&char
-				( p >= line end ? done-row )
-				;tmp/f LDA2 ;tmp/b LDA2 GTH2 ?&row-done
-				( continuation ? skip without advancing the cell )
+				( i == cols ? the row is full )
+				;tmp/i LDA ;tmp/j LDA EQU ?&row-done
+				( f == line end ? the line is exhausted )
+				;tmp/f LDA2 ;tmp/d LDA2 EQU2 ?&row-done
+				( continuation ? skip without a cell )
 				;tmp/f LDA2 gap-peek #c0 AND #80 EQU ?&skip-cont
-				( glyph: addr from atlas, x from col, y from row )
+				( glyph at cell i )
 				;FONT-BODY ;tmp/f LDA2 gap-peek gfx-glyph
 				.Screen/addr DEO2
 				;tmp/i LDA #00 SWP #30 SFT2
@@ -124,75 +116,84 @@
 				;COLOR-INK LDA #40 ORA .Screen/sprite DEO
 				#00 .Screen/auto DEO
 				;tmp/i LDA INC ;tmp/i STA
-				;tmp/f LDA2 INC2 ;tmp/f STA2
-				!&char
-			&skip-cont
+				&skip-cont
 				;tmp/f LDA2 INC2 ;tmp/f STA2
 				!&char
 			&row-done
-				!&next-row
+			( the line's text exhausted ? the end-of-line position fit
+			  this row (i < cols) ? next line : an empty EOL row first )
+			;tmp/f LDA2 ;tmp/d LDA2 EQU2 #00 EQU ?&next-row
+			;tmp/i LDA ;tmp/j LDA EQU ?&next-row
+			( next line: L++, end and start follow )
+			;tmp/c LDA2 INC2 ;tmp/c STA2
+			;tmp/c LDA2 lines-end ;tmp/d STA2
+			;tmp/c LDA2 lines-start ;tmp/f STA2
+			!&next-row
 			&blank-row
-				POP2
+				( no drawing; the walk state stays parked )
+				;tmp/g LDA INC ;tmp/g STA
+				!&row
 			&next-row
 				;tmp/g LDA INC ;tmp/g STA
 				!&row
 
-( x* n* -- : draw the decimal digits of n right-aligned ending at x,
-  on the foreground layer at the row y already in tmp/e. Uses tmp/d for
-  the remaining value and tmp/j for the glyph byte; neither is live in
-  the render-body loop at the call site. )
-@render-num ( x* n* -- )
-	;tmp/d STA2
-	&loop
-		;tmp/d LDA2 DUP2 #0000 EQU2 ?&done
-		( q = n / 10 becomes the next n ; d = n - q * 10 as a byte )
-		DUP2 #000a DIV2 ;tmp/d STA2
-		DUP2 ;tmp/d LDA2 #000a MUL2 SUB2 NIP
-		#30 ADD ;tmp/j STA
-		POP2
-		( draw the glyph one cell left, then slide the right edge )
-		#0008 SUB2 DUP2 .Screen/x DEO2
-		;tmp/e LDA2 .Screen/y DEO2
-		;tmp/j LDA #20 SUB #00 SWP #40 SFT2 ;FONT-BODY ADD2
-		.Screen/addr DEO2
-		#15 .Screen/auto DEO
-		;COLOR-INK LDA #40 ORA .Screen/sprite DEO
-		#00 .Screen/auto DEO
-		!&loop
-	&done
-	POP2 POP2
-	JMP2r
-
-( -- : the body caret. Normal mode draws an inverted cell; insert mode a
-  2px accent bar. Both sit on the foreground layer. )
+( -- : the body caret. Normal mode draws an inverted cell; insert mode
+  a 2px accent bar. The caret's visible row = the wrapped rows between
+  the top line and the caret's line, plus the caret's wrapped sub-row,
+  minus the top's sub-row. Hidden when off-screen. Walk state: c =
+  caret line, b = top line, d = the caret's visible row, e = its
+  codepoint column, f = x, g = y, i = the top's sub-row. )
 @render-cursor ( -- )
 	( the body caret only when the body has focus )
 	;edit/focus LDA #00 EQU ?&body-caret
 	JMP2r
 	&body-caret
-	( row = cursor line (1-based) minus the top line; hidden if outside )
-	;line/cur LDA2 render-top-line SUB2 NIP ;tmp/g STA
-	render-rows ;tmp/g LDA #00 SWP GTH2 ?&in-range
-	JMP2r
-	&in-range
-	( x in tmp/f, y in tmp/e — the gutter shifts the body columns )
 	gutter-w NIP ;tmp/k STA
-	( x in tmp/f, y in tmp/e )
-	( visual column of the caret within its line )
-	gap-cur DUP2 lines-line-of lines-start render-visual-col
-	NIP ;tmp/i STA
-	;tmp/i LDA #00 SWP #30 SFT2
+	( the caret's line and codepoint column )
+	gap-cur lines-line-of ;tmp/c STA2
+	gap-cur ;GAP-BASE LDA2 ADD2
+	;tmp/c LDA2 lines-start ;GAP-BASE LDA2 ADD2
+	render-visual-col
+	;tmp/e STA2
+	( the top line and its sub-row, in rows )
+	render-top-line ;tmp/b STA2
+	;view/top LDA2 ;GAP-BASE LDA2 ADD2
+	;tmp/b LDA2 lines-start ;GAP-BASE LDA2 ADD2
+	render-visual-col
+	view-cols DIV2 NIP ;tmp/i STA
+	( acc = the wrapped rows between the top line and the caret line )
+	#0000 ;tmp/d STA2
+	&walk
+		( walk only while the caret is below the top line — otherwise the
+		  counter would run away from its target )
+		;tmp/c LDA2 ;tmp/b LDA2 LTH2 #00 EQU ?&walk-done
+		;tmp/c LDA2 line-rows ;tmp/d LDA2 ADD2 ;tmp/d STA2
+		;tmp/c LDA2 INC2 ;tmp/c STA2
+		!&walk
+	&walk-done
+	( acc += the caret's sub-row - the top's sub-row )
+	;tmp/e LDA2 view-cols DIV2 ;tmp/d LDA2 ADD2
+	;tmp/i LDA #00 SWP SUB2 ;tmp/d STA2
+	( hidden when negative or past the bottom row )
+	;tmp/d LDA2 #8000 AND2 POP ?&hidden
+	render-rows ;tmp/d LDA2 GTH2 #00 EQU ?&hidden
+	( x = gutter + (col - sub-row * cols) * 8 )
+	;tmp/e LDA2 ;tmp/i LDA #00 SWP view-cols MUL2 SUB2
+	#00 SWP #30 SFT2
 	;tmp/k LDA #00 SWP ADD2 ;tmp/f STA2
-	;tmp/g LDA #00 SWP #40 SFT2 render-tag-h ADD2 ;tmp/e STA2
+	( y = tag-h + acc * 16 )
+	;tmp/d LDA2 #00 SWP #40 SFT2 render-tag-h ADD2 ;tmp/g STA2
 	( the caret shape by mode: normal = inverted cell, insert = 2px bar )
 	;edit/mode LDA #00 EQU ?&normal-caret
-	;tmp/f LDA2 ;tmp/e LDA2 ;COLOR-ACCENT LDA gfx-caret
+	;tmp/f LDA2 ;tmp/g LDA2 ;COLOR-ACCENT LDA gfx-caret
+	JMP2r
+	&hidden
 	JMP2r
 	&normal-caret
 	( fill the cell with ink, then draw the glyph in paper color )
-	;tmp/f LDA2 ;tmp/e LDA2 ;COLOR-INK LDA gfx-cell
+	;tmp/f LDA2 ;tmp/g LDA2 ;COLOR-INK LDA gfx-cell
 	;tmp/f LDA2 .Screen/x DEO2
-	;tmp/e LDA2 .Screen/y DEO2
+	;tmp/g LDA2 .Screen/y DEO2
 	( the glyph under the caret only when the buffer has one there )
 	gap-cur gap-len LTH2 ?&caret-glyph
 	JMP2r

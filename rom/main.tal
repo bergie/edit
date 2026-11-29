@@ -194,26 +194,26 @@ BRK
 		!&wheel
 	&wheel
 	.Mouse/scrolly DEI2 #0000 EQU2 ?&done
-	( positive wheel scrolls down, negative up, three lines at a time )
-	render-top-line
+	( ±3 wrapped rows: view/top moves by 3 * cols bytes, clamped to the
+	  buffer — mid-line tops are fine, the render walk derives (line,
+	  sub-row) from the offset )
 	.Mouse/scrolly DEI2 #8000 LTH2 ?&downward
-		#0003 SUB2
-		!&clamp-line
+	( up )
+		view-cols #0003 MUL2 ;view/top LDA2 SWP2 SUB2
+		DUP2 #8000 AND2 POP ?&cap-zero
+		;view/top STA2
+		!&redraw
+		&cap-zero
+			POP2 #0000 ;view/top STA2
+			!&redraw
 	&downward
-		#0003 ADD2
-	&clamp-line
-	( clamp the top line to [1, line-count + 1] )
-	DUP2 #0001 GTH2 #00 EQU ?&low
-	!&high
-	&low
-		POP2 #0001
-	&high
-	DUP2 ;line/cnt LDA2 INC2 GTH2 ?&set-max
-	!&have
-	&set-max
-		POP2 ;line/cnt LDA2 INC2
-	&have
-		lines-start ;view/top STA2
+		view-cols #0003 MUL2 ;view/top LDA2 ADD2
+		gap-len GTH2 ?&cap-end
+		;view/top STA2
+		!&redraw
+		&cap-end
+			POP2 gap-len ;view/top STA2
+	&redraw
 		#02 ;edit/dirty LDA ORA ;edit/dirty STA
 	&done
 BRK
@@ -229,6 +229,7 @@ BRK
 ~lib/gfx.tal
 ~lib/render.tal
 ~lib/layout.tal
+~lib/wrap.tal
 ~lib/modal.tal
 ~lib/normal.tal
 ~lib/host.tal

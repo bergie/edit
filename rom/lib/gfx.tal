@@ -17,15 +17,12 @@
 
 ( atlas* b^ -- a* : sprite address for byte b within the atlas;
   out-of-range bytes map to the blank (space) glyph at the atlas start.
-  Stashes only the byte in tmp/j — no caller loop holds tmp/j live
-  across this call (the char loops keep a/b/e/f/i). )
+  Pure stack: DUP twice keeps b alive through both range tests. )
 @gfx-glyph ( atlas* b^ -- a* )
-	;tmp/j STA
-	( in range when b > 0x20 and b < 0x7f )
-	;tmp/j LDA #20 GTH ;tmp/j LDA #7f LTH AND ?&glyph
-	JMP2r
+	DUP DUP #20 GTH SWP #7f LTH AND ?&glyph
+	POP JMP2r
 	&glyph
-	;tmp/j LDA #20 SUB #00 SWP #40 SFT2 ADD2
+	#20 SUB #00 SWP #40 SFT2 ADD2
 	JMP2r
 
 ( str* len* x* y* color^ maxcols^ atlas* -- : draw up to len bytes of

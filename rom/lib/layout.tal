@@ -83,21 +83,28 @@
 	;tmp/c LDA2
 	JMP2r
 
-( -- : scroll view/top so the cursor line stays inside the viewport —
-  the document follows the cursor. Mouse-wheel scrolling (§6.2 rule 10)
-  bypasses this and may leave the cursor off-screen. )
-@view-follow ( -- )
-	render-rows
-	;line/cur LDA2 render-top-line SUB2
-	DUP2 #8000 AND2 POP ?&up
-	SWP2 LTH2 #00 EQU ?&down
-	( the cursor row is inside the viewport )
-	JMP2r
-	&up
+( x* n* -- : draw the decimal digits of n right-aligned ending at x,
+  on the foreground layer at the row y already in tmp/e. Uses tmp/a and
+  tmp/b for scratch; neither is live at the call sites. )
+@render-num ( x* n* -- )
+	;tmp/b STA2
+	&loop
+		;tmp/b LDA2 DUP2 #0000 EQU2 ?&done
+		( q = n / 10 becomes the next n ; d = n - q * 10 as a byte )
+		DUP2 #000a DIV2 ;tmp/b STA2
+		DUP2 ;tmp/b LDA2 #000a MUL2 SUB2 NIP
+		#30 ADD ;tmp/a STA
+		POP2
+		( draw the glyph one cell left, then slide the right edge )
+		#0008 SUB2 DUP2 .Screen/x DEO2
+		;tmp/e LDA2 .Screen/y DEO2
+		;tmp/a LDA #20 SUB #00 SWP #40 SFT2 ;FONT-BODY ADD2
+		.Screen/addr DEO2
+		#15 .Screen/auto DEO
+		;COLOR-INK LDA #40 ORA .Screen/sprite DEO
+		#00 .Screen/auto DEO
+		!&loop
+	&done
 	POP2 POP2
-	;line/cur LDA2 lines-start ;view/top STA2
 	JMP2r
-	&down
-	;line/cur LDA2 render-rows #0001 SUB2 SUB2
-	lines-start ;view/top STA2
-	JMP2r
+

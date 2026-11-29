@@ -1,0 +1,148 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( wrap.tal — soft-wrap geometry and the viewport-follow logic. Spec §6.
+  view/top is a logical byte offset that may sit mid-line; a line occupies
+  ceil((codepoints + 1) / view-cols) wrapped rows. The render walk in
+  render.tal and layout.tal map carets through these rows. Every routine
+  drains its arguments into tmp slots before any loop so no value rides
+  the stack across iterations. Scratch: tmp/a, tmp/b, tmp/c, tmp/g. )
+
+( -- n* : text columns per wrapped body row for the character-cell
+  screen width and gutter. )
+@view-cols ( -- n* )
+	;sys/w LDA2 gutter-w SUB2
+	#03 SFT2
+	JMP2r
+
+( L* -- n* : the line's codepoint count. lines-start/lines-end yield
+  logical offsets; render-visual-col scans physical bytes, so both get
+  the buffer base added. )
+@line-cp-len ( L* -- n* )
+	DUP2 lines-end ;GAP-BASE LDA2 ADD2
+	SWP2 lines-start ;GAP-BASE LDA2 ADD2
+	render-visual-col
+	JMP2r
+
+( L* -- n* : the wrapped rows a line occupies: its codepoint columns
+  plus the end-of-line caret position, spread over view-cols, rounded
+  up — at least one row. view-cols first: line-cp-len clobbers tmp/a-d
+  but view-cols is pure. )
+@line-rows ( L* -- n* )
+	view-cols
+	line-cp-len INC2
+	OVR2 #0001 SUB2 ADD2
+	SWP2 DIV2
+	JMP2r
+
+( L* sub* -- p* : the logical byte offset of wrapped row sub within line
+  L — the codepoint column sub*cols, clamped to the line end. Scratch:
+  tmp/a = physical cursor, tmp/b = physical line end, tmp/c = target
+  column, tmp/g = codepoint counter. Both bounds are computed while L is
+  still on the stack — lines-start/lines-end clobber tmp/a and tmp/b. )
+@line-cp-off ( L* sub* -- p* )
+	view-cols MUL2
+	;tmp/c STA2
+	DUP2 lines-end ;GAP-BASE LDA2 ADD2 ;tmp/b STA2
+	lines-start ;GAP-BASE LDA2 ADD2 ;tmp/a STA2
+	#0000 ;tmp/g STA
+	&loop
+		( cp == target or p == line end ? done )
+		;tmp/g LDA #00 SWP ;tmp/c LDA2 EQU2 ?&done
+		;tmp/a LDA2 ;tmp/b LDA2 EQU2 ?&done
+		( p += utf8-len(buf[p]) ; cp++ )
+		;tmp/a LDA2 LDA utf8-len
+		#00 SWP ;tmp/a LDA2 ADD2 ;tmp/a STA2
+		;tmp/g LDA INC ;tmp/g STA
+		!&loop
+	&done
+	( back to a logical offset for the caller )
+	;tmp/a LDA2 ;GAP-BASE LDA2 SUB2
+	JMP2r
+
+( -- : scroll view/top so the caret's wrapped row stays inside the
+  viewport — the document follows the cursor, in wrapped rows.
+  view/top is a byte offset and may sit mid-line; the render walk
+  derives (line, sub-row) from it. Mouse-wheel scrolling (§6.2 rule 10)
+  bypasses this. Slots: l = top line, m = caret line, e = walk counter,
+  f = acc, c = the caret's sub-row, d = the top's sub-row, i = rows. )
+@view-follow ( -- )
+	render-top-line ;tmp/l STA2
+	( the caret above the top line ? park its wrapped row at the top )
+	;line/cur LDA2 ;tmp/l LDA2 GTH2 #00 EQU ?&up
+	( the top's sub-row, in rows )
+	;view/top LDA2 ;GAP-BASE LDA2 ADD2
+	;tmp/l LDA2 lines-start ;GAP-BASE LDA2 ADD2
+	render-visual-col
+	view-cols DIV2
+	;tmp/d STA2
+	( the caret's line and sub-row )
+	gap-cur lines-line-of ;tmp/m STA2
+	gap-cur ;GAP-BASE LDA2 ADD2
+	;tmp/m LDA2 lines-start ;GAP-BASE LDA2 ADD2
+	render-visual-col
+	view-cols DIV2
+	;tmp/c STA2
+	( acc = the wrapped rows between the top line and the caret line,
+	  plus the caret's sub-row, minus the top's sub-row )
+	#0000 ;tmp/f STA2
+	( the walk counter: tmp/e is stale here — lines-line-of used it for
+	  the caret offset — so start at the top line itself )
+	;tmp/l LDA2 ;tmp/e STA2
+	&walk
+		;tmp/m LDA2 ;tmp/e LDA2 EQU2 ?&walk-done
+		;tmp/e LDA2 line-rows
+		;tmp/f LDA2 ADD2 ;tmp/f STA2
+		;tmp/e LDA2 INC2 ;tmp/e STA2
+		!&walk
+	&walk-done
+	( acc = the caret's wrapped row, 0-based from the top's sub-row )
+	;tmp/f LDA2 ;tmp/c LDA2 ADD2 ;tmp/d LDA2 SUB2
+	;tmp/f STA2
+	render-rows NIP ;tmp/i STA
+	( the caret's row at or past the bottom ? scroll down )
+	;tmp/f LDA2 INC2 ;tmp/i LDA #00 SWP GTH2 ?&down
+	( inside the viewport )
+	JMP2r
+	&down
+		( the caret's wrapped row becomes the last visible row: walk back
+		  visible-1 wrapped rows from the caret, carrying across lines.
+		  The walk state lives in tmp/l (line) and tmp/c (sub-row); the
+		  prologue's slots are dead by here. )
+		;tmp/i LDA #00 SWP #0001 SUB2 ;tmp/f STA2
+		;tmp/m LDA2 ;tmp/l STA2
+		&back
+			;tmp/f LDA2 ORA ?&step
+			( parked: the row start of (line, sub) )
+			;tmp/c LDA2 ;tmp/l LDA2 SWP2 line-cp-off
+			;view/top STA2
+			JMP2r
+			&step
+				;tmp/c LDA2 ORA ?&dec-sub
+				( sub-row 0: carry to the previous line's last row )
+				;tmp/l LDA2 #0001 GTH2 ?&dec-line
+				#0000 ;view/top STA2
+				JMP2r
+				&dec-line
+					;tmp/l LDA2 #0001 SUB2 ;tmp/l STA2
+					;tmp/l LDA2 line-rows #0001 SUB2 ;tmp/c STA2
+					;tmp/f LDA2 #0001 SUB2 ;tmp/f STA2
+					!&back
+				&dec-sub
+					;tmp/c LDA2 #0001 SUB2 ;tmp/c STA2
+					;tmp/f LDA2 #0001 SUB2 ;tmp/f STA2
+					!&back
+	&up
+		( the caret's wrapped row becomes the first visible row — the
+		  caret's line and column are computed here; the prologue's slots
+		  are not filled when the caret is above the top line. The line
+		  rides in tmp/e: render-visual-col clobbers tmp/b )
+		gap-cur lines-line-of ;tmp/e STA2
+		gap-cur ;GAP-BASE LDA2 ADD2
+		;tmp/e LDA2 lines-start ;GAP-BASE LDA2 ADD2
+		render-visual-col
+		view-cols DIV2 NIP
+		;tmp/a STA
+		;tmp/e LDA2
+		;tmp/a LDA #00 SWP
+		line-cp-off
+		;view/top STA2
+		JMP2r

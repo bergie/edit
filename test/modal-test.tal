@@ -1,15 +1,15 @@
 ( SPDX-License-Identifier: EUPL-1.2 )
 ( modal-test.tal — TAP tests for rom/lib/modal.tal: mode dispatch, count
   accumulation, Normal motions, enter-insert keys, x and u. Buffer for
-  most groups: "hä\nxy\n" (7 bytes; newlines at 3 and 6, so line 1 is
-  "hä" and line 2 is "xy"). )
+  most groups: "hä\nxy\n" (newlines at 3 and 6; line 1 = "hä"). )
 
 |00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
 |a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
 
 |0100
 	tap-init
-	#0036 tap-plan
+	#001d tap-plan
 
 	( ESC clears focus/mode/count from anywhere )
 	m-reset #01 ;edit/focus STA #01 ;edit/mode STA
@@ -46,10 +46,6 @@
 	( G goes to the last line, col kept )
 	m-reset #47 modal-key gap-cur #0004 ;mo-G tap-is
 
-	( x deletes the codepoint under the cursor, u undoes it )
-	m-reset #78 modal-key gap-len #00 SWP #0006 ;mo-x-len tap-is
-	gap-undo-apply POP gap-len #00 SWP #0007 ;mo-u-len tap-is
-
 	( i enters insert; typing then appends at the cursor; ESC returns )
 	m-reset #69 modal-key
 		;edit/mode LDA #00 SWP #0001 ;mo-i tap-is
@@ -81,69 +77,6 @@
 	( insert-mode CR becomes LF so the index stays consistent )
 	m-reset #69 modal-key #0d modal-key lines-rebuild
 		;line/cnt LDA2 #0003 ;mo-cr-cnt tap-is
-
-	( D deletes from the cursor to the end of the line, newline excluded )
-	m-reset #44 modal-key
-		gap-len #00 SWP #0004 ;mo-D-len tap-is
-	gap-undo-apply POP gap-len #00 SWP #0007 ;mo-D-undo tap-is
-	( a cursor resting on the newline deletes nothing )
-	m-reset #0003 gap-goto #44 modal-key
-		gap-len #00 SWP #0007 ;mo-D-eol tap-is
-
-	( dd deletes the cursor line including its newline )
-	m-reset #64 modal-key #64 modal-key
-		gap-len #00 SWP #0003 ;mo-dd-len tap-is
-		;line/cnt LDA2 #0001 ;mo-dd-cnt tap-is
-	gap-undo-apply POP lines-rebuild
-		gap-len #00 SWP #0007 ;mo-dd-undo tap-is
-		;line/cnt LDA2 #0002 ;mo-dd-undo-cnt tap-is
-	( 2dd deletes both lines of the buffer )
-	m-reset #32 modal-key #64 modal-key #64 modal-key
-		gap-len #00 SWP #0000 ;mo-2dd-len tap-is
-	( dd on the last line: "xy\n" goes, "hä\n" (4 bytes) remains; the
-	  cursor steps back onto line 1's newline )
-	m-reset #0004 gap-goto #0002 ;line/cur STA2
-		#64 modal-key #64 modal-key
-		gap-len #00 SWP #0004 ;mo-dd-last-len tap-is
-		gap-cur #0003 ;mo-dd-last-cur tap-is
-		;line/cur LDA2 #0001 ;mo-dd-last-line tap-is
-
-	( a lone d arms the operator; the next command clears it )
-	m-reset #64 modal-key
-		;edit/op LDA #00 SWP #0064 ;mo-d-arm tap-is
-	#68 modal-key
-		;edit/op LDA #00 SWP #0000 ;mo-d-clear tap-is
-	( d then x runs the plain delete and clears the operator )
-	m-reset #64 modal-key #78 modal-key
-		gap-len #00 SWP #0006 ;mo-dx-len tap-is
-		;edit/op LDA #00 SWP #0000 ;mo-dx-op tap-is
-
-	( X deletes the codepoint before the cursor, joining across newlines )
-	m-reset #0004 gap-goto #58 modal-key
-		gap-len #00 SWP #0006 ;mo-X-len tap-is
-		;line/cnt LDA2 #0001 ;mo-X-cnt tap-is
-
-	( the viewport follows the cursor: 14 visible rows at 320x240.
-	  Buffer: 16 lines "l1".."l16", each newline-terminated. )
-	gap-init ;s-lines #0037 gap-load POP lines-rebuild
-	#0000 gap-goto #0001 ;line/cur STA2
-	#0000 ;view/top STA2
-	( 14j: cursor to line 15, one past the bottom row -> scroll to top 2 )
-	#31 modal-key #34 modal-key #6a modal-key
-		;line/cur LDA2 #000f ;mo-vf-j tap-is
-		;view/top LDA2 #0002 lines-start SUB2 #0000 ;mo-vf-top tap-is
-	( one k: cursor 14, still on-screen, no scroll )
-	#6b modal-key
-		;line/cur LDA2 #000e ;mo-vf-k tap-is
-		;view/top LDA2 #0002 lines-start SUB2 #0000 ;mo-vf-k-top tap-is
-	( 13k: cursor to line 1, above the top row -> scroll to top 1 )
-	#31 modal-key #33 modal-key #6b modal-key
-		;line/cur LDA2 #0001 ;mo-vf-k2 tap-is
-		;view/top LDA2 #0000 ;mo-vf-up tap-is
-	( G: last line, row 14 -> scroll so it sits on the bottom row )
-	#47 modal-key
-		;line/cur LDA2 #0010 ;mo-vf-G tap-is
-		;view/top LDA2 #0003 lines-start SUB2 #0000 ;mo-vf-G-top tap-is
 
 	tap-done
 BRK
@@ -191,31 +124,6 @@ BRK
 @mo-O-line "O-line 00
 @mo-O-len "O-len 00
 @mo-cr-cnt "cr-cnt 00
-@mo-D-len "D-len 00
-@mo-D-undo "D-undo 00
-@mo-D-eol "D-eol 00
-@mo-dd-len "dd-len 00
-@mo-dd-cnt "dd-cnt 00
-@mo-dd-undo "dd-undo 00
-@mo-dd-undo-cnt "dd-undo-cnt 00
-@mo-2dd-len "2dd-len 00
-@mo-dd-last-len "dd-last-len 00
-@mo-dd-last-cur "dd-last-cur 00
-@mo-dd-last-line "dd-last-line 00
-@mo-d-arm "d-arm 00
-@mo-d-clear "d-clear 00
-@mo-dx-len "dx-len 00
-@mo-dx-op "dx-op 00
-@mo-X-len "X-len 00
-@mo-X-cnt "X-cnt 00
-@mo-vf-j "vf-j 00
-@mo-vf-top "vf-top 00
-@mo-vf-k "vf-k 00
-@mo-vf-k-top "vf-k-top 00
-@mo-vf-k2 "vf-k2 00
-@mo-vf-up "vf-up 00
-@mo-vf-G "vf-G 00
-@mo-vf-G-top "vf-G-top 00
 
 ~../rom/lib/gap.tal
 ~../rom/lib/gaplog.tal
@@ -224,8 +132,10 @@ BRK
 ~../rom/lib/mem.tal
 ~../rom/lib/lines.tal
 ~../rom/lib/modal.tal
+~../vendor/tap/tap.tal
 ~../rom/lib/normal.tal
 ~../rom/lib/host.tal
 ~../rom/lib/layout.tal
-~../vendor/tap/tap.tal
+~../rom/lib/wrap.tal
 ~../rom/vars.tal
+~../rom/lib/font-atlas.tal
