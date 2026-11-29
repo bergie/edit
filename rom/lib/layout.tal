@@ -1,13 +1,18 @@
 ( SPDX-License-Identifier: EUPL-1.2 )
 ( layout.tal — display tier, row geometry and viewport addressing for the
-  editor. Spec §6.1. Layout derives from the read-back Screen size; the
-  tag row is 12px on the compact tier and 16px otherwise; body rows are
-  16px tall; visible rows = (height - tag-h) / 16. view/top always points
-  at the first byte of the top visible line. Scratch: tmp/a..tmp/d. )
+  editor. Spec §6.1, docs/hig.md §2.2/§6.1. Layout derives from the
+  read-back Screen size. Row 0 belongs to the host status strip
+  (status.rom, W×16) and is left blank; the tag bar renders on Row 1
+  (y = 16). TAG-H is the total space reserved above the body: the strip
+  row plus the tag line (12px compact tier, 16px otherwise). Body rows
+  are 16px tall; visible rows = (height - TAG-H) / 16. view/top always
+  points at the first byte of the top visible line. Scratch:
+  tmp/a..tmp/d. )
 
 @ROW-HEIGHT 10
-@TAG-H-COMPACT 0c
-@TAG-H-REG 10
+@STRIP-H 10
+@TAG-H-COMPACT 1c
+@TAG-H-REG 20
 @COLOR-BG 00
 @COLOR-INK 01
 @COLOR-ACCENT 02
@@ -33,6 +38,11 @@
 	JMP2r
 	&compact
 	;TAG-H-COMPACT LDA #00 SWP
+	JMP2r
+
+( -- n* : y of the tag bar — Row 1, below the host status strip. )
+@render-tag-y ( -- n* )
+	;STRIP-H LDA #00 SWP
 	JMP2r
 
 ( -- n* : number of fully visible 16px body rows. )

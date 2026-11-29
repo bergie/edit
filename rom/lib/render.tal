@@ -21,10 +21,11 @@
 
 ( -- : the Acme tag bar across the top row. )
 @render-tag-bar ( -- )
-	;TAG-BUF LDA2 ;tag/len LDA2 #0000 #0000
+	( the tag bar draws on Row 1: Row 0 belongs to the host status strip )
+	;TAG-BUF LDA2 ;tag/len LDA2 #0000 render-tag-y
 	;COLOR-INK LDA
 	;sys/w LDA2 #03 SFT2 NIP
-	;FONT-TAG gfx-text-len
+	;FONT-BODY gfx-text-len
 	( the status text at the right edge when present, spec §5: transient
 	  messages like "Unsaved! Use Abort or Put" )
 	;status LDA #00 GTH ?&status
@@ -38,10 +39,10 @@
 		;status
 		;tmp/j LDA2
 		;tmp/f LDA2
-		#0000
+		render-tag-y
 		;COLOR-INK LDA
 		;tmp/j LDA2 #00 SWP
-		;FONT-TAG
+		;FONT-BODY
 		gfx-text-len
 	&after-status
 	( the tag caret when the tag has focus )
@@ -55,14 +56,14 @@
 		;TAG-BUF LDA2
 		render-visual-col
 		#30 SFT2 ;tmp/f STA2
-		;tmp/f LDA2 #0000 ;COLOR-INK LDA gfx-cell
+		;tmp/f LDA2 render-tag-y ;COLOR-INK LDA gfx-cell
 		;tmp/f LDA2 .Screen/x DEO2
-		#0000 .Screen/y DEO2
+		render-tag-y .Screen/y DEO2
 		( the glyph under the caret when within the tag )
 		;tag/cur LDA2 ;tag/len LDA2 LTH2 ?&tag-glyph
 		JMP2r
 		&tag-glyph
-			;FONT-TAG
+			;FONT-BODY
 			;TAG-BUF LDA2 ;tag/cur LDA2 ADD2 LDA
 			gfx-glyph-inv
 		JMP2r

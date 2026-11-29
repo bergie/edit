@@ -22,15 +22,15 @@ all: rom
 
 rom: $(ROM)
 
-# The 8x16 glyph atlases are generated from the vendored binaries -
-# committed, but rebuilt whenever the vendored sources change.
-rom/lib/font-atlas.tal: vendor/volvelle-lib/atkinson-mono-8x16.uf2 vendor/volvelle-lib/atkinson-8x16.uf2
+# The 8x16 mono glyph atlas is generated from the vendored binary -
+# committed, but rebuilt whenever the vendored source changes. The tag
+# line uses the same mono atlas (docs/hig.md section 4.1: Atkinson
+# Hyperlegible Mono for Acme command bars and editors).
+rom/lib/font-atlas.tal: vendor/volvelle-lib/atkinson-mono-8x16.uf2
 	@{ echo '( generated from vendor/volvelle-lib - do not edit )'; \
 	   echo '|3000'; \
 	   echo '@FONT-BODY'; \
-	   xxd -p -c 16 vendor/volvelle-lib/atkinson-mono-8x16.uf2 | sed 's/../& /g; s/[[:space:]]*$$//'; \
-	   echo '@FONT-TAG'; \
-	   xxd -p -c 16 vendor/volvelle-lib/atkinson-8x16.uf2 | sed 's/../& /g; s/[[:space:]]*$$//'; } > $@
+	   xxd -p -c 16 vendor/volvelle-lib/atkinson-mono-8x16.uf2 | sed 's/../& /g; s/[[:space:]]*$$//'; } > $@
 
 $(ROM): $(TALS) rom/lib/font-atlas.tal
 	$(call ASSEMBLE_TO,$@)

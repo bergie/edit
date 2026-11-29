@@ -16,14 +16,6 @@
     "justification": "Atkinson Hyperlegible Mono 8x16 glyph atlas for the editor body, per SPEC section 4; OFL-1.1 is EUPL-1.2 compatible"
   },
   {
-    "name": "atkinson-8x16",
-    "version": "100K",
-    "license": "OFL-1.1",
-    "source": "../volvelle/lib/atkinson-8x16.uf2",
-    "sha256": "f7702ec6413ffce9a904103a4b9061725d6a44ca117969add21bd76a9fb96957",
-    "justification": "Atkinson Hyperlegible (sans) 8x16 glyph atlas for the tag bar and UI chrome, per SPEC section 4; OFL-1.1 is EUPL-1.2 compatible. The volvelle ui.tal widget toolkit is not vendored: its |20 tail pad rewinds the program counter (unassemblable) and its text drawing is not UTF-8 codepoint-atomic as SPEC section 4 requires. The Ceva display font is not embedded; SPEC section 4 streams it from the host at /sys/fonts/ceva-16.uf2."
-  },
-  {
     "name": "manifest",
     "version": "100K",
     "license": "EUPL-1.2",

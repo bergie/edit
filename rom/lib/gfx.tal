@@ -1,6 +1,6 @@
 ( SPDX-License-Identifier: EUPL-1.2 )
 ( gfx.tal — codepoint-atomic text and fill primitives over the generated
-  glyph atlases (FONT-BODY = mono, FONT-TAG = sans; 95 glyphs each,
+  the glyph atlas (FONT-BODY, Atkinson Hyperlegible Mono; 95 glyphs,
   0x20-0x7e, 16 bytes, 1bpp), built by make from vendor/volvelle-lib.
   Spec §4: each UTF-8 leading byte advances one 8px cell; continuation
   bytes draw nothing and advance nothing; unmapped bytes render blank.

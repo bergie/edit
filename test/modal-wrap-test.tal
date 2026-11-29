@@ -1,7 +1,8 @@
 ( SPDX-License-Identifier: EUPL-1.2 )
 ( modal-wrap-test.tal — TAP tests for soft-wrap viewport following:
   rom/lib/wrap.tal's view-follow under wrapped rows. Same 16-line buffer
-  as modal-test's former viewport group; 14 visible rows at 320x240. )
+  as modal-test's former viewport group; 13 visible body rows at 320x240
+  (Row 0 is the host status strip, Row 1 the tag line). )
 
 |00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
 |20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
@@ -16,37 +17,39 @@
 	#00f0 ;sys/h STA2
 	#0000 gap-goto #0001 ;line/cur STA2
 	#0000 ;view/top STA2
-	( 14j: cursor to line 15, one row past the bottom -> the caret's row
-	  parks on the bottom row: walk back 13 wrapped rows from line 15 ->
-	  top = the start of line 2 )
+	( 14j: cursor to line 15, 14 wrapped rows down, past the bottom row
+	  (13 visible) -> walk back 12 wrapped rows from line 15: lines 3..14
+	  -> top = the start of line 3 )
 	#31 modal-key #34 modal-key #6a modal-key
 		;line/cur LDA2 #000f ;mw-j tap-is
-		;view/top LDA2 #0003 ;mw-top tap-is
-	( one k: cursor 14, still on-screen, no scroll )
+		;view/top LDA2 #0006 ;mw-top tap-is
+	( one k: cursor 14 — with the top now at line 3 it sits at viewport
+	  row 11, inside the 13-row viewport: no scroll )
 	#6b modal-key
 		;line/cur LDA2 #000e ;mw-k tap-is
-		;view/top LDA2 #0003 ;mw-k-top tap-is
+		;view/top LDA2 #0006 ;mw-k-top tap-is
 	( 13k back to line 1, above the top -> its row parks at the top )
 	#31 modal-key #33 modal-key #6b modal-key
 		;line/cur LDA2 #0001 ;mw-k2 tap-is
 		;view/top LDA2 #0000 ;mw-up tap-is
 	( G: last line, cursor col 0 -> caret's row parks on the bottom row:
-	  walk back 13 wrapped rows from line 16 -> top = start of line 3 )
+	  walk back 12 wrapped rows from line 16: lines 4..15 -> top = start
+	  of line 4 )
 	#47 modal-key
 		;line/cur LDA2 #0010 ;mw-G tap-is
-		;view/top LDA2 #0006 ;mw-G-top tap-is
+		;view/top LDA2 #0009 ;mw-G-top tap-is
 
-	( a 300-codepoint line wraps into 8 rows: walking 300l from line 4
-	  puts the caret 24 wrapped rows down, far past the bottom — the walk
-	  parks the top 13 rows back, on line 2's (the first long line's)
-	  second wrapped row: top = start(2) + 2 * cols bytes = 3 + 76 = 79 )
+	( a 300-codepoint line wraps into 8 rows: walking 300l from line 3
+	  puts the caret 16 wrapped rows down, past the bottom (13 visible) —
+	  the walk parks the top 12 rows back: absolute row 16 - 12 = 4 is
+	  line 2's third wrapped row: top = start(2) + 3 * cols = 3 + 114 )
 	gap-init ;s-long #0260 gap-load POP lines-rebuild
 	#0000 gap-goto #0001 ;line/cur STA2
 	#0000 ;view/top STA2
 	#6a modal-key #6a modal-key
 	#33 modal-key #30 modal-key #30 modal-key #6c modal-key
 		;line/cur LDA2 #0003 ;mw-L-cur tap-is
-		;view/top LDA2 #004f ;mw-L-top tap-is
+		;view/top LDA2 #0075 ;mw-L-top tap-is
 
 	tap-done
 BRK

@@ -12,12 +12,12 @@
 	( glyph for 'A' (0x41): (0x41-0x20)*16 = 0x210 past the atlas )
 	;FONT-BODY #41 gfx-glyph ;FONT-BODY SUB2 #0210 ;m-a tap-is
 	( glyph for space (0x20): index 0 = the atlas itself )
-	;FONT-TAG #20 gfx-glyph ;FONT-TAG SUB2 #0000 ;m-b tap-is
+	;FONT-BODY #20 gfx-glyph ;FONT-BODY SUB2 #0000 ;m-b tap-is
 	( below 0x20 and above 0x7e map to the blank glyph at the atlas )
 	;FONT-BODY #05 gfx-glyph ;FONT-BODY SUB2 #0000 ;m-c tap-is
 	;FONT-BODY #ff gfx-glyph ;FONT-BODY SUB2 #0000 ;m-d tap-is
 	( last printable 'z' (0x7e): (0x7e-0x20)*16 = 0x5e0 )
-	;FONT-TAG #7e gfx-glyph ;FONT-TAG SUB2 #05e0 ;m-e tap-is
+	;FONT-BODY #7e gfx-glyph ;FONT-BODY SUB2 #05e0 ;m-e tap-is
 
 	tap-done
 	BRK
