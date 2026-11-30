@@ -100,8 +100,10 @@ BRK
 		( $VISUAL temp detection switches the tag bar, spec §7.1.2 )
 		path-is-temp #00 EQU ?&no-temp
 		;edit/flags LDA #01 ORA ;edit/flags STA
-		tag-init
 		&no-temp
+		( the tag bar shows the file path — context only, the verbs
+		  live in the bottom menubar, docs/hig.md section 7 item 8 )
+		;PATH-BUF LDA2 ;path-len LDA2 tag-set-str
 		#02 ;edit/dirty LDA ORA ;edit/dirty STA
 BRK
 	&done

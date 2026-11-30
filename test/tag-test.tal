@@ -4,23 +4,14 @@
 
 |0100
 	tap-init
-	#001a tap-plan
+	#0017 tap-plan
 
-	( default tag with the flags clear )
+	( the tag bar starts empty — context only, the file path arrives
+	  via the console vector and the verbs live in the menubar )
 	#00 ;edit/flags STA
 	tag-init
-	;s-tag-default str-len #001a ;m-def-len tap-is
-	;tag/cur LDA2 #001a ;m-def-cur tap-is
-	;TAG-BUF LDA2 ;s-tag-default ;s-tag-default str-len mem-eq
-	#00 SWP #0001 ;m-def-eq tap-is
-
-	( $VISUAL temp mode gives the abort tag )
-	#01 ;edit/flags STA
-	tag-init
-	;s-tag-temp str-len #0017 ;m-temp-len tap-is
-	;TAG-BUF LDA2 ;s-tag-temp ;s-tag-temp str-len mem-eq
-	#00 SWP #0001 ;m-temp-eq tap-is
-	#00 ;edit/flags STA
+	;tag/len LDA2 #0000 ;m-def-len tap-is
+	;tag/cur LDA2 #0000 ;m-def-cur tap-is
 
 	( bs removes one codepoint at a time from the end )
 	;s-xae-y ;s-xae-y str-len tag-set-str
@@ -65,8 +56,10 @@
 	tag-right
 	;tag/cur LDA2 #0004 ;m-right-cur tap-is
 
-	( the segment around the cursor inside "Abort" of the temp tag )
-	;s-tag-temp ;s-tag-temp str-len tag-set-str
+	( the segment and token around the cursor: the Acme pipe structure
+	  is what tag-segment/tag-word navigate — a standalone test tag )
+	;s-segtag str-len ;s-segtag SWP2 tag-set-str
+	( cursor inside "Abort" at position 12 )
 	#000c ;tag/cur STA2
 	tag-segment
 	SWP2 ;TAG-BUF LDA2 SUB2 #000a ;m-seg-off tap-is
@@ -86,6 +79,9 @@
 
 	tap-done
 	BRK
+
+@s-tmpfile "/tmp/notes.md 00
+@s-segtag "Put 20 "Exit 20 7c 20 "Abort 20 7c 20 "Undo 00
 
 ( literal data )
 @s-xae-y 78 c3 a4 79 00

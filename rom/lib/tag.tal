@@ -4,18 +4,13 @@
   codepoint-atomic. Status text lives in the status buffer, cleared on
   any input. Scratch: tmp/g, tmp/h bytes; tmp/e short. )
 
-@s-tag-default "Put 20 "Undo 20 "Search 20 "Plumb 20 "Exit 00
-@s-tag-temp "Put 20 "Exit 20 7c 20 "Abort 20 7c 20 "Undo 00
+( the tag bar is context-only: the file path, not verbs — the action
+  verbs live in the bottom menubar, docs/hig.md section 7 item 8 )
+@s-tag-empty 00
 
 ( -- )
 @tag-init ( -- )
-	;edit/flags LDA #01 AND ?&temp
-	;s-tag-default str-len
-	;s-tag-default SWP2 tag-set-str
-	JMP2r
-	&temp
-	;s-tag-temp str-len
-	;s-tag-temp SWP2 tag-set-str
+	;s-tag-empty #0000 tag-set-str
 	JMP2r
 
 ( s* len* -- : replace tag content, cursor at the end. )
