@@ -204,15 +204,30 @@ BRK
 ( -- : mouse vector. Wheel scrolls the viewport by three lines without
   moving the cursor, spec §6.2 rule 10. )
 @on-mouse ( -> )
-	( taps, spec §6.2 rules 5/8/9: a press records the down point,
-	  gesture = DOWN_PENDING, and moves the caret to (x, y) immediately;
-	  the release from DOWN_PENDING dispatches to the tag bar or body )
+	( pointer state machine, spec section 6.2: a press records the down
+	  point and moves the caret (rule 5); motion past the 6px threshold
+	  starts a drag-select (rule 6) — anchor = the down offset, Visual
+	  mode, the caret follows; the release completes a tap (rules 8/9)
+	  or ends the drag with the selection persisting (rule 13) )
+	( p = the previous event's state, read before the update ; the new
+	  state is stored for the next event — tmp/g and tmp/h are safe
+	  here: no geometry call has run in this vector yet )
 	.Mouse/state DEI
-	DUP ;ptr/prev STA
-	DUP #01 EQU ?&down
-	#00 EQU ?&up
-	!&wheel
+	;tmp/g STA
+	;ptr/prev LDA ;tmp/h STA
+	;tmp/g LDA ;ptr/prev STA
+	( s=0 ? release ; s=1 with prev=0 ? fresh press ; else motion )
+	;tmp/g LDA #00 EQU ?&up
+	;tmp/h LDA #00 EQU ?&down
+	!&held
 	&down
+		( an active selection collapses on a fresh press )
+		;edit/mode LDA #02 EQU ?&down-clear
+		!&down-have
+		&down-clear
+			#ffff ;sel/anchor STA2
+			#00 ;edit/mode STA
+		&down-have
 		.Mouse/x DEI2 DUP2 ;ptr/down-x STA2
 		.Mouse/y DEI2 DUP2 ;ptr/down-y STA2
 		#00 ;ptr/hold STA
@@ -220,21 +235,34 @@ BRK
 		( the stored down point drives the caret move — rule 5 )
 		;ptr/down-x LDA2 ;ptr/down-y LDA2
 		ptr-place
+		( the caret now sits on the down cell — the drag anchor )
+		gap-cur ;ptr/down-p STA2
 		!&wheel
 	&up
-		( a release only completes a pending press )
-		;ptr/gesture LDA #01 NEQ ?&wheel
-		#00 ;ptr/gesture STA
-		( a menubar tap on tiers 1/2 dispatches the verb, docs/hig.md
-		  section 5.4 — the hit test rejects anything off the bar row )
-		;mb-h LDA #00 EQU ?&tap-target
-		;ptr/down-x LDA2 ;ptr/down-y LDA2 menubar/hit
-		DUP2 #ffff EQU2 ?&tap-target
-		menubar/dispatch
+		( a release completes a tap or ends a drag )
+		;ptr/gesture LDA
+		DUP #02 EQU ?&drag-end
+		#01 EQU ?&tap-end
 		!&wheel
+		&drag-end
+			( the selection persists — Visual mode stays until Esc or
+			  an operator, spec section 6.3 rule 13 )
+			#00 ;ptr/gesture STA
+			!&wheel
+		&tap-end
+			#00 ;ptr/gesture STA
+			( a menubar tap on tiers 1/2 dispatches the verb, docs/hig.md
+			  section 5.4 — the hit test rejects anything off the bar row )
+			;mb-h LDA #00 EQU ?&tap-target
+			;ptr/down-x LDA2 ;ptr/down-y LDA2 menubar/hit
+			DUP2 #ffff EQU2 ?&tap-target
+			menubar/dispatch
+			!&wheel
 	&tap-target
 		( the down point decides the target )
-		;ptr/down-y LDA2 render-tag-h GTH2 ?&tap-body
+		;ptr/down-y LDA2 render-tag-h LTH2 ?&tap-tag
+		!&tap-body
+	&tap-tag
 		( rule 8: tag tap — focus the tag in insert mode for typing;
 		  the caret column already moved on down )
 		#01 ;edit/focus STA
@@ -248,6 +276,35 @@ BRK
 		#00 ;edit/focus STA
 		#02 ;edit/dirty LDA ORA ;edit/dirty STA
 		!&wheel
+	&held
+		( motion with the button held )
+		;ptr/gesture LDA
+		DUP #00 EQU ?&wheel
+		#02 EQU ?&drag-extend
+		( DOWN_PENDING: past the 6px threshold ? the drag starts )
+		.Mouse/x DEI2 ;ptr/down-x LDA2 SUB2 ptr-abs
+		#0006 GTH2 ?&drag-start
+		.Mouse/y DEI2 ;ptr/down-y LDA2 SUB2 ptr-abs
+		#0006 LTH2 ?&wheel
+	&drag-start
+		( rule 6: anchor = the down offset, enter Visual, extend )
+		#02 ;ptr/gesture STA
+		;ptr/down-p LDA2 ;sel/anchor STA2
+		#02 ;edit/mode STA
+	&drag-extend
+		( the caret follows the pointer, the anchor stays )
+		.Mouse/x DEI2 .Mouse/y DEI2
+		( only the body region extends the selection )
+		DUP2 render-tag-h LTH2 ?&drag-skip
+		!&drag-body
+		&drag-skip
+			POP2 POP2
+			!&wheel
+		&drag-body
+			#00 ;edit/focus STA
+			view-caret-at gap-goto
+			modal-moved
+			!&wheel
 	&wheel
 	.Mouse/scrolly DEI2 #0000 EQU2 ?&done
 	( ±3 wrapped rows: view/top moves by 3 * cols bytes, clamped to the
@@ -275,12 +332,27 @@ BRK
 	&done
 BRK
 
+( d* -- |d|* : absolute value of a signed short. )
+@ptr-abs ( d* -- |d|* )
+	DUP2 #8000 AND2 POP ?&neg
+	JMP2r
+	&neg
+		#0000 SWP2 SUB2
+	JMP2r
+
 ( x* y* -- : rule 5 — a press moves the caret to the clicked cell.
   The tag region moves the tag caret; the body region hands focus to
   the body and moves the body caret through the wrap-aware mapping. )
 @ptr-place ( x* y* -- )
-	( the y decides the region ; a copy rides for view-caret-at )
-	DUP2 render-tag-h GTH2 ?&body
+	( the y decides the region ; a copy rides for view-caret-at.
+	  The tag bar occupies y < tag-h — the boundary row is the body's )
+	DUP2 render-tag-h LTH2 ?&tag
+	&body
+		#00 ;edit/focus STA
+		view-caret-at gap-goto
+		modal-moved
+		JMP2r
+	&tag
 	( tag: caret at the clicked column, clamped to the text length )
 	POP2
 	#03 SFT2
@@ -292,11 +364,6 @@ BRK
 	;tag/cur STA2
 	#02 ;edit/dirty LDA ORA ;edit/dirty STA
 	JMP2r
-	&body
-		#00 ;edit/focus STA
-		view-caret-at gap-goto
-		modal-moved
-		JMP2r
 
 @s-theme ".theme 00
 

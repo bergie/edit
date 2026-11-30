@@ -14,7 +14,7 @@
 @sel $2 &anchor $2
 @view $2 &top $2 &row $1 &col $1
 @edit $1 &mode $1 &focus $1 &dirty $1 &flags $1 &count $2 &op $1 &reg $1 &saved-mode $1
-@ptr $2 &down-x $2 &down-y $2 &prev $1 &hold $1 &gesture $1
+@ptr $2 &down-x $2 &down-y $2 &down-p $2 &prev $1 &hold $1 &gesture $1
 @tag $2 &len $2 &cur $2
 @line $2 &cnt $2 &cur $2
 @undo $2 &head $2 &tail $2

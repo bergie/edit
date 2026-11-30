@@ -82,6 +82,22 @@
 	#00 ;tmp/g STA
 	;view/top LDA2 ;tmp/f STA2
 	;tmp/c LDA2 lines-end ;tmp/d STA2
+	( the selection's sorted bounds park in tmp/l-m — the walk never
+	  touches them (render-num's scratch is tmp/a-b); ffff means none )
+	;sel/anchor LDA2 DUP2 #ffff EQU2 ?&sel-none
+	POP2
+	gap-cur ;sel/anchor LDA2 LTH2 ?&sel-swapped
+	;sel/anchor LDA2 ;tmp/l STA2
+	gap-cur ;tmp/m STA2
+	!&sel-have
+	&sel-swapped
+	gap-cur ;tmp/l STA2
+	;sel/anchor LDA2 ;tmp/m STA2
+	!&sel-have
+	&sel-none
+	#ffff ;tmp/l STA2
+	#ffff ;tmp/m STA2
+	&sel-have
 	&row
 		( r >= visible rows ? done )
 		;tmp/h LDA ;tmp/g LDA GTH ?&have-row
@@ -107,6 +123,18 @@
 				;tmp/f LDA2 ;tmp/d LDA2 EQU2 ?&row-done
 				( continuation ? skip without a cell )
 				;tmp/f LDA2 gap-peek #c0 AND #80 EQU ?&skip-cont
+				( inside the selection ? the muted fill lands on the
+				  background layer — the glyph draws over it on fg )
+				;tmp/f LDA2 ;tmp/l LDA2 LTH2 ?&no-sel-fill
+				;tmp/f LDA2 ;tmp/m LDA2 GTH2 ?&no-sel-fill
+				;tmp/i LDA #00 SWP #30 SFT2
+				;tmp/k LDA #00 SWP ADD2 .Screen/x DEO2
+				;tmp/e LDA2 .Screen/y DEO2
+				;gfx-cell-sprite .Screen/addr DEO2
+				#15 .Screen/auto DEO
+				;COLOR-MUTED LDA .Screen/sprite DEO
+				#00 .Screen/auto DEO
+				&no-sel-fill
 				( glyph at cell i )
 				;FONT-BODY ;tmp/f LDA2 gap-peek gfx-glyph
 				.Screen/addr DEO2
