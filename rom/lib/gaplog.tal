@@ -27,7 +27,7 @@
 	;buf/gap-s LDA2 ;tmp/f LDA2 SUB2 ;buf/base LDA2 SUB2
 	;tmp/f LDA2
 	;buf/gap-s LDA2 ;tmp/f LDA2 SUB2
-	undo-push
+	undo-push POP
 		;buf/gap-s LDA2 ;rec/len LDA2 SUB2 ;buf/gap-s STA2
 	#01 JMP2r
 	&fail
@@ -43,7 +43,7 @@
 	gap-cur
 	;tmp/f LDA2
 	;buf/gap-e LDA2
-	undo-push
+	undo-push POP
 		;buf/gap-e LDA2 ;rec/len LDA2 ADD2 ;buf/gap-e STA2
 	#01 JMP2r
 	&fail
@@ -58,7 +58,7 @@
 	gap-cur
 	;tmp/c LDA2
 	;buf/gap-e LDA2
-	undo-push
+	undo-push POP
 	( the payload bytes become gap: ge += n — tmp/c survives undo-push,
 	  which clobbers tmp/a-f via undo-copy-payload )
 	;buf/gap-e LDA2 ;tmp/c LDA2 ADD2 ;buf/gap-e STA2
@@ -80,6 +80,7 @@
 	( INS: delete rec/len bytes at rec/off )
 	;rec/off LDA2 ;rec/len LDA2 gap-delete-at
 	&finish
-	( head = rec/start )
+	( head = rec/start: a ring offset from undo-peek's start computation,
+	  so the applied record drops out of the ring )
 	;rec/start LDA2 ;undo/head STA2
 	#01 JMP2r

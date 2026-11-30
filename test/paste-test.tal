@@ -1,0 +1,55 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( paste-test.tal — TAP tests for snarf-paste: load 9 bytes, goto 0,
+  paste a 5-byte .snarf at the cursor, undo restores. Exercises the
+  read-into-gap window and the INS undo record (writes .snarf,
+  gitignored). )
+
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+
+|0100
+	tap-init
+	#0004 tap-plan
+
+	( stage a 5-byte .snarf )
+	;s-hello #0005 snarf-write POP
+	#0140 ;sys/w STA2
+	#00f0 ;sys/h STA2
+
+	gap-init ;s-body #0009 gap-load POP lines-rebuild
+	#0000 gap-goto
+	#0001 ;line/cur STA2
+	( paste )
+	snarf-paste #0005 ;pp-len tap-is
+	gap-len #000e ;pp-total tap-is
+	#0000 gap-peek #00 SWP #0068 ;pp-t tap-is
+	( undo removes the paste )
+	gap-undo-apply POP
+	gap-len #0009 ;pp-undo tap-is
+
+	tap-done
+BRK
+
+@s-hello "hello 00
+@s-body "hi 0a "there 0a
+@pp-len "paste-len 00
+@pp-total "paste-total 00
+@pp-t "paste-h 00
+@pp-undo "paste-undo 00
+
+~../rom/lib/gap.tal
+~../rom/lib/gaplog.tal
+~../rom/lib/snarf.tal
+~../rom/lib/utf8.tal
+~../rom/lib/tag.tal
+~../rom/lib/mem.tal
+~../rom/lib/lines.tal
+~../rom/lib/modal.tal
+~../vendor/tap/tap.tal
+~../rom/lib/normal.tal
+~../rom/lib/host.tal
+~../rom/lib/layout.tal
+~../rom/lib/wrap.tal
+~../rom/vars.tal
+~../rom/lib/font-atlas.tal

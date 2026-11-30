@@ -1,0 +1,94 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( snarf-test.tal — TAP tests for the universal .snarf clipboard:
+  bounded file I/O round-trips, the 4096-byte cap, copy/cut/paste
+  actions over the gap buffer, and the undo trail of a paste. Writes
+  .snarf into the working directory (gitignored). )
+
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+
+|0100
+	tap-init
+	#0010 tap-plan
+
+	( write/read round-trip )
+	;s-hello #000b snarf-write #00 SWP #0001 ;sf-write-ok tap-is
+	;IO-BUF LDA2 #0400 snarf-read #000b ;sf-read-len tap-is
+	( the bytes came back )
+	;IO-BUF LDA2 gap-peek #00 SWP #0068 ;sf-read-h tap-is
+	( a shorter write replaces the file: no stale tail )
+	;s-xy #0002 snarf-write #00 SWP #0001 ;sf-replace-ok tap-is
+	;IO-BUF LDA2 #0400 snarf-read #0002 ;sf-replace-len tap-is
+	( the cap: a 5000-byte write clamps to 4096 )
+	;IO-BUF LDA2 #1388 snarf-write #00 SWP #0001 ;sf-cap-ok tap-is
+	;IO-BUF LDA2 #1000 snarf-read #1000 ;sf-cap-len tap-is
+
+	( copy: the caret's line, newline excluded — view-follow needs the
+	  display geometry registers initialized like m-reset does )
+	#0140 ;sys/w STA2
+	#00f0 ;sys/h STA2
+	gap-init ;s-body #0009 gap-load POP lines-rebuild
+	#0005 gap-goto #0002 ;line/cur STA2
+	act-snarf-copy
+	;IO-BUF LDA2 #0400 snarf-read #0005 ;sf-copy-len tap-is
+	( cut: copy then delete the line with its newline )
+	act-snarf-cut
+	gap-len #00 SWP #0003 ;sf-cut-len tap-is
+		;line/cnt LDA2 #0001 ;sf-cut-cnt tap-is
+	( undo restores the line )
+	act-undo
+	gap-len #00 SWP #0009 ;sf-cut-undo tap-is
+
+	( paste: .snarf holds "there" (5 bytes from the copy) at the buffer
+	  start: "therehi\nthere\n" — the cursor sat at 0 after the undo )
+	#0000 gap-goto
+	act-snarf-paste #0005 ;sf-paste-len tap-is
+	gap-len #00 SWP #000e ;sf-paste-total tap-is
+	#0000 gap-peek #00 SWP #0074 ;sf-paste-t tap-is
+	( undo removes the paste )
+	act-undo
+	gap-len #00 SWP #0009 ;sf-paste-undo tap-is
+
+	( paste with no .snarf content: writing zero bytes empties it )
+	;IO-BUF LDA2 #0000 snarf-write POP
+	act-snarf-paste #0000 ;sf-paste-empty tap-is
+
+	tap-done
+BRK
+
+@s-hello "hello 20 "snarf 00
+@s-xy "xy 00
+@s-body "hi 0a "there 0a
+@sf-write-ok "write-ok 00
+@sf-read-len "read-len 00
+@sf-read-h "read-h 00
+@sf-replace-ok "replace-ok 00
+@sf-replace-len "replace-len 00
+@sf-cap-ok "cap-ok 00
+@sf-cap-len "cap-len 00
+@sf-copy-len "copy-len 00
+@sf-cut-len "cut-len 00
+@sf-cut-cnt "cut-cnt 00
+@sf-cut-undo "cut-undo 00
+@sf-paste-len "paste-len 00
+@sf-paste-total "paste-total 00
+@sf-paste-t "paste-t 00
+@sf-paste-undo "paste-undo 00
+@sf-paste-empty "paste-empty 00
+
+~../rom/lib/gap.tal
+~../rom/lib/gaplog.tal
+~../rom/lib/snarf.tal
+~../rom/lib/utf8.tal
+~../rom/lib/tag.tal
+~../rom/lib/mem.tal
+~../rom/lib/lines.tal
+~../rom/lib/modal.tal
+~../vendor/tap/tap.tal
+~../rom/lib/normal.tal
+~../rom/lib/host.tal
+~../rom/lib/layout.tal
+~../rom/lib/wrap.tal
+~../rom/vars.tal
+~../rom/lib/font-atlas.tal

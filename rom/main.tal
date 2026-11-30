@@ -239,6 +239,7 @@ BRK
 ~lib/lines.tal
 ~lib/gap.tal
 ~lib/gaplog.tal
+~lib/snarf.tal
 ~lib/utf8.tal
 ~lib/tag.tal
 ~lib/mem.tal

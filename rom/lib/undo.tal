@@ -24,13 +24,19 @@
 	;rec/len STA2
 	;rec/off STA2
 	;rec/type STA
-	( size = 7 + len ; reject anything a fresh ring cannot hold )
+	( size = 7 + len ; payloads stay below 256 so the trailing frame's
+	  low byte is never 0x00 — that is what keeps backward scans past the
+	  0x00 wrap filler unambiguous (spec section 3.3) )
+	;rec/len LDA2 #0100 GTH2 ?&toobig
 	;rec/len LDA2 #0007 ADD2 ;tmp/f STA2
-	;tmp/f LDA2 #07ff GTH2 ?&toobig
 	( wrap: head + size > 0x800 -> fill [head, 0x800) with filler, head = 0 )
 	;undo/head LDA2 ;tmp/f LDA2 ADD2 #0800 GTH2 ?&wrap
 	!&after-wrap
 	&wrap
+		( a head past the ring end resets instead of spraying RAM )
+		;undo/head LDA2 #0800 GTH2 #00 EQU ?&head-ok
+		#0000 ;undo/head STA2
+		&head-ok
 		&fill
 			;undo/head LDA2 #0800 EQU2 ?&fill-done
 			#00 ;UNDO-RING LDA2 ;undo/head LDA2 ADD2 STA

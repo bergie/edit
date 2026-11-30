@@ -42,7 +42,6 @@
 	;buf/gap-s LDA2 SWP2 SUB2 ;buf/gap-s STA2
 	;xrec/len LDA2
 	;buf/gap-e LDA2 SWP2 SUB2 ;buf/gap-e STA2
-	POP2
 	JMP2r
 ( n* -- : slide n bytes from the right region's head across to the gap's
   left edge via a System/expansion cpyl record, then gs += n, ge += n. )

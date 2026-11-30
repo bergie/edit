@@ -127,6 +127,7 @@ BRK
 
 ~../rom/lib/gap.tal
 ~../rom/lib/gaplog.tal
+~../rom/lib/snarf.tal
 ~../rom/lib/utf8.tal
 ~../rom/lib/tag.tal
 ~../rom/lib/mem.tal

@@ -1,0 +1,18 @@
+( File device sandbox probe )
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|d0 @AgentTest &plan $2 &assert $1 &mark $1 &check $1 &msg $2 &snap $2 &len $2 &done $1
+|0100
+	;tap-init
+	#0001 ;tap-plan
+	;fpath .File1/name DEO2
+	#0005 .File1/length DEO2
+	;data .File1/write DEO2
+	.File1/success DEI2 #0005 ;res1 ;tap-is
+	;tap-done
+BRK
+@data "hello 00
+@fpath "/tmp/fdev-probe.txt 00
+@res1 "abs-write 00
+
+~../vendor/tap/tap.tal

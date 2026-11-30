@@ -1,0 +1,160 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( snarf.tal — the universal plaintext clipboard, docs/hig.md §5.3,
+  uxn-app.md §4.3, spec §7.2: bounded read/write of `.snarf` in the
+  working directory, 4096-byte cap. Paste stages into the gap's free
+  space at gap-s and adopts the bytes — the insert position already
+  IS gap-s, so adopting is gs += n. Requires gap.tal, undo.tal and
+  gaplog.tal first. Scratch: m/j/l — undo-push clobbers tmp/f and the
+  lines-* helpers clobber tmp/a-d. )
+
+@s-snarf ".snarf 00
+
+( s* len* -- ok^ : write s[0..len) to .snarf, replacing it; len is
+  clamped to the 4096-byte cap. )
+@snarf-write ( s* len* -- ok^ )
+	DUP2 #1000 GTH2 #00 EQU ?&have
+	POP2 #1000
+	&have
+	;s-snarf .File1/name DEO2
+	DUP2 .File1/length DEO2
+	( s to the top for the write port; len stays for the success compare )
+	SWP2 .File1/write DEO2
+	.File1/success DEI2
+	EQU2
+	JMP2r
+
+( buf* max* -- actual* : read .snarf into buf, clamped to max; actual
+  is the byte count read, 0 when the file is missing. )
+@snarf-read ( buf* max* -- actual* )
+	;s-snarf .File1/name DEO2
+	DUP2 .File1/length DEO2
+	( buf to the top for the read port; the device never reads past the
+	  requested length, so success already is min(read, max) )
+	SWP2 .File1/read DEO2
+	POP2
+	.File1/success DEI2
+	JMP2r
+
+( -- ok^ : write the caret's line (newline excluded) to .snarf. The
+  buffer is untouched — no undo record. Slots: m = start, j = end. )
+@snarf-copy-line ( -- ok^ )
+	;line/cur LDA2 lines-end ;tmp/j STA2
+	;line/cur LDA2 lines-start ;tmp/m STA2
+	( empty line ? write zero bytes )
+	;tmp/j LDA2 ;tmp/m LDA2 EQU2 ?&zero
+	( the line ends with a newline unless it is the buffer's last byte )
+	;tmp/j LDA2 #0001 SUB2 gap-peek #0a EQU ?&strip
+	!&have
+	&strip
+		;tmp/j LDA2 #0001 SUB2 ;tmp/j STA2
+	&have
+	( the File device reads RAM: the logical start needs the buffer base )
+	;tmp/m LDA2 ;GAP-BASE LDA2 ADD2
+	;tmp/j LDA2 ;tmp/m LDA2 SUB2
+	snarf-write
+	JMP2r
+	&zero
+	;tmp/m LDA2 #0000
+	snarf-write
+	JMP2r
+
+( -- ok^ : copy the caret's line to .snarf, then delete the line
+  including its newline (one DEL record). )
+@snarf-cut-line ( -- ok^ )
+	snarf-copy-line ?&copied
+	#00 JMP2r
+	&copied
+	;line/cur LDA2 lines-end ;tmp/j STA2
+	;line/cur LDA2 lines-start ;tmp/m STA2
+	( take the trailing newline too: lines-end excludes it, but the byte
+	  at end is one when the line is not the buffer's unterminated tail )
+	;tmp/j LDA2 gap-len LTH2 #00 EQU ?&del-have
+	;tmp/j LDA2 gap-peek #0a EQU ?&nl-add
+	!&del-have
+	&nl-add
+		;tmp/j LDA2 #0001 ADD2 ;tmp/j STA2
+	&del-have
+	;tmp/m LDA2
+	;tmp/j LDA2 ;tmp/m LDA2 SUB2
+	gap-log-del-at
+	JMP2r
+
+( -- n* : paste .snarf at the cursor. The free gap IS the staging
+  window: the file reads straight into [gs, gs+n) and adoption is
+  gs += n — the insert position already is gs. Capacity is the free
+  gap clamped to 4096 bytes (the read never exceeds the gap, so no
+  right-region byte is touched). One INS undo record per 255-byte
+  slice: undo payloads stay below 256 (spec section 3.3). Returns the
+  byte count pasted. Slots: m = capacity then i, l = actual,
+  j = slice. )
+@snarf-paste ( -- n* )
+	( capacity = the free gap, clamped to 4096 bytes -> tmp/m )
+	;buf/gap-e LDA2 ;buf/gap-s LDA2 SUB2
+	DUP2 #1000 GTH2 #00 EQU ?&m-ok
+	POP2 #1000
+	;tmp/m STA2
+	!&m-have
+	&m-ok
+	;tmp/m STA2
+	&m-have
+	( read the file into the free gap at the cursor )
+	;buf/gap-s LDA2 ;tmp/m LDA2
+	snarf-read
+	DUP2 #0000 EQU2 ?&none
+	;tmp/l STA2
+	#0000 ;tmp/m STA2
+	&slices
+		( slice = min(255, actual - i) -> tmp/j )
+		;tmp/l LDA2 ;tmp/m LDA2 SUB2 DUP2
+		#00ff LTH2 ?&store-it
+		POP2 #00ff
+		&store-it
+		;tmp/j STA2
+		( slice == 0 ? done )
+		;tmp/j LDA2 #0000 EQU2 ?&sliced
+		( INS record: type, off = cursor + i, n = slice,
+		  src = gs + i — the staged window bytes )
+		#01
+		gap-cur ;tmp/m LDA2 ADD2
+		;tmp/j LDA2
+		;buf/gap-s LDA2 ;tmp/m LDA2 ADD2
+		undo-push
+		POP
+		;tmp/m LDA2 ;tmp/j LDA2 ADD2 ;tmp/m STA2
+		!&slices
+	&sliced
+	( adopt: gs += actual )
+	;buf/gap-s LDA2 ;tmp/l LDA2 ADD2 ;buf/gap-s STA2
+	;tmp/l LDA2
+	JMP2r
+	&none
+	POP2
+	#0000
+	JMP2r
+
+( the clipboard's manifest actions: copy / cut / paste, with the
+  [ SNARFED ] toast per docs/hig.md section 7 item 4 )
+@s-snarfed "[ 20 "SNARFED 20 "] 00
+@s-snarf-fail "[ 20 "SNARF 20 "FAIL 20 "] 00
+
+@act-snarf-copy ( -> )
+	snarf-copy-line ?&ok
+		;s-snarf-fail str-len ;s-snarf-fail SWP2 tag-status
+		!act-redraw
+	&ok
+	( toast + redraw; the buffer is untouched )
+	;s-snarfed str-len ;s-snarfed SWP2 tag-status
+	!act-redraw
+@act-snarf-cut ( -> )
+	snarf-cut-line ?&ok
+		;s-snarf-fail str-len ;s-snarf-fail SWP2 tag-status
+		!act-redraw
+	&ok
+	act-touch
+	;s-snarfed str-len ;s-snarfed SWP2 tag-status
+	!act-redraw
+@act-snarf-paste ( -> )
+	snarf-paste
+	act-touch
+	;s-snarfed str-len ;s-snarfed SWP2 tag-status
+	!act-redraw
