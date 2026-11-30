@@ -56,7 +56,7 @@ check:
 
 # Assemble and run every TAP test rom via the pi-uxn dev tooling.
 test:
-	@node --input-type=module -e 'const {runTests} = await import(process.env.PIUXN); for (const f of process.argv.slice(1)) { const r = await runTests(f); if (!r.ok) { console.error("FAIL " + f); if (r.lintBlock) console.error(r.lintBlock); if (r.failure) console.error(r.failure); if (r.output) console.error(r.output); process.exitCode = 1; } else { console.log("PASS " + f + " (" + r.assertions + " ok, " + r.cycles + " cycles)"); } }' $(wildcard test/*-test.tal)
+	@node --input-type=module -e 'const {runTests} = await import(process.env.PIUXN); for (const f of process.argv.slice(1)) { const r = await runTests(f, {maxCycles: 4_000_000}); if (!r.ok) { console.error("FAIL " + f); if (r.lintBlock) console.error(r.lintBlock); if (r.failure) console.error(r.failure); if (r.output) console.error(r.output); process.exitCode = 1; } else { console.log("PASS " + f + " (" + r.assertions + " ok, " + r.cycles + " cycles)"); } }' $(wildcard test/*-test.tal)
 
 lint:
 	@node --input-type=module -e 'const {lintPass} = await import(process.env.PIUXN); for (const f of process.argv.slice(1)) { const r = await lintPass(f); if (r.fatal) { console.error(r.report); process.exitCode = 1; } }' $(TALS)

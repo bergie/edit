@@ -25,7 +25,7 @@
 	;GAP-BASE LDA2 ADD2 ;tmp/a STA2
 	&adv
 		;tmp/i LDA #00 EQU ?&done
-		;tmp/a LDA2 ;tmp/b LDA2 LTH2 #00 EQU ?&done
+		;tmp/a LDA2 ;tmp/b LDA2 LTH2 ?&done
 		;tmp/a LDA2 LDA utf8-len
 		#00 SWP ;tmp/a LDA2 ADD2 ;tmp/a STA2
 		;tmp/i LDA #01 SUB ;tmp/i STA
@@ -68,10 +68,8 @@
 		( stay: sub1 at the same column, clamped to the line end )
 		;tmp/i LDA #00 SWP view-cols MUL2
 		;tmp/k LDA #00 SWP ADD2
-		;tmp/l LDA2 line-cp-len ;tmp/h STA
-		;tmp/j LDA2 ;tmp/h LDA GTH #00 EQU ?&down-keep
-		;tmp/h LDA #00 SWP
-		!&down-set
+		DUP2 ;tmp/l LDA2 line-cp-len LTH2 ?&down-keep
+		POP2 ;tmp/l LDA2 line-cp-len
 		&down-keep
 			( the target is already on the stack )
 		&down-set
@@ -83,10 +81,8 @@
 			;tmp/l LDA2 INC2 ;tmp/l STA2
 			( the head column clamped to the next line's end )
 			;tmp/k LDA #00 SWP
-			;tmp/l LDA2 line-cp-len ;tmp/h STA
-			;tmp/j LDA2 ;tmp/h LDA GTH #00 EQU ?&down-keep2
-			;tmp/h LDA #00 SWP
-			!&down-set2
+			DUP2 ;tmp/l LDA2 line-cp-len LTH2 ?&down-keep2
+			POP2 ;tmp/l LDA2 line-cp-len
 			&down-keep2
 				( the target is already on the stack )
 			&down-set2
@@ -102,12 +98,10 @@
 		( sub > 0 ? stay on this line : the previous line's last row )
 		;tmp/i LDA #00 EQU ?&up-prev
 		( stay: sub-1 at the same column, clamped to the line end )
-		;tmp/i LDA #0001 SUB #00 SWP view-cols MUL2
+		;tmp/i LDA #01 SUB #00 SWP view-cols MUL2
 		;tmp/k LDA #00 SWP ADD2
-		;tmp/l LDA2 line-cp-len ;tmp/h STA
-		;tmp/j LDA2 ;tmp/h LDA GTH #00 EQU ?&up-keep
-		;tmp/h LDA #00 SWP
-		!&up-set
+		DUP2 ;tmp/l LDA2 line-cp-len LTH2 ?&up-keep
+		POP2 ;tmp/l LDA2 line-cp-len
 		&up-keep
 			( the target is already on the stack )
 		&up-set
@@ -118,12 +112,10 @@
 			;tmp/l LDA2 #0001 EQU2 ?&vdone
 			;tmp/l LDA2 #0001 SUB2 ;tmp/l STA2
 			( the last wrapped row, the head column clamped )
-			;tmp/h LDA #0001 SUB #00 SWP view-cols MUL2
+			;tmp/h LDA #01 SUB #00 SWP view-cols MUL2
 			;tmp/k LDA #00 SWP ADD2
-			;tmp/l LDA2 line-cp-len ;tmp/h STA
-			;tmp/j LDA2 ;tmp/h LDA GTH #00 EQU ?&up-keep2
-			;tmp/h LDA #00 SWP
-			!&up-set2
+			DUP2 ;tmp/l LDA2 line-cp-len LTH2 ?&up-keep2
+			POP2 ;tmp/l LDA2 line-cp-len
 			&up-keep2
 				( the target is already on the stack )
 			&up-set2

@@ -107,30 +107,31 @@
 	( inside the viewport )
 	JMP2r
 	&down
-		( the walk state: l = the caret's line, c = its sub-row — restored
-		  from tmp/j because the walk's own calls clobber tmp/c )
+		( the walk state: l = the caret's line, e = its sub-row — restored
+		  from tmp/j because the walk's own calls clobber tmp/c through
+		  render-visual-col, and tmp/e is untouched by line-rows )
 		;tmp/m LDA2 ;tmp/l STA2
-		;tmp/j LDA2 ;tmp/c STA2
+		;tmp/j LDA2 ;tmp/e STA2
 		;tmp/i LDA #00 SWP #0001 SUB2 ;tmp/f STA2
 		&back
 			;tmp/f LDA2 ORA ?&step
 			( parked: the row start of (line, sub) )
-			;tmp/c LDA2 ;tmp/l LDA2 SWP2 line-cp-off
+			;tmp/e LDA #00 SWP ;tmp/l LDA2 SWP2 line-cp-off
 			;view/top STA2
 			JMP2r
 			&step
-				;tmp/c LDA2 ORA ?&dec-sub
+				;tmp/e LDA #00 NEQ ?&dec-sub
 				( sub-row 0: carry to the previous line's last row )
 				;tmp/l LDA2 #0001 GTH2 ?&dec-line
 				#0000 ;view/top STA2
 				JMP2r
 				&dec-line
 					;tmp/l LDA2 #0001 SUB2 ;tmp/l STA2
-					;tmp/l LDA2 line-rows #0001 SUB2 ;tmp/c STA2
+					;tmp/l LDA2 line-rows #0001 SUB2 NIP ;tmp/e STA
 					;tmp/f LDA2 #0001 SUB2 ;tmp/f STA2
 					!&back
 				&dec-sub
-					;tmp/c LDA2 #0001 SUB2 ;tmp/c STA2
+					;tmp/e LDA #01 SUB ;tmp/e STA
 					;tmp/f LDA2 #0001 SUB2 ;tmp/f STA2
 					!&back
 	&up
