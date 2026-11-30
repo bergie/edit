@@ -83,9 +83,12 @@
 	;view/top LDA2 ;tmp/f STA2
 	;tmp/c LDA2 lines-end ;tmp/d STA2
 	( the selection's sorted bounds park in tmp/l-m — the walk never
-	  touches them (render-num's scratch is tmp/a-b); ffff means none )
+	  touches them (render-num's scratch is tmp/a-b); ffff means none.
+	  An empty span (anchor == caret) draws nothing either, per Left's
+	  sel/has-length guard — a collapsed selection is just the caret )
 	;sel/anchor LDA2 DUP2 #ffff EQU2 ?&sel-none
 	POP2
+	gap-cur ;sel/anchor LDA2 EQU2 ?&sel-none
 	gap-cur ;sel/anchor LDA2 LTH2 ?&sel-swapped
 	;sel/anchor LDA2 ;tmp/l STA2
 	gap-cur ;tmp/m STA2

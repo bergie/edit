@@ -20,6 +20,7 @@
 	gap-init
 	undo-init
 	tag-init
+	#ffff ;sel/anchor STA2
 	#0000 ;view/top STA2
 	#0001 ;line/cur STA2
 	#00 ;edit/mode STA
