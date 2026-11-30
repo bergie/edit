@@ -21,6 +21,10 @@
 	undo-init
 	tag-init
 	#ffff ;sel/anchor STA2
+	( the zoom defaults to Standard — zeroed vars already mean Standard,
+	  the pointer makes it explicit for the Alt+T cycle, docs/hig.md 4.3 )
+	#00 ;sys/zoom STA
+	;FONT-BODY ;font-ptr STA2
 	#0000 ;view/top STA2
 	#0001 ;line/cur STA2
 	#00 ;edit/mode STA
@@ -178,6 +182,12 @@ BRK
 			#02 ;edit/dirty LDA ORA ;edit/dirty STA
 			BRK
 	&key
+	( Alt+T cycles the font zoom before the menubar sees it — the chord
+	  is reserved from the manifest vocabulary, docs/hig.md sections 4.3
+	  and 5.3. The Large 16x24 cut is unshipped, so the cycle toggles
+	  Standard and the compact 8x8 )
+	.Controller/button DEI #02 EQU
+	.Controller/key DEI #74 EQU AND ?&zoom-toggle
 	( the menubar answers softkeys and Alt+letter over the visible
 	  category first, docs/hig.md section 7 item 8 )
 	.Controller/button DEI .Controller/key DEI
@@ -198,9 +208,31 @@ BRK
 	.Controller/key DEI DUP #00 EQU ?&done
 	modal-key
 	BRK
+	&zoom-toggle
+		;sys/zoom LDA #00 EQU ?&zoom-compact
+		#00 ;sys/zoom STA
+		!&zoom-go
+		&zoom-compact
+			#01 ;sys/zoom STA
+		&zoom-go
+		zoom-apply
+		BRK
 	&done
 	POP
 BRK
+
+( -- : apply the zoom register — atlas pointer, then a full repaint.
+  The body row height flows through render-cell-h; the menubar keeps
+  its 16px row and Standard glyphs at both steps. )
+@zoom-apply ( -- )
+	;sys/zoom LDA #00 EQU ?&zoom-std
+	;FONT-ALT LDA2 ;font-ptr STA2
+	!&zoom-paint
+	&zoom-std
+		;FONT-BODY ;font-ptr STA2
+	&zoom-paint
+	#02 ;edit/dirty LDA ORA ;edit/dirty STA
+	JMP2r
 
 ( -- : mouse vector. Wheel scrolls the viewport by three lines without
   moving the cursor, spec §6.2 rule 10. )
@@ -210,16 +242,16 @@ BRK
 	  starts a drag-select (rule 6) — anchor = the down offset, Visual
 	  mode, the caret follows; the release completes a tap (rules 8/9)
 	  or ends the drag with the selection persisting (rule 13) )
-	( p = the previous event's state, read before the update ; the new
-	  state is stored for the next event — tmp/g and tmp/h are safe
-	  here: no geometry call has run in this vector yet )
+	( p = the previous event's state, read before the update and kept
+	  on the stack — tmp slots survive across vectors, a slot would
+	  hold the last render's leftovers )
 	.Mouse/state DEI
 	;tmp/g STA
-	;ptr/prev LDA ;tmp/h STA
+	;ptr/prev LDA
 	;tmp/g LDA ;ptr/prev STA
 	( s=0 ? release ; s=1 with prev=0 ? fresh press ; else motion )
 	;tmp/g LDA #00 EQU ?&up
-	;tmp/h LDA #00 EQU ?&down
+	#00 EQU ?&down
 	!&held
 	&down
 		( an active selection collapses on a fresh press )
@@ -229,8 +261,8 @@ BRK
 			#ffff ;sel/anchor STA2
 			#00 ;edit/mode STA
 		&down-have
-		.Mouse/x DEI2 DUP2 ;ptr/down-x STA2
-		.Mouse/y DEI2 DUP2 ;ptr/down-y STA2
+		.Mouse/x DEI2 ;ptr/down-x STA2
+		.Mouse/y DEI2 ;ptr/down-y STA2
 		#00 ;ptr/hold STA
 		#01 ;ptr/gesture STA
 		( the stored down point drives the caret move — rule 5 )
@@ -379,7 +411,6 @@ BRK
 ~lib/render.tal
 ~lib/layout.tal
 ~lib/wrap.tal
-~lib/pointer.tal
 ~lib/appicon.tal
 ~lib/modal.tal
 ~lib/normal.tal
@@ -388,3 +419,10 @@ BRK
 ~../vendor/volvelle-lib/menubar.tal
 ~vars.tal
 ~lib/font-atlas.tal
+~lib/font-atlas-zoom.tal
+( pointer.tal assembles after the atlases: the register page at 0x2f00
+  must never overlap library code, and the lib block before the vars
+  was pushed past 0x2f00 by the menubar — this module is the overflow
+  valve, sitting in the free 0x3600+ region between the atlases and
+  the undo ring )
+~lib/pointer.tal

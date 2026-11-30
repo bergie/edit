@@ -11,15 +11,15 @@
 
 ( x* y* -- p* : the logical offset of the cell under the pointer. )
 @view-caret-at ( x* y* -- p* )
-	( R first — y is on top ; render-top-line clobbers tmp/e, so y
-	  must not sit below x across it. x lands in m afterwards )
+	( R = (y - tag-h) / cell-h, clamped to 0 — the row pitch follows
+	  the Alt+T zoom, docs/hig.md section 4.3 )
 	render-tag-h SUB2
 	DUP2 #8000 AND2 POP ?&row-zero
 	!&row-have
 	&row-zero
 		POP2 #0000
 	&row-have
-	#04 SFT2 ;tmp/j STA2
+	render-cell-h DIV2 ;tmp/j STA2
 	;tmp/m STA2
 	( the top line and its wrapped sub-row — render-visual-col clobbers
 	  tmp/c-d and line-rows does too, so C is recomputed from x inside

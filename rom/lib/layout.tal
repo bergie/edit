@@ -48,12 +48,23 @@
 	;STRIP-H LDA #00 SWP
 	JMP2r
 
-( -- n* : number of fully visible 16px body rows. )
+( -- n* : the body cell height in pixels — Standard 16, the Alt+T
+  compact zoom 8. Width stays 8 at both steps, so the wrap geometry
+  and the pointer column math are zoom-independent. )
+@render-cell-h ( -- n* )
+	;sys/zoom LDA #00 EQU ?&std
+	#0008
+	JMP2r
+	&std
+	#0010
+	JMP2r
+
+( -- n* : number of fully visible body rows. )
 @render-rows ( -- n* )
 	( the menubar owns the bottom cell row on tiers 1/2, docs/hig.md
 	  section 7 item 8; compact keeps the full viewport )
 	;sys/h LDA2 render-tag-h SUB2 ;mb-h LDA #00 SWP SUB2
-	;ROW-HEIGHT LDA #00 SWP DIV2
+	render-cell-h DIV2
 	JMP2r
 
 ( -- w* : gutter width in pixels: one 8px cell per decimal digit of the
@@ -113,7 +124,7 @@
 		( draw the glyph one cell left, then slide the right edge )
 		#0008 SUB2 DUP2 .Screen/x DEO2
 		;tmp/e LDA2 .Screen/y DEO2
-		;tmp/a LDA #20 SUB #00 SWP #40 SFT2 ;FONT-BODY ADD2
+		;tmp/a LDA #20 SUB #00 SWP #40 SFT2 ;font-ptr LDA2 ADD2
 		.Screen/addr DEO2
 		#15 .Screen/auto DEO
 		;COLOR-INK LDA #40 ORA .Screen/sprite DEO

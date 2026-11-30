@@ -25,7 +25,7 @@
 	;TAG-BUF LDA2 ;tag/len LDA2 #0000 render-tag-y
 	;COLOR-INK LDA
 	;sys/w LDA2 #03 SFT2 NIP
-	;FONT-BODY gfx-text-len
+	;font-ptr LDA2 gfx-text-len
 	( the status text at the right edge when present, spec §5: transient
 	  messages like "Unsaved! Use Abort or Put" )
 	;status LDA #00 GTH ?&status
@@ -42,7 +42,7 @@
 		render-tag-y
 		;COLOR-INK LDA
 		;tmp/j LDA2 #00 SWP
-		;FONT-BODY
+		;font-ptr LDA2
 		gfx-text-len
 	&after-status
 	( the tag caret when the tag has focus )
@@ -63,7 +63,7 @@
 		;tag/cur LDA2 ;tag/len LDA2 LTH2 ?&tag-glyph
 		JMP2r
 		&tag-glyph
-			;FONT-BODY
+			;font-ptr LDA2
 			;TAG-BUF LDA2 ;tag/cur LDA2 ADD2 LDA
 			gfx-glyph-inv
 		JMP2r
@@ -106,8 +106,8 @@
 		;tmp/h LDA ;tmp/g LDA GTH ?&have-row
 		JMP2r
 		&have-row
-			( y = tag-h + r * 16, in tmp/e )
-			;tmp/g LDA #00 SWP #40 SFT2 render-tag-h ADD2
+			( y = tag-h + r * cell-h, in tmp/e )
+			;tmp/g LDA #00 SWP render-cell-h MUL2 render-tag-h ADD2
 			;tmp/e STA2
 			( blank when beyond the phantom line )
 			;tmp/c LDA2 ;line/cnt LDA2 INC2 GTH2 ?&blank-row
@@ -139,7 +139,7 @@
 				#00 .Screen/auto DEO
 				&no-sel-fill
 				( glyph at cell i )
-				;FONT-BODY ;tmp/f LDA2 gap-peek gfx-glyph
+				;font-ptr LDA2 ;tmp/f LDA2 gap-peek gfx-glyph
 				.Screen/addr DEO2
 				;tmp/i LDA #00 SWP #30 SFT2
 				;tmp/k LDA #00 SWP ADD2 .Screen/x DEO2
@@ -221,7 +221,7 @@
 	#00 SWP #30 SFT2
 	;tmp/k LDA #00 SWP ADD2 ;tmp/f STA2
 	( y = tag-h + acc * 16 )
-	;tmp/j LDA2 #00 SWP #40 SFT2 render-tag-h ADD2 ;tmp/d STA2
+	;tmp/j LDA2 #00 SWP render-cell-h MUL2 render-tag-h ADD2 ;tmp/d STA2
 	( the caret shape by mode: normal = inverted cell, insert = 2px bar
 	  with the cell's glyph drawn over it so the character under the
 	  caret stays readable )
@@ -234,7 +234,7 @@
 	&insert-glyph
 		( blend 5 draws the ink with a transparent background, so the
 		  accent bar survives in the glyph's empty pixels )
-		;FONT-BODY gap-cur gap-peek gfx-glyph .Screen/addr DEO2
+		;font-ptr LDA2 gap-cur gap-peek gfx-glyph .Screen/addr DEO2
 		#15 .Screen/auto DEO
 		#45 .Screen/sprite DEO
 		#00 .Screen/auto DEO
@@ -250,7 +250,7 @@
 	gap-cur gap-len LTH2 ?&caret-glyph
 	JMP2r
 	&caret-glyph
-		;FONT-BODY
+		;font-ptr LDA2
 		gap-cur gap-peek
 		gfx-glyph-inv
 	JMP2r

@@ -35,7 +35,17 @@ rom/lib/font-atlas.tal: vendor/volvelle-lib/atkinson-mono-8x16.uf2
 	   echo '@font-atlas-mono-8 $$08'; \
 	   echo '@font-atlas-mono-16 $$30'; } > $@
 
-$(ROM): $(TALS) rom/lib/font-atlas.tal
+# The 8x8 zoom atlas: the vendored cut is 1bpp (8 bytes per glyph, the
+# host-compositing format); the Screen wants 2bpp tiles — each row byte
+# is duplicated into the two blend planes, 16 bytes per glyph. Alt+T
+# cycles the body between this and the 8x16 atlas (docs/hig.md section
+# 4.3; the Large 16x24 cut needs ~5kb the memory map does not have and
+# stays unavailable per the zoom-must-not-break rule).
+rom/lib/font-atlas-zoom.tal: vendor/volvelle-lib/atkinson-mono-8x8.tal
+	@{ echo '( generated from vendor/volvelle-lib - do not edit )'; \
+	python3 -c "import re; lines=[l for l in open('vendor/volvelle-lib/atkinson-mono-8x8.tal') if re.match(r'^[0-9a-f ]+$$', l)]; b=[int(x,16) for l in lines for x in re.findall(r'[0-9a-f]{2}', l)]; out=[]; [out.extend((v,v)) for v in b]; print('|3600'); print('@font-atlas-zoom'); print(' '.join(f'{v:02x}' for v in out))"; } > $@
+
+$(ROM): $(TALS) rom/lib/font-atlas.tal rom/lib/font-atlas-zoom.tal
 	$(call ASSEMBLE_TO,$@)
 
 # Re-assemble and compare against the committed ROM.
