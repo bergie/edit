@@ -20,7 +20,15 @@
     "version": "100K",
     "license": "EUPL-1.2",
     "source": "../volvelle/lib/manifest.tal",
-    "sha256": "1ff8970bd683d2e786603635316c5a70495ae793fb33019b57eed41ffa65e55f",
+    "sha256": "cc5aab97836494b166ee1767f56cdd9b2ddd64ddd58da29b535a2a5ef812ca41",
     "justification": "Varvara manifest table scanner (upstream manifest.tal convention) for the ROM's action vocabulary and metadata field a0; EUPL-1.2 compatible"
+  },
+  {
+    "name": "menubar",
+    "version": "100K",
+    "license": "EUPL-1.2",
+    "source": "../volvelle/lib/menubar.tal",
+    "sha256": "0e98531c26f18a351df3939046ef2aece3eff7cf6f0e52889eaf63453f57ce97",
+    "justification": "Bottom-bar menu over manifest tables (docs/hig.md section 7 item 8): zoom-aware verb rendering with softkey, Alt+letter and touch dispatch; EUPL-1.2 compatible"
   }
 ]

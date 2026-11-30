@@ -7,13 +7,14 @@
 |0100
 	#000b tap-plan
 
-	( fixed screen 320x240: mobile tier, TAG-H 32 (strip row + tag), 13 body rows )
+	( fixed screen 320x240: mobile tier per the 90K breakpoints (320 > 256),
+	  TAG-H 32 (strip row + tag), menubar row reserved, 12 body rows )
 	#0140 ;sys/w STA2
 	#00f0 ;sys/h STA2
 	render-tier
 	;sys/tier LDA #00 SWP #0001 ;m-tier tap-is
 	render-tag-h #0020 ;m-tagh tap-is
-	render-rows #000d ;m-rows tap-is
+	render-rows #000c ;m-rows tap-is
 
 	( visual col: one cell per leading byte, continuation bytes skip )
 	( base = ascii string in ROM )
@@ -36,7 +37,7 @@ BRK
 @base-str "h c2 a9 "b 0a
 @m-tier "tier=1 00
 @m-tagh "tagh=32 00
-@m-rows "rows=13 00
+@m-rows "rows=12 00
 @m-vis1 "vis1=4 00
 @m-vis2 "vis2=0 00
 @m-top "top=1 00

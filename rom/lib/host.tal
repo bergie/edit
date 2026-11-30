@@ -165,9 +165,6 @@
 @manifest/dat
 @manifest-file _{ =dict-file
 	02 73 =act-put =dict-put
-	01 73 =act-put =dict-put
-	( alias: hosts that deliver Ctrl+S as the raw 0x13 control code )
-	01 13 =act-put =dict-put
 	02 65 =act-exit =dict-exit
 	02 61 =act-abort =dict-abort
 	}

@@ -23,12 +23,15 @@
 	;sys/w LDA2 #0168 GTH2 ?&large
 	;sys/w LDA2 #0100 GTH2 ?&mobile
 	#00 ;sys/tier STA
+	#00 ;mb-h STA
 	JMP2r
 	&mobile
 	#01 ;sys/tier STA
+	#10 ;mb-h STA
 	JMP2r
 	&large
 	#02 ;sys/tier STA
+	#10 ;mb-h STA
 	JMP2r
 
 ( -- n* : tag row height in pixels for the current tier. )
@@ -47,7 +50,9 @@
 
 ( -- n* : number of fully visible 16px body rows. )
 @render-rows ( -- n* )
-	;sys/h LDA2 render-tag-h SUB2
+	( the menubar owns the bottom cell row on tiers 1/2, docs/hig.md
+	  section 7 item 8; compact keeps the full viewport )
+	;sys/h LDA2 render-tag-h SUB2 ;mb-h LDA #00 SWP SUB2
 	;ROW-HEIGHT LDA #00 SWP DIV2
 	JMP2r
 

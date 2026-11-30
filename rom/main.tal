@@ -30,6 +30,11 @@
 	.Screen/width DEI2 ;sys/w STA2
 	.Screen/height DEI2 ;sys/h STA2
 	render-tier
+	menubar/init
+	( the menubar draws on the foreground layer, docs/hig.md section 3:
+	  the default blend #01 targets the background layer )
+	#41 ;menubar/blend STA
+	;sys/w LDA2 ;sys/h LDA2 menubar/resize
 	( register vectors; the first paint shows the empty buffer, the file
 	  path arrives later as console argument events )
 	;on-screen .Screen/vector DEO2
@@ -123,9 +128,32 @@ BRK
 @on-screen ( -> )
 	;edit/dirty LDA #02 AND #00 EQU ?&skip
 	render-redraw
+	( the menubar owns the bottom cell row on tiers 1/2; its visible
+	  category follows focus — File verbs under the tag, clipboard
+	  actions under the body, docs/hig.md section 7 item 8 )
+	;mb-h LDA #00 EQU ?&skip
+	;edit/focus LDA #01 EQU ?&menubar-file
+	;manifest-edit menubar/set-cat
+	!&menubar-draw
+	&menubar-file
+		;manifest-file menubar/set-cat
+	&menubar-draw
+		menubar/draw
 	;edit/dirty LDA #fd AND ;edit/dirty STA
 	&skip
 BRK
+
+( but^ key^ -- but^ key^ : Ctrl over 's' or the raw 0x13 control code
+  normalizes to Alt+S, matching the deduped vocabulary table. )
+@norm-ctrl-s ( but^ key^ -- but^ key^ )
+	OVR #01 NEQ ?&ncs-ret
+	DUP #73 EQU ?&ncs-alt
+	DUP #13 NEQ ?&ncs-ret
+	&ncs-alt
+		POP2 #02 #73
+		JMP2r
+	&ncs-ret
+		JMP2r
 
 ( -- : controller vector; all keys route through the modal machine. )
 @on-controller ( -> )
@@ -147,9 +175,17 @@ BRK
 			#02 ;edit/dirty LDA ORA ;edit/dirty STA
 			BRK
 	&key
-	( the manifest table answers global chords first: Alt+S/E/A,
-	  Ctrl+S/Z — the matched action is called and the key consumed )
+	( the menubar answers softkeys and Alt+letter over the visible
+	  category first, docs/hig.md section 7 item 8 )
 	.Controller/button DEI .Controller/key DEI
+	menubar/key
+	?&done
+	( the manifest scan answers the remaining global chords — Ctrl+Z
+	  and the clipboard; Ctrl+S normalizes to Alt+S so the deduped
+	  vocabulary's one Put entry serves Alt+S, Ctrl+S and the raw
+	  0x13 delivery alike )
+	.Controller/button DEI .Controller/key DEI
+	norm-ctrl-s
 	manifest/scan
 	DUP2 #ffff EQU2 ?&plain
 	NIP2 JSR2
@@ -181,6 +217,14 @@ BRK
 		( no pending press ? not a tap )
 		;ptr/hold LDA #00 EQU ?&wheel
 		#00 ;ptr/hold STA
+		( a menubar tap on tiers 1/2 dispatches the verb, docs/hig.md
+		  section 5.4 — the hit test rejects anything off the bar row )
+		;mb-h LDA #00 EQU ?&tap-target
+		;ptr/down-x LDA2 ;ptr/down-y LDA2 menubar/hit
+		DUP2 #ffff EQU2 ?&tap-target
+		menubar/dispatch
+		!&wheel
+	&tap-target
 		( the down point decides the target )
 		;ptr/down-y LDA2 render-tag-h GTH2 ?&tap-body
 		( rule 8: tag tap — focus the tag in insert mode, cursor at the
@@ -252,5 +296,6 @@ BRK
 ~lib/normal.tal
 ~lib/host.tal
 ~../vendor/volvelle-lib/manifest.tal
+~../vendor/volvelle-lib/menubar.tal
 ~vars.tal
 ~lib/font-atlas.tal

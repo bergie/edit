@@ -29,8 +29,11 @@ rom: $(ROM)
 rom/lib/font-atlas.tal: vendor/volvelle-lib/atkinson-mono-8x16.uf2
 	@{ echo '( generated from vendor/volvelle-lib - do not edit )'; \
 	   echo '|3000'; \
+	   echo '@font-atlas-mono'; \
 	   echo '@FONT-BODY'; \
-	   xxd -p -c 16 vendor/volvelle-lib/atkinson-mono-8x16.uf2 | sed 's/../& /g; s/[[:space:]]*$$//'; } > $@
+	   xxd -p -c 16 vendor/volvelle-lib/atkinson-mono-8x16.uf2 | sed 's/../& /g; s/[[:space:]]*$$//'; \
+	   echo '@font-atlas-mono-8 $$08'; \
+	   echo '@font-atlas-mono-16 $$30'; } > $@
 
 $(ROM): $(TALS) rom/lib/font-atlas.tal
 	$(call ASSEMBLE_TO,$@)

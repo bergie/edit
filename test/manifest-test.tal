@@ -12,11 +12,12 @@
 	tap-init
 	#000b tap-plan
 
-	( the File category: Alt+S and Ctrl+S both save )
+	( the File category: one entry per verb — Alt+S saves; Ctrl+S and
+	  the raw 0x13 delivery normalize to Alt+S in the controller vector,
+	  so the table itself carries only the Alt bindings )
 	#02 #73 manifest/scan ;act-put ;mf-alt-s tap-is
-	#01 #73 manifest/scan ;act-put ;mf-ctrl-s tap-is
-	( control-code delivery variant: Ctrl+S as key 0x13 )
-	#01 #13 manifest/scan ;act-put ;mf-ctrl-code tap-is
+	#01 #73 manifest/scan LIT2 ffff ;mf-ctrl-s tap-is
+	#01 #13 manifest/scan LIT2 ffff ;mf-ctrl-code tap-is
 	( Exit and Abort on Alt )
 	#02 #65 manifest/scan ;act-exit ;mf-alt-e tap-is
 	#02 #61 manifest/scan ;act-abort ;mf-alt-a tap-is
@@ -28,7 +29,7 @@
 	#10 #00 manifest/scan LIT2 ffff ;mf-btn-only tap-is
 	( the File category's shape: name pointer and entry count )
 	;manifest/dat INC2 LDA2 ;dict-file ;mf-cat-name tap-is
-	;manifest/dat manifest/count #0005 ;mf-cat-count tap-is
+	;manifest/dat manifest/count #0003 ;mf-cat-count tap-is
 
 	tap-done
 BRK

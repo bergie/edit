@@ -1,0 +1,104 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( menubar-test.tal — TAP tests for the vendored menubar over the ROM's
+  manifest: the File category shape, Alt dispatch, misses, hit ranges
+  and the render path, mirroring volvelle's menubar.test.tal. )
+
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
+|80 @Controller &vector $2 &button $1 &key $1
+|90 @Mouse &vector $2 &x $2 &y $2 &state $1 &pad $3 &scrollx $2 &scrolly $2
+
+|0100
+	tap-init
+	#000b tap-plan
+
+	#0140 #00f0 menubar/resize
+	menubar/init
+	;manifest-file menubar/set-cat
+
+	( the File category shape )
+	;menubar/vis-n LDA #00 SWP #0003 ;mb-visn tap-is
+	;menubar/count LDA #00 SWP #0003 ;mb-count tap-is
+	( Alt+S dispatches and runs the ROM routine )
+	#02 #73 menubar/key POP
+	;act-flag LDA #00 SWP #0002 ;mb-alt-s tap-is
+	( softkey #f1 dispatches the first visible entry )
+	#00 #f1 menubar/key POP
+	;act-flag LDA #00 SWP #0002 ;mb-sk1 tap-is
+	( softkey #f3 dispatches the third visible entry - Abort )
+	#00 #f3 menubar/key POP
+	;act-flag LDA #00 SWP #0006 ;mb-sk3 tap-is
+	( softkey #f4 beyond the visible count: miss )
+	#00 #f4 menubar/key #00 SWP
+	#0000 ;mb-sk4 tap-is
+	( softkey with a button held: not a softkey )
+	#02 #f1 menubar/key #00 SWP
+	#0000 ;mb-sk-btn tap-is
+	( unbound Alt letter: miss )
+	#02 #71 menubar/key #00 SWP
+	#0000 ;mb-alt-q tap-is
+	( plain typing key: miss )
+	#00 #73 menubar/key #00 SWP
+	#0000 ;mb-plain tap-is
+	( layout hit ranges at the Standard zoom: Put 8..48, gap, Exit 56..96 )
+	menubar/layout
+	#0008 #00e8 menubar/hit
+	#0000 ;mb-hit-0 tap-is
+	#0024 #00e8 menubar/hit
+	LIT2 ffff ;mb-hit-gap tap-is
+	#0038 #00e8 menubar/hit
+	#0001 ;mb-hit-1 tap-is
+	#0008 #00d0 menubar/hit
+	LIT2 ffff ;mb-hit-y tap-is
+
+	tap-done
+BRK
+
+@act-flag ( -- ) $1
+@act-put ( -> ) #02 ;act-flag STA JMP2r
+@act-exit ( -> ) #04 ;act-flag STA JMP2r
+@act-abort ( -> ) #06 ;act-flag STA JMP2r
+@act-undo ( -> ) #08 ;act-flag STA JMP2r
+
+@mb-visn "File 20 "visible 20 "count 00
+@mb-count "File 20 "entry 20 "count 00
+@mb-alt-s "Alt+S 20 "action 00
+@mb-sk1 "softkey 20 "f1 00
+@mb-sk3 "softkey 20 "f3 00
+@mb-sk4 "softkey 20 "f4 20 "miss 00
+@mb-sk-btn "softkey 20 "with 20 "button 00
+@mb-alt-q "Alt+Q 20 "miss 00
+@mb-plain "plain 20 "key 20 "miss 00
+@mb-hit-0 "hit 20 "word 20 "0 00
+@mb-hit-gap "hit 20 "gap 00
+@mb-hit-1 "hit 20 "word 20 "1 00
+@mb-hit-y "hit 20 "above 20 "bar 00
+
+@manifest/dat
+@manifest-file _{ =dict-file
+	02 73 =act-put =dict-put
+	02 65 =act-exit =dict-exit
+	02 61 =act-abort =dict-abort
+	}
+@manifest-edit _{ =dict-edit
+	01 1a =act-undo =dict-undo
+	}
+( ) 00
+
+@dict-file "File 00
+@dict-put "Put 00
+@dict-exit "Exit 00
+@dict-abort "Abort 00
+@dict-edit "Edit 00
+@dict-undo "Undo 00
+
+( stub font labels — the menubar renders at the Standard zoom only in
+  this test; the ROM ships the real mono atlas )
+@font-atlas-mono-8 $08
+@font-atlas-mono $10
+@font-atlas-mono-16 $30
+
+
+~../vendor/volvelle-lib/manifest.tal
+~../vendor/volvelle-lib/menubar.tal
+~../vendor/tap/tap.tal
