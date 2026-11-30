@@ -1,0 +1,91 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( pointer-test.tal — TAP tests for the pointer-to-caret mapping in
+  rom/lib/pointer.tal, spec section 6.2 rule 5: clicks resolve to a
+  byte offset through the soft-wrap walk. 320x240, Standard tier: the
+  body starts under the tag bar, 12 visible rows. )
+
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+
+|0100
+	tap-init
+	#0008 tap-plan
+
+	( fill the 100-x line: the literal would exceed the token cap )
+	fill-x
+
+	gap-init ;s-short #0011 gap-load POP lines-rebuild
+	#0140 ;sys/w STA2
+	#00f0 ;sys/h STA2
+	render-tier
+	#0000 ;view/top STA2
+	( three short lines: "one\ntwo\nthree\n" — line 2 col 1 is
+	  offset 5 ; the gutter is 16px, col c at x = 16 + c*8, row R at
+	  y = 32 + R*16 )
+	#0018 #0030 view-caret-at
+	#0005 ;pt-l2c3 tap-is
+	#0030 #0040 view-caret-at
+	#000c ;pt-l3c4 tap-is
+	( a click above the tag bar clamps to row 0: line 1 )
+	#0028 #0002 view-caret-at
+	#0003 ;pt-l1c3 tap-is
+	( past the line end clamps to the line end: line 1 is "one" (3) )
+	#00c8 #0022 view-caret-at
+	#0003 ;pt-l1end tap-is
+	( gutter clicks clamp to column 0: line 2 )
+	#0002 #0030 view-caret-at
+	#0004 ;pt-l2gut tap-is
+
+	( one 100-codepoint line wraps into 3 rows at 38 cols (320 minus
+	  the 16px gutter): rows hold codepoints 0-37, 38-75, 76-99 plus
+	  the end-of-line caret )
+	gap-init ;s-long #0064 gap-load POP lines-rebuild
+	#0000 ;view/top STA2
+	( row 1, col 5 -> codepoint 43 )
+	#0038 #0030 view-caret-at
+	#002b ;pt-w1c5 tap-is
+	( row 2, col 5 -> codepoint 81 )
+	#0038 #0040 view-caret-at
+	#0051 ;pt-w2c5 tap-is
+	( row 2, col 25 -> past the end, clamps to the line end = 100 )
+	#00d8 #0040 view-caret-at
+	#0064 ;pt-w2end tap-is
+
+BRK
+
+@s-short "one 0a "two 0a "three 0a 00
+( the 100-x line is filled at boot — the literal would exceed
+  the assembler token cap )
+@s-long $64 00
+
+@pt-l2c3 "l2c3 00
+@pt-l3c4 "l3c4 00
+@pt-l1c3 "l1c3 00
+@pt-l1end "l1end 00
+@pt-l2gut "l2gut 00
+@pt-w1c5 "w1c5 00
+@pt-w2c5 "w2c5 00
+@pt-w2end "w2end 00
+
+( -- : fill the 100-x source line, no trailing newline. )
+@fill-x ( -- )
+	#0000 ;tmp/a STA2
+	&loop
+		;tmp/a LDA2 #0064 GTH2 ?&done
+		#78 ;s-long ;tmp/a LDA2 ADD2 STA
+		;tmp/a LDA2 INC2 ;tmp/a STA2
+		!&loop
+	&done
+	JMP2r
+
+~../rom/lib/lines.tal
+~../rom/lib/gap.tal
+~../rom/lib/gaplog.tal
+~../rom/lib/utf8.tal
+~../vendor/tap/tap.tal
+~../rom/lib/wrap.tal
+~../rom/lib/layout.tal
+~../rom/lib/pointer.tal
+~../rom/vars.tal
+~../rom/lib/font-atlas.tal

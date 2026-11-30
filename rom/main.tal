@@ -204,21 +204,27 @@ BRK
 ( -- : mouse vector. Wheel scrolls the viewport by three lines without
   moving the cursor, spec §6.2 rule 10. )
 @on-mouse ( -> )
-	( taps, spec §6.2 rules 5/8/9: a left-button press records the down
-	  point; the release dispatches to the tag bar or the body )
+	( taps, spec §6.2 rules 5/8/9: a press records the down point,
+	  gesture = DOWN_PENDING, and moves the caret to (x, y) immediately;
+	  the release from DOWN_PENDING dispatches to the tag bar or body )
 	.Mouse/state DEI
+	DUP ;ptr/prev STA
 	DUP #01 EQU ?&down
 	#00 EQU ?&up
 	!&wheel
 	&down
-		.Mouse/x DEI2 ;ptr/down-x STA2
-		.Mouse/y DEI2 ;ptr/down-y STA2
-		#01 ;ptr/hold STA
+		.Mouse/x DEI2 DUP2 ;ptr/down-x STA2
+		.Mouse/y DEI2 DUP2 ;ptr/down-y STA2
+		#00 ;ptr/hold STA
+		#01 ;ptr/gesture STA
+		( the stored down point drives the caret move — rule 5 )
+		;ptr/down-x LDA2 ;ptr/down-y LDA2
+		ptr-place
 		!&wheel
 	&up
-		( no pending press ? not a tap )
-		;ptr/hold LDA #00 EQU ?&wheel
-		#00 ;ptr/hold STA
+		( a release only completes a pending press )
+		;ptr/gesture LDA #01 NEQ ?&wheel
+		#00 ;ptr/gesture STA
 		( a menubar tap on tiers 1/2 dispatches the verb, docs/hig.md
 		  section 5.4 — the hit test rejects anything off the bar row )
 		;mb-h LDA #00 EQU ?&tap-target
@@ -229,30 +235,18 @@ BRK
 	&tap-target
 		( the down point decides the target )
 		;ptr/down-y LDA2 render-tag-h GTH2 ?&tap-body
-		( rule 8: tag tap — focus the tag in insert mode, cursor at the
-		  clicked column clamped to the text length )
+		( rule 8: tag tap — focus the tag in insert mode for typing;
+		  the caret column already moved on down )
 		#01 ;edit/focus STA
 		#01 ;edit/mode STA
-		.Mouse/x DEI2 #03 SFT2
-		DUP2 ;tag/len LDA2 GTH2 ?&tag-clamp
-		!&tag-set
-		&tag-clamp
-			POP2 ;tag/len LDA2
-			&tag-set
-			;tag/cur STA2
-			#02 ;edit/dirty LDA ORA ;edit/dirty STA
-			!&wheel
+		#02 ;edit/dirty LDA ORA ;edit/dirty STA
+		!&wheel
 	&tap-body
-		( rule 9: place the body cursor at the clicked cell; the focus
-		  returns to the body, the mode is kept )
+		( rule 9: the caret already moved on down — the tap hands the
+		  focus to the body; the mode is kept. Rule 9's plumb dispatch
+		  over the token under the caret is a later round )
 		#00 ;edit/focus STA
-		( line = top-line + (down-y - tag-h) / 16 )
-		;ptr/down-y LDA2 render-tag-h SUB2 #04 SFT2
-		render-top-line ADD2
-		( col = (down-x - gutter) / 8 ; lines-goto clamps both ends )
-		;ptr/down-x LDA2 gutter-w SUB2 #03 SFT2
-		lines-goto
-		modal-moved
+		#02 ;edit/dirty LDA ORA ;edit/dirty STA
 		!&wheel
 	&wheel
 	.Mouse/scrolly DEI2 #0000 EQU2 ?&done
@@ -274,11 +268,35 @@ BRK
 		;view/top STA2
 		!&redraw
 		&cap-end
-			POP2 gap-len ;view/top STA2
+			( the sum was consumed by the GTH2 — nothing to pop )
+			gap-len ;view/top STA2
 	&redraw
 		#02 ;edit/dirty LDA ORA ;edit/dirty STA
 	&done
 BRK
+
+( x* y* -- : rule 5 — a press moves the caret to the clicked cell.
+  The tag region moves the tag caret; the body region hands focus to
+  the body and moves the body caret through the wrap-aware mapping. )
+@ptr-place ( x* y* -- )
+	( the y decides the region ; a copy rides for view-caret-at )
+	DUP2 render-tag-h GTH2 ?&body
+	( tag: caret at the clicked column, clamped to the text length )
+	POP2
+	#03 SFT2
+	DUP2 ;tag/len LDA2 GTH2 ?&tag-clamp
+	!&tag-set
+	&tag-clamp
+		POP2 ;tag/len LDA2
+	&tag-set
+	;tag/cur STA2
+	#02 ;edit/dirty LDA ORA ;edit/dirty STA
+	JMP2r
+	&body
+		#00 ;edit/focus STA
+		view-caret-at gap-goto
+		modal-moved
+		JMP2r
 
 @s-theme ".theme 00
 
@@ -293,6 +311,7 @@ BRK
 ~lib/render.tal
 ~lib/layout.tal
 ~lib/wrap.tal
+~lib/pointer.tal
 ~lib/appicon.tal
 ~lib/modal.tal
 ~lib/normal.tal

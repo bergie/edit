@@ -1,0 +1,90 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( pointer.tal — pointer-to-caret mapping, spec section 6.2 rule 5: a
+  pointer press moves the caret to the clicked cell. The body mapping is
+  the inverse of the render walk: the visual row under the pointer
+  resolves to (line, wrapped sub-row), the pixel column to a codepoint
+  column clamped to the line end — the end-of-line caret position
+  included. Line/cur and viewport follow stay with the caller
+  (modal-moved). Scratch: tmp/d = the target column, tmp/i = the top
+  line's sub-row, tmp/j = row/len/rem scratch, tmp/k = the target
+  sub-row, tmp/l = the line under the walk, tmp/m = x. )
+
+( x* y* -- p* : the logical offset of the cell under the pointer. )
+@view-caret-at ( x* y* -- p* )
+	( R first — y is on top ; render-top-line clobbers tmp/e, so y
+	  must not sit below x across it. x lands in m afterwards )
+	render-tag-h SUB2
+	DUP2 #8000 AND2 POP ?&row-zero
+	!&row-have
+	&row-zero
+		POP2 #0000
+	&row-have
+	#04 SFT2 ;tmp/j STA2
+	;tmp/m STA2
+	( the top line and its wrapped sub-row — render-visual-col clobbers
+	  tmp/c-d and line-rows does too, so C is recomputed from x inside
+	  &found instead of living in a slot across the walk )
+	render-top-line ;tmp/l STA2
+	;view/top LDA2 ;GAP-BASE LDA2 ADD2
+	;tmp/l LDA2 lines-start ;GAP-BASE LDA2 ADD2
+	render-visual-col
+	view-cols DIV2 NIP
+	;tmp/i STA
+	( the target sub-row: the top's sub-row + R ; walk down while it
+	  lands past the line's last wrapped row )
+	;tmp/i LDA #00 SWP ;tmp/j LDA2 ADD2 NIP ;tmp/k STA
+	&walk
+		;tmp/l LDA2 line-rows ;tmp/j STA2
+		( sub < n ? the caret is on this line )
+		;tmp/k LDA #00 SWP ;tmp/j LDA2 LTH2 ?&found
+		( past the final line ? the caret goes to the buffer end )
+		;line/cnt LDA2 INC2 ;tmp/l LDA2 EQU2 ?&buf-end
+		( sub -= n ; next line )
+		;tmp/k LDA #00 SWP ;tmp/j LDA2 SUB2 NIP ;tmp/k STA
+		;tmp/l LDA2 INC2 ;tmp/l STA2
+		!&walk
+	&found
+	( the target codepoint = sub * cols + C, clamped to the line's
+	  codepoint count — the count allows the end-of-line caret. C is
+	  recomputed from x here: no tmp slot survives the walk's calls )
+	;tmp/l LDA2 line-cp-len ;tmp/j STA2
+	;tmp/k LDA #00 SWP view-cols MUL2
+	;tmp/m LDA2 gutter-w SUB2
+	DUP2 #8000 AND2 POP ?&col-zero
+	!&col-have
+	&col-zero
+		POP2 #0000
+	&col-have
+	#03 SFT2
+	DUP2 view-cols LTH2 ?&col-ok
+	POP2 view-cols
+	&col-ok
+	NIP #00 SWP ADD2
+	DUP2 ;tmp/j LDA2 GTH2 ?&cp-clamp
+	!&cp-have
+	&cp-clamp
+		POP2 ;tmp/j LDA2
+	&cp-have
+	( row = target / cols, rem = target % cols )
+	DUP2 view-cols DIV2 ;tmp/c STA2
+	;tmp/c LDA2 view-cols MUL2 SUB2 ;tmp/j STA2
+	( p first — line-cp-off clobbers tmp/a-b internally (lines-start
+	  zeroes tmp/b), then the line end, whose own call touches tmp/a —
+	  both drains land after their calls )
+	;tmp/l LDA2 ;tmp/c LDA2 line-cp-off
+	;tmp/l LDA2 lines-end
+	;GAP-BASE LDA2 ADD2 ;tmp/b STA2
+	;GAP-BASE LDA2 ADD2 ;tmp/a STA2
+	&adv
+		;tmp/j LDA2 #0000 EQU2 ?&adv-done
+		;tmp/a LDA2 ;tmp/b LDA2 LTH2 #00 EQU ?&adv-done
+		;tmp/a LDA2 LDA utf8-len
+		#00 SWP ;tmp/a LDA2 ADD2 ;tmp/a STA2
+		;tmp/j LDA2 #0001 SUB2 ;tmp/j STA2
+		!&adv
+	&adv-done
+	;tmp/a LDA2 ;GAP-BASE LDA2 SUB2
+	JMP2r
+	&buf-end
+	gap-len
+	JMP2r

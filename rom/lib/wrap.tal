@@ -48,7 +48,7 @@
 	;tmp/c STA2
 	DUP2 lines-end ;GAP-BASE LDA2 ADD2 ;tmp/b STA2
 	lines-start ;GAP-BASE LDA2 ADD2 ;tmp/a STA2
-	#0000 ;tmp/g STA
+	#00 ;tmp/g STA
 	&loop
 		( cp == target or p == line end ? done )
 		;tmp/g LDA #00 SWP ;tmp/c LDA2 EQU2 ?&done
