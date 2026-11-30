@@ -154,6 +154,9 @@
 
 ( -- : refresh after a pure motion: no rebuild needed. )
 @modal-moved ( -- )
+	( keyboard caret motion collapses any selection, Left's set-a —
+	  the drag path updates line/cur directly and keeps its anchor )
+	#ffff ;sel/anchor STA2
 	gap-cur lines-line-of ;line/cur STA2
 	view-follow
 	#02 ;edit/dirty LDA ORA ;edit/dirty STA

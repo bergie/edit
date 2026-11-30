@@ -237,11 +237,12 @@ BRK
 ( -- : mouse vector. Wheel scrolls the viewport by three lines without
   moving the cursor, spec §6.2 rule 10. )
 @on-mouse ( -> )
-	( pointer state machine, spec section 6.2: a press records the down
-	  point and moves the caret (rule 5); motion past the 6px threshold
-	  starts a drag-select (rule 6) — anchor = the down offset, Visual
-	  mode, the caret follows; the release completes a tap (rules 8/9)
-	  or ends the drag with the selection persisting (rule 13) )
+	( pointer model, Left-style — no sticky drag state to get stuck:
+	  a press collapses any selection and places the caret (rule 5);
+	  held motion moves only the head, so the selection exists exactly
+	  while anchor != caret; the release needs no handling and a
+	  missed one cannot latch anything. Keyboard caret motion
+	  (modal-moved) collapses the selection, Left's set-a. )
 	( p = the previous event's state, read before the update and kept
 	  on the stack — tmp slots survive across vectors, a slot would
 	  hold the last render's leftovers )
@@ -254,43 +255,27 @@ BRK
 	#00 EQU ?&down
 	!&held
 	&down
-		( an active selection collapses on a fresh press )
-		;edit/mode LDA #02 EQU ?&down-clear
-		!&down-have
-		&down-clear
-			#ffff ;sel/anchor STA2
-			#00 ;edit/mode STA
-		&down-have
+		( a fresh press collapses any selection and places the caret )
+		#ffff ;sel/anchor STA2
 		.Mouse/x DEI2 ;ptr/down-x STA2
 		.Mouse/y DEI2 ;ptr/down-y STA2
-		#00 ;ptr/hold STA
-		#01 ;ptr/gesture STA
-		( the stored down point drives the caret move — rule 5 )
 		;ptr/down-x LDA2 ;ptr/down-y LDA2
 		ptr-place
-		( the caret now sits on the down cell — the drag anchor )
-		gap-cur ;ptr/down-p STA2
 		!&wheel
 	&up
-		( a release completes a tap or ends a drag )
-		;ptr/gesture LDA
-		DUP #02 EQU ?&drag-end
-		#01 EQU ?&tap-end
+		( a release: the tap work happens on the press that preceded it
+		  — the menubar dispatch is the one exception, needing the tap
+		  (press without motion) to be distinguished from a drag. The
+		  tap test is position equality: the pointer never moved )
+		;ptr/down-x LDA2 .Mouse/x DEI2 NEQ2 ?&wheel
+		;ptr/down-y LDA2 .Mouse/y DEI2 NEQ2 ?&wheel
+		( a menubar tap on tiers 1/2 dispatches the verb, docs/hig.md
+		  section 5.4 — the hit test rejects anything off the bar row )
+		;mb-h LDA #00 EQU ?&tap-target
+		;ptr/down-x LDA2 ;ptr/down-y LDA2 menubar/hit
+		DUP2 #ffff EQU2 ?&tap-target
+		menubar/dispatch
 		!&wheel
-		&drag-end
-			( the selection persists — Visual mode stays until Esc or
-			  an operator, spec section 6.3 rule 13 )
-			#00 ;ptr/gesture STA
-			!&wheel
-		&tap-end
-			#00 ;ptr/gesture STA
-			( a menubar tap on tiers 1/2 dispatches the verb, docs/hig.md
-			  section 5.4 — the hit test rejects anything off the bar row )
-			;mb-h LDA #00 EQU ?&tap-target
-			;ptr/down-x LDA2 ;ptr/down-y LDA2 menubar/hit
-			DUP2 #ffff EQU2 ?&tap-target
-			menubar/dispatch
-			!&wheel
 	&tap-target
 		( the down point decides the target )
 		;ptr/down-y LDA2 render-tag-h LTH2 ?&tap-tag
@@ -304,39 +289,41 @@ BRK
 		!&wheel
 	&tap-body
 		( rule 9: the caret already moved on down — the tap hands the
-		  focus to the body; the mode is kept. Rule 9's plumb dispatch
-		  over the token under the caret is a later round )
+		  focus to the body. Rule 9's plumb dispatch over the token under
+		  the caret is a later round )
 		#00 ;edit/focus STA
 		#02 ;edit/dirty LDA ORA ;edit/dirty STA
 		!&wheel
 	&held
-		( motion with the button held )
-		;ptr/gesture LDA
-		DUP #00 EQU ?&wheel
-		#02 EQU ?&drag-extend
-		( DOWN_PENDING: past the 6px threshold ? the drag starts )
-		.Mouse/x DEI2 ;ptr/down-x LDA2 SUB2 ptr-abs
-		#0006 GTH2 ?&drag-start
-		.Mouse/y DEI2 ;ptr/down-y LDA2 SUB2 ptr-abs
-		#0006 LTH2 ?&wheel
-	&drag-start
-		( rule 6: anchor = the down offset, enter Visual, extend )
-		#02 ;ptr/gesture STA
-		;ptr/down-p LDA2 ;sel/anchor STA2
-		#02 ;edit/mode STA
-	&drag-extend
-		( the caret follows the pointer, the anchor stays )
+		( motion with the button held: the head follows the pointer,
+		  the anchor stays — Left's sel/<set-b>. The view never follows
+		  mid-drag, so the pointer-to-cell mapping stays stable under a
+		  stationary finger. Placement is skipped outside the body )
 		.Mouse/x DEI2 .Mouse/y DEI2
-		( only the body region extends the selection )
-		DUP2 render-tag-h LTH2 ?&drag-skip
-		!&drag-body
-		&drag-skip
+		DUP2 render-tag-h LTH2 ?&held-skip
+		( past the body's last row ? the menubar zone — skip )
+		DUP2 render-tag-h render-rows render-cell-h MUL2 ADD2 LTH2 #00 EQU ?&held-skip
+		!&held-body
+		&held-skip
 			POP2 POP2
 			!&wheel
-		&drag-body
+		&held-body
 			#00 ;edit/focus STA
+			( anchor unset ? the down cell is the anchor, the pointer cell
+			  is the head )
+			#ffff ;sel/anchor LDA2 EQU2 ?&held-first
+			!&held-place
+			&held-first
+				( first motion after the press ? the down cell is the
+				  anchor, the pointer cell is the head )
+				;ptr/down-x LDA2 ;ptr/down-y LDA2
+				view-caret-at
+				;sel/anchor STA2
+				.Mouse/x DEI2 .Mouse/y DEI2
+			&held-place
 			view-caret-at gap-goto
-			modal-moved
+			gap-cur lines-line-of ;line/cur STA2
+			#02 ;edit/dirty LDA ORA ;edit/dirty STA
 			!&wheel
 	&wheel
 	.Mouse/scrolly DEI2 #0000 EQU2 ?&done
@@ -365,13 +352,20 @@ BRK
 	&done
 BRK
 
-( d* -- |d|* : absolute value of a signed short. )
-@ptr-abs ( d* -- |d|* )
-	DUP2 #8000 AND2 POP ?&neg
-	JMP2r
-	&neg
-		#0000 SWP2 SUB2
-	JMP2r
+( x* -- p* : the body offset of a pixel column at the down point's row,
+  for the drag anchor. Reuses the pointer mapping with the down y. )
+@ptr-down-off ( x* -- p* )
+	;ptr/down-y LDA2
+	view-caret-at
+
+( -- : apply the zoom register — atlas pointer, then a full repaint.
+  The body row height flows through render-cell-h; the menubar keeps
+  its 16px row and Standard glyphs at both steps. )
+
+
+( -- : mouse vector. Wheel scrolls the viewport by three lines without
+  moving the cursor, spec §6.2 rule 10. )
+
 
 ( x* y* -- : rule 5 — a press moves the caret to the clicked cell.
   The tag region moves the tag caret; the body region hands focus to

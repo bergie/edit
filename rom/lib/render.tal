@@ -179,10 +179,19 @@
   tmp/j (acc): line-rows clobbers tmp/a-d through its callees, so the
   walk state cannot live there. )
 @render-cursor ( -- )
-	( the body caret only when the body has focus )
+	( the body caret only when the body has focus, and hidden while a
+	  selection has length — the selection is the cursor, Left's
+	  sel/has-length guard on the caret draw )
 	;edit/focus LDA #00 EQU ?&body-caret
 	JMP2r
 	&body-caret
+	;sel/anchor LDA2 DUP2 #ffff EQU2 ?&live-pop
+	POP2
+	gap-cur ;sel/anchor LDA2 EQU2 ?&caret-live
+	JMP2r
+	&live-pop
+		POP2
+	&caret-live
 	gutter-w NIP ;tmp/k STA
 	( the caret's line )
 	gap-cur lines-line-of ;tmp/m STA2
