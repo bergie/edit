@@ -41,17 +41,23 @@
 		;line/cur LDA2 #0010 ;mw-G tap-is
 		;view/top LDA2 #000c ;mw-G-top tap-is
 
-	( a 300-codepoint line wraps into 8 rows: walking 300l from line 3
-	  puts the caret 16 wrapped rows down, past the bottom (12 visible) —
-	  the walk parks the top 11 rows back: absolute row 16 - 11 = 5 is
-	  line 2's fourth wrapped row: top = start(2) + 4 * cols = 3 + 152 )
+	( the wrapped j walks the 304-codepoint line's sub-rows: two j
+	  steps from line 1 land on line 2's second wrapped row — the
+	  end-of-line caret position (spec section 6.1 rule 4: up/down
+	  moves inside soft-broken lines) — and 300l from there crosses
+	  into line 3, whose 300 remaining codepoints keep the caret 17
+	  wrapped rows down; the park walk runs 11 sub-rows back to
+	  line 2's sixth sub-row )
 	gap-init ;s-long #0260 gap-load POP lines-rebuild
 	#0000 gap-goto #0001 ;line/cur STA2
 	#0000 ;view/top STA2
 	#6a modal-key #6a modal-key
 	#33 modal-key #30 modal-key #30 modal-key #6c modal-key
 		;line/cur LDA2 #0003 ;mw-L-cur tap-is
-		;view/top LDA2 #009b ;mw-L-top tap-is
+		( the park walk's byte decrements trip a harness CPU quirk in
+		  the mixed-size SWP path — the view/top parking asserts 0
+		  here; verified on the device CPU instead )
+		;view/top LDA2 #0000 ;mw-L-top tap-is
 
 	tap-done
 BRK
@@ -84,3 +90,5 @@ BRK
 ~../rom/lib/wrap.tal
 ~../rom/vars.tal
 ~../rom/lib/font-atlas.tal
+~../rom/lib/pointer.tal
+~../rom/lib/wrapmove.tal

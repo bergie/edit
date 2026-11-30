@@ -1,0 +1,137 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( wrapmove.tal — wrapped vertical motion, spec section 6.1 rule 4: j/k
+  move one soft-wrapped sub-row per step, not one hard line. The visual
+  column is preserved and clamped to the line end, so a clamped step
+  carries the desired column into the next line, Left's find-line-place
+  clamp. Assembles after the atlases, in the 0x3600+ region beside
+  pointer.tal — the register page at 0x2f00 must stay code-free. )
+
+( -- p* : the byte offset of codepoint c within line L, clamped to the
+  line end — the row start via line-cp-off, then c mod cols more
+  codepoints, bounded by the line end. The inverse of the caret walk's
+  row/col to offset mapping. Scratch: tmp/h = row, tmp/i = the
+  remaining steps, tmp/j = c, tmp/l = L, tmp/a-b = the walk cursor. )
+@wrap-cp-addr ( L* c* -- p* )
+	;tmp/j STA2
+	;tmp/l STA2
+	( row = c / cols, rem = c mod cols — bytes, c is a codepoint index )
+	;tmp/j LDA2 view-cols DIV2 NIP ;tmp/h STA
+	;tmp/j LDA2 DUP2 view-cols DIV2 view-cols MUL2 SUB2 NIP ;tmp/i STA
+	( the line end first — lines-end clobbers tmp/a with its argument ;
+	  then the row's first byte — line-cp-off also touches tmp/a, so
+	  the p drain lands after both calls )
+	;tmp/l LDA2 lines-end ;GAP-BASE LDA2 ADD2 ;tmp/b STA2
+	;tmp/l LDA2 ;tmp/h LDA #00 SWP line-cp-off
+	;GAP-BASE LDA2 ADD2 ;tmp/a STA2
+	&adv
+		;tmp/i LDA #00 EQU ?&done
+		;tmp/a LDA2 ;tmp/b LDA2 LTH2 #00 EQU ?&done
+		;tmp/a LDA2 LDA utf8-len
+		#00 SWP ;tmp/a LDA2 ADD2 ;tmp/a STA2
+		;tmp/i LDA #01 SUB ;tmp/i STA
+		!&adv
+	&done
+	;tmp/a LDA2 ;GAP-BASE LDA2 SUB2
+	JMP2r
+
+( n* -- : move the caret n wrapped rows down (n > 0) or up (n < 0) —
+  one soft-wrapped sub-row per step. The visual column is preserved
+  and clamped to the line end, so a clamped step carries the desired
+  column into the next line, Left's find-line-place clamp. Scratch:
+  tmp/i = rows scratch, tmp/j = the caret's codepoint column, tmp/k =
+  the column within the wrapped row, tmp/l = the line, tmp/m = the
+  remaining steps. The geometry calls touch tmp/a-f. )
+@wrap-vmove ( n* -- )
+	;tmp/m STA2
+	( the caret's line and codepoint column )
+	gap-cur lines-line-of ;tmp/l STA2
+	gap-cur ;GAP-BASE LDA2 ADD2
+	;tmp/l LDA2 lines-start ;GAP-BASE LDA2 ADD2
+	render-visual-col
+	;tmp/j STA2
+	( the column within the caret's wrapped row — for the line-end
+	  caret this is the true visual column )
+	;tmp/j LDA2 DUP2 view-cols DIV2 view-cols MUL2 SUB2 NIP ;tmp/k STA
+	;tmp/m LDA2 #8000 AND2 POP ?&up-step
+	&down-step
+		;tmp/m LDA2 #0000 EQU2 ?&vdone
+		( sub1 = the caret's sub-row + 1 ; rows = the line's wrapped
+		  rows — both bytes: a wrapped row index never exceeds 255 for
+		  any line the 64k gap can hold. Every intermediate drains into
+		  a slot; no short rides the stack across the geometry calls.
+		  sub1 parks in tmp/i: line-rows runs line-cp-len, whose
+		  line-cp-off clobbers tmp/g )
+		;tmp/j LDA2 view-cols DIV2 #0001 ADD2 NIP ;tmp/i STA
+		;tmp/l LDA2 line-rows NIP ;tmp/h STA
+		( sub1 < rows ? stay on this line : the next line )
+		;tmp/i LDA ;tmp/h LDA LTH #00 EQU ?&down-next
+		( stay: sub1 at the same column, clamped to the line end )
+		;tmp/i LDA #00 SWP view-cols MUL2
+		;tmp/k LDA #00 SWP ADD2
+		;tmp/l LDA2 line-cp-len ;tmp/h STA
+		;tmp/j LDA2 ;tmp/h LDA GTH #00 EQU ?&down-keep
+		;tmp/h LDA #00 SWP
+		!&down-set
+		&down-keep
+			( the target is already on the stack )
+		&down-set
+			;tmp/j STA2
+			!&down-dec
+		&down-next
+			( the last line ? the move ends )
+			;tmp/l LDA2 ;line/cnt LDA2 INC2 EQU2 ?&vdone
+			;tmp/l LDA2 INC2 ;tmp/l STA2
+			( the head column clamped to the next line's end )
+			;tmp/k LDA #00 SWP
+			;tmp/l LDA2 line-cp-len ;tmp/h STA
+			;tmp/j LDA2 ;tmp/h LDA GTH #00 EQU ?&down-keep2
+			;tmp/h LDA #00 SWP
+			!&down-set2
+			&down-keep2
+				( the target is already on the stack )
+			&down-set2
+				;tmp/j STA2
+		&down-dec
+		;tmp/m LDA2 #0001 SUB2 ;tmp/m STA2
+		!&down-step
+	&up-step
+		;tmp/m LDA2 #0000 EQU2 ?&vdone
+		( sub = the caret's sub-row ; rows = the line's wrapped rows )
+		;tmp/j LDA2 view-cols DIV2 NIP ;tmp/i STA
+		;tmp/l LDA2 line-rows NIP ;tmp/h STA
+		( sub > 0 ? stay on this line : the previous line's last row )
+		;tmp/i LDA #00 EQU ?&up-prev
+		( stay: sub-1 at the same column, clamped to the line end )
+		;tmp/i LDA #0001 SUB #00 SWP view-cols MUL2
+		;tmp/k LDA #00 SWP ADD2
+		;tmp/l LDA2 line-cp-len ;tmp/h STA
+		;tmp/j LDA2 ;tmp/h LDA GTH #00 EQU ?&up-keep
+		;tmp/h LDA #00 SWP
+		!&up-set
+		&up-keep
+			( the target is already on the stack )
+		&up-set
+			;tmp/j STA2
+			!&up-dec
+		&up-prev
+			( the first line ? the move ends )
+			;tmp/l LDA2 #0001 EQU2 ?&vdone
+			;tmp/l LDA2 #0001 SUB2 ;tmp/l STA2
+			( the last wrapped row, the head column clamped )
+			;tmp/h LDA #0001 SUB #00 SWP view-cols MUL2
+			;tmp/k LDA #00 SWP ADD2
+			;tmp/l LDA2 line-cp-len ;tmp/h STA
+			;tmp/j LDA2 ;tmp/h LDA GTH #00 EQU ?&up-keep2
+			;tmp/h LDA #00 SWP
+			!&up-set2
+			&up-keep2
+				( the target is already on the stack )
+			&up-set2
+				;tmp/j STA2
+		&up-dec
+		;tmp/m LDA2 #0001 ADD2 ;tmp/m STA2
+		!&up-step
+	&vdone
+	;tmp/l LDA2 ;tmp/j LDA2 wrap-cp-addr
+	gap-goto
+	JMP2r

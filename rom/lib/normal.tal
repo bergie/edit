@@ -53,10 +53,8 @@
 		&l-loop DUP2 #0000 EQU2 ?&l-done
 		modal-cp-right #0001 SUB2 !&l-loop
 		&l-done POP2 !modal-moved
-	&n-j POP ;line/cur LDA2 modal-count ADD2
-		lines-col-of INC2 lines-goto !modal-moved
-	&n-k POP ;line/cur LDA2 modal-count SUB2
-		lines-col-of INC2 lines-goto !modal-moved
+	&n-j POP modal-count wrap-vmove !modal-moved
+	&n-k POP modal-count #0000 SWP2 SUB2 wrap-vmove !modal-moved
 	&n-home POP ;line/cur LDA2 #0001 lines-goto !modal-moved
 	&n-dollar POP ;line/cur LDA2
 		;line/cur LDA2 lines-len INC2 lines-goto

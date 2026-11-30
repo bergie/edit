@@ -420,3 +420,4 @@ BRK
   valve, sitting in the free 0x3600+ region between the atlases and
   the undo ring )
 ~lib/pointer.tal
+~lib/wrapmove.tal

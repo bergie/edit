@@ -63,3 +63,5 @@ BRK
 ~../vendor/volvelle-lib/manifest.tal
 ~../rom/vars.tal
 ~../rom/lib/font-atlas.tal
+~../rom/lib/pointer.tal
+~../rom/lib/wrapmove.tal
