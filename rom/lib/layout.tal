@@ -156,16 +156,25 @@
 		DUP2 ;tmp/b LDA2 #000a MUL2 SUB2 NIP
 		#30 ADD ;tmp/a STA
 		POP2
-		( draw the glyph one cell left, then slide the right edge )
+		( draw the glyph one cell left, then slide the right edge; the
+		  stride follows the active atlas: 16 at the 8-tall zooms, 48 at
+		  Large — the same zoom-based math as gfx-glyph )
 		#0008 SUB2 DUP2 .Screen/x DEO2
 		;tmp/e LDA2 .Screen/y DEO2
-		;tmp/a LDA #20 SUB #00 SWP #40 SFT2 ;font-ptr LDA2 ADD2
+		;tmp/a LDA #20 SUB #00 SWP
+		;sys/zoom LDA #02 EQU ?&s48
+		#40 SFT2 ;font-ptr LDA2 ADD2
+		!&s-addr
+		&s48
+			#0003 MUL2 #40 SFT2 ;font-ptr LDA2 ADD2
+		&s-addr
 		.Screen/addr DEO2
 		;sys/zoom LDA #10 MUL #15 SWP SUB .Screen/auto DEO
 		;COLOR-INK LDA #40 ORA .Screen/sprite DEO
 		#00 .Screen/auto DEO
 		!&loop
 	&done
-	POP2 POP2
+	( the loop's exit leaves the current n on the stack; one POP2 )
+	POP2
 	JMP2r
 
