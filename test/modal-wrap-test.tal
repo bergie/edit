@@ -1,9 +1,9 @@
 ( SPDX-License-Identifier: EUPL-1.2 )
 ( modal-wrap-test.tal — TAP tests for soft-wrap viewport following:
   rom/lib/wrap.tal's view-follow under wrapped rows. Same 16-line buffer
-  as modal-test's former viewport group; 12 visible body rows at 320x240
-  (Row 0 is the host status strip, Row 1 the tag line, the menubar owns
-  the bottom row on this tier). )
+  as modal-test's former viewport group; 13 visible body rows at 320x240
+  (the tag line at y=0 — the host strip composites as its own window —
+  the menubar owns the bottom row on this tier). )
 
 |00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
 |20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
@@ -20,26 +20,26 @@
 	#0000 gap-goto #0001 ;line/cur STA2
 	#0000 ;view/top STA2
 	( 14j: cursor to line 15, 14 wrapped rows down, past the bottom row
-	  (12 visible) -> walk back 11 wrapped rows from line 15: lines 4..14
-	  -> top = the start of line 4 )
+	  (13 visible after the strip removal) -> walk back 12 wrapped rows
+	  from line 15: lines 3..14 -> top = the start of line 3 (offset 6) )
 	#31 modal-key #34 modal-key #6a modal-key
 		;line/cur LDA2 #000f ;mw-j tap-is
-		;view/top LDA2 #0009 ;mw-top tap-is
-	( one k: cursor 14 — with the top now at line 4 it sits at viewport
-	  row 10, inside the 12-row viewport: no scroll )
+		;view/top LDA2 #0006 ;mw-top tap-is
+	( one k: cursor 14 — with the top now at line 3 it sits at viewport
+	  row 11, inside the 13-row viewport: no scroll )
 	#6b modal-key
 		;line/cur LDA2 #000e ;mw-k tap-is
-		;view/top LDA2 #0009 ;mw-k-top tap-is
+		;view/top LDA2 #0006 ;mw-k-top tap-is
 	( 13k back to line 1, above the top -> its row parks at the top )
 	#31 modal-key #33 modal-key #6b modal-key
 		;line/cur LDA2 #0001 ;mw-k2 tap-is
 		;view/top LDA2 #0000 ;mw-up tap-is
 	( G: last line, cursor col 0 -> caret's row parks on the bottom row:
-	  walk back 11 wrapped rows from line 16: lines 5..15 -> top = start
-	  of line 5 )
+	  walk back 12 wrapped rows from line 16: lines 4..15 -> top = start
+	  of line 4 (offset 9) )
 	#47 modal-key
 		;line/cur LDA2 #0010 ;mw-G tap-is
-		;view/top LDA2 #000c ;mw-G-top tap-is
+		;view/top LDA2 #0009 ;mw-G-top tap-is
 
 	( the wrapped j walks the 304-codepoint line's sub-rows: two j
 	  steps from line 1 land on line 2's second wrapped row — the

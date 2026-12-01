@@ -21,7 +21,8 @@
 
 ( -- : the Acme tag bar across the top row. )
 @render-tag-bar ( -- )
-	( the tag bar draws on Row 1: Row 0 belongs to the host status strip )
+	( the tag bar draws at y = 0: the host status strip composites as a
+	  separate window above this one, docs/hig.md section 2.2 )
 	;TAG-BUF LDA2 ;tag/len LDA2 #0000 render-tag-y
 	;COLOR-INK LDA
 	;sys/w LDA2 #03 SFT2 NIP

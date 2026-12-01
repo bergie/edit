@@ -22,19 +22,19 @@
 	#0000 ;view/top STA2
 	( three short lines: "one\ntwo\nthree\n" — line 2 col 1 is
 	  offset 5 ; the gutter is 16px, col c at x = 16 + c*8, row R at
-	  y = 32 + R*16 )
-	#0018 #0030 view-caret-at
+	  y = 16 + R*16 )
+	#0018 #0020 view-caret-at
 	#0005 ;pt-l2c3 tap-is
-	#0030 #0040 view-caret-at
+	#0030 #0030 view-caret-at
 	#000c ;pt-l3c4 tap-is
 	( a click above the tag bar clamps to row 0: line 1 )
 	#0028 #0002 view-caret-at
 	#0003 ;pt-l1c3 tap-is
 	( past the line end clamps to the line end: line 1 is "one" (3) )
-	#00c8 #0022 view-caret-at
+	#00c8 #0012 view-caret-at
 	#0003 ;pt-l1end tap-is
 	( gutter clicks clamp to column 0: line 2 )
-	#0002 #0030 view-caret-at
+	#0002 #0020 view-caret-at
 	#0004 ;pt-l2gut tap-is
 
 	( one 100-codepoint line wraps into 3 rows at 38 cols (320 minus
@@ -43,13 +43,13 @@
 	gap-init ;s-long #0064 gap-load POP lines-rebuild
 	#0000 ;view/top STA2
 	( row 1, col 5 -> codepoint 43 )
-	#0038 #0030 view-caret-at
+	#0038 #0020 view-caret-at
 	#002b ;pt-w1c5 tap-is
 	( row 2, col 5 -> codepoint 81 )
-	#0038 #0040 view-caret-at
+	#0038 #0030 view-caret-at
 	#0051 ;pt-w2c5 tap-is
 	( row 2, col 25 -> past the end, clamps to the line end = 100 )
-	#00d8 #0040 view-caret-at
+	#00d8 #0030 view-caret-at
 	#0064 ;pt-w2end tap-is
 
 BRK
