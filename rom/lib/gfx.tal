@@ -102,9 +102,13 @@
 		;tmp/b LDA2 ;tmp/a LDA2 LDA gfx-glyph
 		;tmp/g LDA #40 ORA
 		gfx-sprite
-		( the advance: 8 at the 8-tall zooms, 16 at Large )
+		( the advance: the sprite run's post-DEO auto bump already moved
+		  x by one cell at the 8-tall zooms (auto bit 0); read it back
+		  rather than adding again — the double add smeared the tag bar's
+		  glyph pitch to 16px. At Large the runs carry no y/x bump per
+		  band pair, so keep the explicit 16 )
 		;sys/zoom LDA #02 EQU ?&adv16
-		;tmp/e LDA2 #0008 ADD2 ;tmp/e STA2
+		.Screen/x DEI2 ;tmp/e STA2
 		!&glyph-done
 		&adv16
 			;tmp/e LDA2 #0010 ADD2 ;tmp/e STA2
@@ -196,6 +200,9 @@
 	;tmp/b STA2
 	;tmp/b LDA2 ;tmp/j LDA gfx-glyph .Screen/addr DEO2
 	;sys/zoom LDA #10 MUL #15 SWP SUB .Screen/auto DEO
-	#44 .Screen/sprite DEO
+	( blend 0: the glyph's ink pixels erase to the background — the
+	  paper shows through, which is the inverted glyph; #44 paints the
+	  whole cell solid and hides the character under the caret )
+	#40 .Screen/sprite DEO
 	#00 .Screen/auto DEO
 	JMP2r
