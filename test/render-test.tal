@@ -5,7 +5,7 @@
 |20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
 
 |0100
-	#000b tap-plan
+	#000c tap-plan
 
 	( fixed screen 320x240: mobile tier per the 90K breakpoints (320 > 256),
 	  TAG-H 32 (strip row + tag), menubar row reserved, 12 body rows )
@@ -32,6 +32,15 @@
 	#03e7 ;line/cnt STA2 gutter-w #0020 ;m-gut999 tap-is
 	#03e8 ;line/cnt STA2 gutter-w #0028 ;m-gut1000 tap-is
 
+	( render-num leaves the stack empty; the sprite addr read-back pins
+	  the drawn glyph to the digit's atlas slot. The harness's stack-leak
+	  check catches the done-branch underflow class automatically )
+	#0008 #0001 render-num
+	.Screen/addr DEI2 ;font-ptr LDA2 ADD2
+	( sprite ran 2 blocks: rA advanced 0x10 past the digit's slot )
+	;tmp/a LDA #20 SUB #00 SWP #40 SFT2 #0010 ADD2
+	;m-num tap-is
+
 	tap-done
 BRK
 @base-str "h c2 a9 "b 0a
@@ -46,6 +55,7 @@ BRK
 @m-gut99 "gut99=24 00
 @m-gut999 "gut999=32 00
 @m-gut1000 "gut1000=40 00
+@m-num "num-addr 00
 
 ~../rom/lib/lines.tal
 ~../rom/lib/gap.tal
