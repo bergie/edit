@@ -44,7 +44,7 @@
   data regions below move above it, and the gap shrinks to 0x8a00
   bytes — the zoom-must-not-break rule trades a little document size
   for the third zoom step. )
-@FONT-ALT 36 00
+@FONT-ALT 37 00
 @GAP-END ff fe
 @UNDO-RING 62 00
 @UNDO-RING-END 6a 00
