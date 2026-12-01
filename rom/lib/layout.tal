@@ -35,11 +35,17 @@
 
 ( -- n* : tag row height in pixels for the current tier. )
 @render-tag-h ( -- n* )
+	( the Large zoom's tag row is one Large cell — 16x24 glyphs overflow
+  a 16px bar and would overlap the body's first row, docs/hig.md §4.3 )
+	;sys/zoom LDA #02 EQU ?&large
 	;sys/tier LDA #00 EQU ?&compact
 	;TAG-H-REG LDA #00 SWP
 	JMP2r
 	&compact
 	;TAG-H-COMPACT LDA #00 SWP
+	JMP2r
+	&large
+	#0018
 	JMP2r
 
 ( -- n* : y of the tag bar — Row 1, below the host status strip. )
@@ -63,7 +69,7 @@
 	POP #0010
 	JMP2r
 	&large
-	POP #0018
+	#0018
 	JMP2r
 
 ( -- n* : the body cell width in pixels — 8 at Standard and Compact,

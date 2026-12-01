@@ -1,0 +1,56 @@
+( zoom-test.tal — layout helpers across the three Alt+T zoom steps )
+
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+
+|0100
+	tap-init
+	#0008 tap-plan
+	#0140 ;sys/w STA2
+	#00f0 ;sys/h STA2
+	render-tier
+	#00 ;sys/zoom STA
+	render-tag-h #0010 ;mt-tagh tap-is
+	render-cell-h #0010 ;mt-cellh tap-is
+	render-rows #000d ;mt-rows tap-is
+	#01 ;sys/zoom STA
+	render-tag-h #0010 ;mt-tagh tap-is
+	render-cell-h #000a ;mt-cellh tap-is
+	render-rows #0014 ;mt-rows tap-is
+	#02 ;sys/zoom STA
+	render-tag-h #0018 ;mt-tagh tap-is
+	render-cell-h #0018 ;mt-cellh tap-is
+	render-cell-w #0010 ;mt-cellw tap-is
+	render-stride #0030 ;mt-stride tap-is
+	render-rows #0008 ;mt-rows tap-is
+	tap-done
+BRK
+
+~../rom/lib/lines.tal
+~../rom/lib/gap.tal
+~../rom/lib/gaplog.tal
+~../rom/lib/utf8.tal
+~../rom/lib/tag.tal
+~../rom/lib/mem.tal
+~../rom/lib/gfx.tal
+~../rom/lib/layout.tal
+~../rom/lib/render.tal
+~../rom/lib/wrap.tal
+~../vendor/tap/tap.tal
+~../rom/vars.tal
+~../rom/lib/font-atlas.tal
+~../rom/lib/font-atlas-zoom.tal
+~../rom/lib/pointer.tal
+~../rom/lib/wrapmove.tal
+~../rom/lib/journal.tal
+~../rom/lib/journal-io.tal
+~../rom/lib/deplink.tal
+~../rom/lib/render-cell.tal
+~../rom/lib/render-caret.tal
+~../rom/lib/font-atlas-large.tal
+@mt-cellh "cellh 00
+@mt-rows "rows 00
+@mt-cellw "cellw 00
+@mt-stride "stride 00
+@mt-tagh "tagh 00
