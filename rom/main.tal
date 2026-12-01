@@ -458,4 +458,5 @@ BRK
 ~lib/pointer.tal
 ~lib/wrapmove.tal
 ~lib/journal.tal
+~lib/journal-io.tal
 ~lib/deplink.tal

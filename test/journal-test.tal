@@ -78,3 +78,4 @@ BRK
 ~../rom/lib/gaplog.tal
 ~../rom/lib/utf8.tal
 ~../rom/lib/journal.tal
+~../rom/lib/journal-io.tal
