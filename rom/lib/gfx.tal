@@ -36,44 +36,46 @@
 ( x* y* addr* blend^ -- : draw one glyph-sized sprite run at x,y for
   the active zoom: 1-2 vertical 8px blocks for the 8-tall atlases, and
   for the Large 16x24 atlas the left column's 3 blocks at x plus the
-  right column's 3 blocks at x+8. Slots: tmp/f = addr, tmp/j = x,
-  tmp/k = y, tmp/l = blend — the gfx-text-len's and render-cursor's
-  free set; the render-body holds those live and draws its Large cells
-  inline. tmp/i = band. )
+  right column's 3 blocks at x+8. Slots: tmp/n = x, tmp/o = y,
+  tmp/p = addr, tmp/q = blend — the render-cell pocket set; render-cell
+  draws inline and never calls this, and its only caller gfx-text-len
+  holds a/b/c/d/e/g/h/i live. tmp/l = the Large band counter, also
+  never held live across the call. )
 @gfx-sprite ( x* y* addr* blend^ -- )
-	;tmp/l STA
-	;tmp/f STA2
-	;tmp/k STA2
-	;tmp/j STA2
+	;tmp/q STA
+	;tmp/p STA2
+	;tmp/o STA2
+	;tmp/n STA2
 	;sys/zoom LDA #02 EQU ?&large
 	( 8-tall: one DEO with the block count derived from the zoom )
-	;tmp/f LDA2 .Screen/addr DEO2
-	;tmp/j LDA2 .Screen/x DEO2
-	;tmp/k LDA2 .Screen/y DEO2
+	;tmp/p LDA2 .Screen/addr DEO2
+	;tmp/n LDA2 .Screen/x DEO2
+	;tmp/o LDA2 .Screen/y DEO2
 	;sys/zoom LDA #10 MUL #15 SWP SUB .Screen/auto DEO
-	;tmp/l LDA .Screen/sprite DEO
+	;tmp/q LDA .Screen/sprite DEO
 	#00 .Screen/auto DEO
 	JMP2r
 	&large
 		( three 8-row bands x two columns )
-		#00 ;tmp/i STA
+		#00 ;tmp/l STA
 		&lg-band
-			;tmp/i LDA #03 EQU ?&lg-done
+			;tmp/l LDA #03 EQU ?&lg-done
 			( the left band k: the addr + 8k )
-			;tmp/f LDA2 ;tmp/i LDA #00 SWP #0008 MUL2 ADD2 .Screen/addr DEO2
-			;tmp/j LDA2 .Screen/x DEO2
-			;tmp/k LDA2 ;tmp/i LDA #00 SWP #0008 MUL2 ADD2 .Screen/y DEO2
+			;tmp/p LDA2 ;tmp/l LDA #00 SWP #0008 MUL2 ADD2 .Screen/addr DEO2
+			;tmp/n LDA2 .Screen/x DEO2
+			;tmp/o LDA2 ;tmp/l LDA #00 SWP #0008 MUL2 ADD2 .Screen/y DEO2
 			#05 .Screen/auto DEO
-			;tmp/g LDA .Screen/sprite DEO
+			;tmp/q LDA .Screen/sprite DEO
 			( the right band k: the addr + 24 + 8k, the x + 8 )
-			;tmp/f LDA2 #0018 ADD2 ;tmp/i LDA #00 SWP #0008 MUL2 ADD2 .Screen/addr DEO2
-			;tmp/j LDA2 #0008 ADD2 .Screen/x DEO2
-			;tmp/l LDA .Screen/sprite DEO
-			;tmp/i LDA INC ;tmp/i STA
+			;tmp/p LDA2 #0018 ADD2 ;tmp/l LDA #00 SWP #0008 MUL2 ADD2 .Screen/addr DEO2
+			;tmp/n LDA2 #0008 ADD2 .Screen/x DEO2
+			;tmp/q LDA .Screen/sprite DEO
+			;tmp/l LDA INC ;tmp/l STA
 			!&lg-band
 		&lg-done
 		#00 .Screen/auto DEO
 		JMP2r
+
 ( str* len* x* y* color^ maxcols^ atlas* -- : draw up to len bytes of
   UTF-8 text on the foreground layer starting at pixel x,y, stopping at
   maxcols cells. Continuation bytes draw nothing and advance nothing. )
