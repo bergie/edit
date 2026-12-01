@@ -1,0 +1,225 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( journal.tal — recovery journal for the editor, app.md section 7.4:
+  a host may suspend, terminate or restart the ROM at any moment, so
+  the editing position persists on the mutation cadence — the frame
+  that consumes a dirty bit saves the journal first — and the next
+  launch of the same file returns to the same cursor and scroll.
+  Unsaved content recovery is future scope; this module restores the
+  position. The journal is plain text in the working directory,
+  `edit.state`, three lines: `path <file>`, `cursor <decimal>`,
+  `top <decimal>`. A stale, corrupt, short or foreign-path journal
+  falls back silently to first-launch defaults — a bad save must never
+  wedge the boot path. Scratch: tmp/a..tmp/f. )
+
+@s-jnl-name "edit.state 00
+@s-jnl-path "path 20
+@s-jnl-cur "cursor 20
+@s-jnl-top "top 20
+
+( dst* src* n* -- dst-end* : copy n bytes, return the advanced dst.
+  Slots: c = dst cursor, b = src, d = count. )
+@jnl-copy ( dst* src* n* -- dst* )
+	;tmp/d STA2
+	;tmp/b STA2
+	;tmp/c STA2
+	&loop
+		;tmp/d LDA2 #0000 EQU2 ?&done
+		;tmp/b LDA2 LDA ;tmp/c LDA2 STA
+		;tmp/c LDA2 INC2 ;tmp/c STA2
+		;tmp/b LDA2 INC2 ;tmp/b STA2
+		;tmp/d LDA2 #0001 SUB2 ;tmp/d STA2
+		!&loop
+	&done
+	;tmp/c LDA2
+	JMP2r
+
+( dst* n* -- dst-end* : append n as decimal ascii. The div loop parks
+  digits at JNL-BUF+240..244 — the journal stays under 240 bytes, the
+  path copy clamps to 200 — then emits them reversed. Slots: d = n,
+  f = quotient, e = digit count, c = dst. )
+@jnl-dec ( dst* n* -- dst* )
+	;tmp/d STA2
+	;tmp/c STA2
+	#00 ;tmp/e STA
+	&div
+		;tmp/d LDA2 #0000 EQU2 ?&emit
+		( q = n / 10 parks in tmp/f ; digit = n - q*10 )
+		;tmp/d LDA2 #000a DIV2 ;tmp/f STA2
+		;tmp/d LDA2 ;tmp/f LDA2 #000a MUL2 SUB2
+		#30 ADD
+		( digit byte -> JNL-BUF[240 + count] )
+		;JNL-BUF LDA2 ;tmp/e LDA #f0 ADD #00 SWP ADD2
+		STA
+		;tmp/e LDA INC ;tmp/e STA
+		;tmp/f LDA2 ;tmp/d STA2
+		!&div
+	&emit
+	&emit-loop
+		;tmp/e LDA #00 EQU ?&emit-done
+		( digit = JNL-BUF[240 + count - 1] -> dst ; dst++ ; count-- )
+		;tmp/e LDA #01 SUB #f0 ADD
+		;JNL-BUF LDA2 ROT #00 SWP ADD2 LDA
+		;tmp/c LDA2 STA
+		;tmp/c LDA2 INC2 ;tmp/c STA2
+		;tmp/e LDA #01 SUB ;tmp/e STA
+		!&emit-loop
+	&emit-done
+	;tmp/c LDA2
+	JMP2r
+
+( -- : save the current path, cursor and scroll to the journal file.
+  Skips silently when nothing is loaded; a failed write is ignored,
+  the next mutation retries. )
+@journal-save ( -- )
+	;path-len LDA2 #0000 EQU2 ?&done
+	;JNL-BUF LDA2 ;tmp/a STA2
+	( path <path>\n — the path clamps to 200 bytes so the staging stays
+	  inside the page with room for the two number lines )
+	;tmp/a LDA2 ;s-jnl-path #0005 jnl-copy ;tmp/a STA2
+	( the clamp: the copy count = min(path-len, 200) — the LTH keeps
+	  the stack's path-len when it is already under the cap )
+	;tmp/a LDA2 ;PATH-BUF LDA2 ;path-len LDA2
+	DUP2 #00c8 LTH2 ?&have
+	POP2 #00c8
+	&have
+		jnl-copy ;tmp/a STA2
+	#0a ;tmp/a LDA2 STA
+	;tmp/a LDA2 INC2 ;tmp/a STA2
+	( cursor <dec>\n )
+	;tmp/a LDA2 ;s-jnl-cur #0007 jnl-copy ;tmp/a STA2
+	;tmp/a LDA2 gap-cur jnl-dec ;tmp/a STA2
+	#0a ;tmp/a LDA2 STA
+	;tmp/a LDA2 INC2 ;tmp/a STA2
+	( top <dec>\n )
+	;tmp/a LDA2 ;s-jnl-top #0004 jnl-copy ;tmp/a STA2
+	;tmp/a LDA2 ;view/top LDA2 jnl-dec ;tmp/a STA2
+	#0a ;tmp/a LDA2 STA
+	;tmp/a LDA2 INC2 ;tmp/a STA2
+	( the first write replaces: no append flag )
+	;s-jnl-name .File1/name DEO2
+	;tmp/a LDA2 ;JNL-BUF LDA2 SUB2 .File1/length DEO2
+	;JNL-BUF LDA2 .File1/write DEO2
+	&done
+	JMP2r
+
+( src* pfx* n^ -- ok^ : do the first n bytes of src match pfx?
+  Slots: b = src, d = pfx, g = count — the callers hold their own src
+  in tmp/e and park parsed values in tmp/c, so the count lands in the
+  gfx scratch byte instead. )
+@jnl-pfx ( src* pfx* n^ -- ok^ )
+	;tmp/g STA
+	;tmp/d STA2
+	;tmp/b STA2
+	#01
+	&loop
+		;tmp/g LDA #00 EQU ?&done
+		;tmp/b LDA2 LDA ;tmp/d LDA2 LDA EQU #00 EQU ?&no
+		;tmp/b LDA2 INC2 ;tmp/b STA2
+		;tmp/d LDA2 INC2 ;tmp/d STA2
+		;tmp/g LDA #01 SUB ;tmp/g STA
+		!&loop
+	&no
+	POP #00
+	&done
+	JMP2r
+
+( src* -- src-end* n* : read a decimal until a non-digit; return the
+  value and the advanced src. Slots: e = src, d = value. )
+@jnl-num ( src* -- src* n* )
+	;tmp/e STA2
+	#0000 ;tmp/d STA2
+	&loop
+		;tmp/e LDA2 LDA
+		DUP #30 LTH ?&stop
+		DUP #3a GTH ?&stop
+		#30 SUB #00 SWP
+		;tmp/d LDA2 #000a MUL2 ADD2 ;tmp/d STA2
+		;tmp/e LDA2 INC2 ;tmp/e STA2
+		!&loop
+	&stop
+	POP
+	;tmp/e LDA2
+	;tmp/d LDA2
+	JMP2r
+
+( src* -- src-end* ok^ : does the line at src equal the loaded path —
+  the bytes up to #0a must equal PATH-BUF[0..path-len) in count and
+  content. The src returns parked just past the #0a. Slots: e = src,
+  d = index, c = verdict. )
+@jnl-path-eq ( src* -- src* ok^ )
+	;tmp/e STA2
+	#0000 ;tmp/d STA2
+	&len
+		( stop at #0a or when the index passes path-len )
+		;tmp/d LDA2 ;path-len LDA2 EQU2 ?&len-done
+		;tmp/e LDA2 ;tmp/d LDA2 ADD2 LDA
+		DUP #0a EQU ?&len-lf
+		POP
+		;tmp/d LDA2 INC2 ;tmp/d STA2
+		!&len
+	&len-lf
+	( the DUP'd byte from the #0a test needs consuming )
+	POP
+	&len-done
+	( the count must equal path-len exactly and the bytes must match )
+	;tmp/d LDA2 ;path-len LDA2 EQU2 #00 EQU ?&no
+	#0000 ;tmp/d STA2
+	&cmp
+		;tmp/d LDA2 ;path-len LDA2 EQU2 ?&yes
+		;tmp/e LDA2 ;tmp/d LDA2 ADD2 LDA
+		;PATH-BUF LDA2 ;tmp/d LDA2 ADD2 LDA EQU #00 EQU ?&no
+		;tmp/d LDA2 INC2 ;tmp/d STA2
+		!&cmp
+	&yes
+		#01
+		!&park
+	&no
+		#00
+		!&park
+	( park the src past the #0a so the caller can keep parsing; the
+	  verdict is already on the stack and no call clobbers it )
+	&park
+		;tmp/e LDA2 LDA #0a EQU ?&park-done
+		;tmp/e LDA2 INC2 ;tmp/e STA2
+		!&park
+	&park-done
+		;tmp/e LDA2 INC2 ;tmp/e STA2
+	JMP2r
+
+( -- : read the journal and, when it names the file just loaded,
+  restore the caret and scroll inside the new buffer. Every parse
+  failure falls back to first-launch defaults. )
+@journal-load ( -- )
+	;s-jnl-name .File1/name DEO2
+	#0100 .File1/length DEO2
+	;JNL-BUF LDA2 .File1/read DEO2
+	.File1/success DEI2 #0000 EQU2 ?&done
+	( line 1: path <p> — foreign path ? keep defaults )
+	;JNL-BUF LDA2 ;s-jnl-path #05 jnl-pfx #00 EQU ?&done
+	;JNL-BUF LDA2 #0005 ADD2 jnl-path-eq
+	#00 EQU ?&done
+	( line 2: cursor <dec> )
+	( the path-eq left the src past line 1's #0a )
+	;tmp/e LDA2 ;s-jnl-cur #07 jnl-pfx #00 EQU ?&done
+	;tmp/e LDA2 #0007 ADD2 jnl-num
+	( the value returns on top, the advanced src below it )
+	;tmp/d STA2
+	;tmp/e STA2
+	( the num stops AT the newline; skip it so the next prefix check
+	  starts on the following line )
+	;tmp/e LDA2 INC2 ;tmp/e STA2
+	( the cursor parks in tmp/j: the top parse's jnl-num zeroes tmp/d
+	  internally and the prefix check uses tmp/g, so neither may hold it )
+	;tmp/d LDA2 ;tmp/j STA2
+	( line 3: top <dec> )
+	;tmp/e LDA2 ;s-jnl-top #04 jnl-pfx #00 EQU ?&done
+	;tmp/e LDA2 #0004 ADD2 jnl-num
+	;tmp/f STA2
+	( validate both against the buffer length, then restore )
+	;tmp/j LDA2 gap-len GTH2 ?&done
+	;tmp/f LDA2 gap-len GTH2 ?&done
+	;tmp/j LDA2 gap-goto
+	;tmp/j LDA2 lines-line-of ;line/cur STA2
+	;tmp/f LDA2 ;view/top STA2
+	&done
+	JMP2r

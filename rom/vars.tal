@@ -29,7 +29,7 @@
 
 ( -- constants -- )
 
-@GAP-BASE 54 00
+@GAP-BASE 59 00
 ( the 8x8 zoom atlas base — the Alt+T cycle target, docs/hig.md
   section 4.3. sys/zoom semantics: 0 = Standard 8x16 (default, zero
   keeps every existing layout), 1 = Compact 8x8. The Large 16x24 cut
@@ -37,9 +37,10 @@
   and the HIG's zoom-must-not-break rule covers the gap. )
 @FONT-ALT 36 00
 @GAP-END ff fe
-@UNDO-RING 40 00
-@UNDO-RING-END 48 00
-@LINE-IDX 48 00
-@TAG-BUF 50 00
-@PATH-BUF 51 00
-@IO-BUF 52 00
+@UNDO-RING 45 00
+@UNDO-RING-END 4d 00
+@LINE-IDX 4d 00
+@TAG-BUF 55 00
+@PATH-BUF 56 00
+@IO-BUF 57 00
+@JNL-BUF 58 00

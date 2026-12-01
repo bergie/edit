@@ -1,0 +1,80 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( journal-test.tal — TAP tests for the recovery journal: save writes
+  path/cursor/top lines, load restores the caret and scroll for the
+  same path, a foreign path keeps defaults. Writes edit.state into the
+  working directory, git-ignored. )
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+
+|0100
+	tap-init
+	#0005 tap-plan
+
+	( setup: load a small document under a known path, park the caret
+	  mid-document and the scroll at a row start )
+	gap-init ;s-text #0014 gap-load POP
+	lines-rebuild
+	;PATH-BUF LDA2 ;p-test copy-str-raw
+	#000a ;path-len STA2
+	#000c gap-goto
+	#000c ;line/cur STA2
+	#0008 ;view/top STA2
+	journal-save
+	( the journal file now exists — verify the raw content )
+	;t-jnl-name .File1/name DEO2
+	#0100 .File1/length DEO2
+	;JNL-BUF LDA2 .File1/read DEO2
+	.File1/success DEI2 #0020 ;mt-saved tap-is
+
+	( fresh session: same content, same path, caret back at the top )
+	gap-init ;s-text #0014 gap-load POP
+	lines-rebuild
+	#0000 gap-goto
+	#0000 ;view/top STA2
+	#0001 ;line/cur STA2
+	journal-load
+	gap-cur #000c ;mt-cur tap-is
+	;view/top LDA2 #0008 ;mt-top tap-is
+	;line/cur LDA2 #0003 ;mt-line tap-is
+
+	( a foreign path in the journal keeps first-launch defaults )
+	gap-init ;s-text #0014 gap-load POP
+	lines-rebuild
+	;PATH-BUF LDA2 ;p-other copy-str-raw
+	#0006 ;path-len STA2
+	#0000 gap-goto
+	#0000 ;view/top STA2
+	journal-load
+	gap-cur #0000 ;mt-keep tap-is
+BRK
+
+@s-text "one 0a "two 0a "three 0a 00
+@p-test "tmp/doc.md 00
+@p-other "other.md 00
+@t-jnl-name "edit.state 00
+@mt-saved "saved 00
+@mt-cur "cur 00
+@mt-top "top 00
+@mt-line "line 00
+@mt-keep "keep 00
+
+( dst* src* -- : copy a NUL-terminated string without the NUL.
+  Slots: c = dst, b = src. )
+@copy-str-raw ( dst* src* -- )
+	;tmp/b STA2
+	;tmp/c STA2
+	&loop
+		;tmp/b LDA2 LDA #00 EQU ?&done
+		;tmp/b LDA2 LDA ;tmp/c LDA2 STA
+		;tmp/c LDA2 INC2 ;tmp/c STA2
+		;tmp/b LDA2 INC2 ;tmp/b STA2
+		!&loop
+	&done
+	JMP2r
+~../vendor/tap/tap.tal
+~../rom/vars.tal
+~../rom/lib/lines.tal
+~../rom/lib/gap.tal
+~../rom/lib/gaplog.tal
+~../rom/lib/utf8.tal
+~../rom/lib/journal.tal

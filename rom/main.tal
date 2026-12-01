@@ -98,9 +98,16 @@ BRK
 		#00 ;PATH-BUF LDA2 ;path-len LDA2 ADD2 STA
 		file-load
 		lines-rebuild
-		#0000 gap-goto
-		#0000 ;view/top STA2
-		#0001 ;line/cur STA2
+		( recovery: a journal for this same path restores the caret and
+		  scroll; without one the view starts at the top, app.md §7.4 )
+		journal-load
+		#0000 ;view/top LDA2 EQU2 ?&jnl-fresh
+		!&jnl-done
+		&jnl-fresh
+			#0000 gap-goto
+			#0000 ;view/top STA2
+			#0001 ;line/cur STA2
+		&jnl-done
 		;edit/flags LDA #04 ORA ;edit/flags STA
 		( $VISUAL temp detection switches the tag bar, spec §7.1.2 )
 		path-is-temp #00 EQU ?&no-temp
@@ -151,6 +158,9 @@ BRK
 		;edit/dirty LDA #02 ORA ;edit/dirty STA
 	&run
 	;edit/dirty LDA #02 AND #00 EQU ?&skip
+	( the mutation cadence, app.md §7.4: the frame that consumes a
+	  dirty bit persists the recovery journal first )
+	journal-save
 	render-redraw
 	( the repaint is consumed before the menubar block — the tier-0
 	  path jumps past the menubar entirely and must not carry the
@@ -441,3 +451,4 @@ BRK
   the undo ring )
 ~lib/pointer.tal
 ~lib/wrapmove.tal
+~lib/journal.tal
