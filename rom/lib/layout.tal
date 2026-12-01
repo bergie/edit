@@ -55,11 +55,36 @@
   compact 40x30 grid assumes an 8px pitch; the leading costs 3 rows
   (21 at the T-Deck) and reads far better — deliberate deviation. )
 @render-cell-h ( -- n* )
-	;sys/zoom LDA #00 EQU ?&std
+	;sys/zoom LDA DUP #00 EQU ?&std
+	#02 EQU ?&large
 	#000a
 	JMP2r
 	&std
+	POP #0010
+	JMP2r
+	&large
+	POP #0018
+	JMP2r
+
+( -- n* : the body cell width in pixels — 8 at Standard and Compact,
+  16 at the Large zoom: the 16x24 glyphs are two 8px sprite columns.
+  view-cols, gutter-w and the pointer column math derive from this. )
+@render-cell-w ( -- n* )
+	;sys/zoom LDA #02 EQU ?&large
+	#0008
+	JMP2r
+	&large
 	#0010
+	JMP2r
+
+( -- n* : the glyph stride in bytes within the active atlas — the
+  8x16 and 8x8 atlases stride 16; the Large 16x24 atlas strides 48. )
+@render-stride ( -- n* )
+	;sys/zoom LDA #02 EQU ?&large
+	#0010
+	JMP2r
+	&large
+	#0030
 	JMP2r
 
 ( -- n* : number of fully visible body rows. )
@@ -80,7 +105,8 @@
 		#000a DIV2 SWP2 INC2 SWP2
 		!&loop
 	&done
-	POP2 INC2 #30 SFT2
+	POP2 INC2
+	render-cell-w MUL2
 	JMP2r
 
 ( -- L* : 1-based line number of the top visible line. )

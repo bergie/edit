@@ -57,6 +57,8 @@ BRK
 ~../vendor/tap/tap.tal
 ~../rom/lib/render.tal
 ~../rom/lib/layout.tal
+~../rom/lib/render-cell.tal
+~../rom/lib/render-caret.tal
 ~../rom/lib/wrap.tal
 ~../rom/vars.tal
 ~../rom/lib/font-atlas.tal

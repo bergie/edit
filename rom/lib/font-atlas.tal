@@ -1,5 +1,5 @@
 ( generated from vendor/volvelle-lib - do not edit )
-|3000
+|3100
 @font-atlas-mono
 @FONT-BODY
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
@@ -97,5 +97,3 @@
 00 00 10 10 10 10 10 10 10 10 10 10 10 10 00 00
 00 00 00 00 38 08 08 08 0c 08 08 08 08 38 00 00
 00 00 00 00 00 00 00 00 30 4c 00 00 00 00 00 00
-@font-atlas-mono-8 $08
-@font-atlas-mono-16 $30

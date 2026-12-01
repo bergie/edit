@@ -22,9 +22,58 @@
 	DUP DUP #20 GTH SWP #7f LTH AND ?&glyph
 	POP JMP2r
 	&glyph
-	#20 SUB #00 SWP #40 SFT2 ADD2
+	( the slot = (b - 0x20) * the glyph stride — the Large 16x24
+	  atlas strides 48, the 8-tall atlases 16; zoom-based because
+	  gfx.tal must assemble without the layout helpers )
+	#20 SUB #00 SWP
+	;sys/zoom LDA #02 EQU ?&stride48
+	#0010 MUL2 ADD2
+	JMP2r
+	&stride48
+	#0030 MUL2 ADD2
 	JMP2r
 
+( x* y* addr* blend^ -- : draw one glyph-sized sprite run at x,y for
+  the active zoom: 1-2 vertical 8px blocks for the 8-tall atlases, and
+  for the Large 16x24 atlas the left column's 3 blocks at x plus the
+  right column's 3 blocks at x+8. Slots: tmp/f = addr, tmp/j = x,
+  tmp/k = y, tmp/l = blend — the gfx-text-len's and render-cursor's
+  free set; the render-body holds those live and draws its Large cells
+  inline. tmp/i = band. )
+@gfx-sprite ( x* y* addr* blend^ -- )
+	;tmp/l STA
+	;tmp/f STA2
+	;tmp/k STA2
+	;tmp/j STA2
+	;sys/zoom LDA #02 EQU ?&large
+	( 8-tall: one DEO with the block count derived from the zoom )
+	;tmp/f LDA2 .Screen/addr DEO2
+	;tmp/j LDA2 .Screen/x DEO2
+	;tmp/k LDA2 .Screen/y DEO2
+	;sys/zoom LDA #10 MUL #15 SWP SUB .Screen/auto DEO
+	;tmp/l LDA .Screen/sprite DEO
+	#00 .Screen/auto DEO
+	JMP2r
+	&large
+		( three 8-row bands x two columns )
+		#00 ;tmp/i STA
+		&lg-band
+			;tmp/i LDA #03 EQU ?&lg-done
+			( the left band k: the addr + 8k )
+			;tmp/f LDA2 ;tmp/i LDA #00 SWP #0008 MUL2 ADD2 .Screen/addr DEO2
+			;tmp/j LDA2 .Screen/x DEO2
+			;tmp/k LDA2 ;tmp/i LDA #00 SWP #0008 MUL2 ADD2 .Screen/y DEO2
+			#05 .Screen/auto DEO
+			;tmp/g LDA .Screen/sprite DEO
+			( the right band k: the addr + 24 + 8k, the x + 8 )
+			;tmp/f LDA2 #0018 ADD2 ;tmp/i LDA #00 SWP #0008 MUL2 ADD2 .Screen/addr DEO2
+			;tmp/j LDA2 #0008 ADD2 .Screen/x DEO2
+			;tmp/l LDA .Screen/sprite DEO
+			;tmp/i LDA INC ;tmp/i STA
+			!&lg-band
+		&lg-done
+		#00 .Screen/auto DEO
+		JMP2r
 ( str* len* x* y* color^ maxcols^ atlas* -- : draw up to len bytes of
   UTF-8 text on the foreground layer starting at pixel x,y, stopping at
   maxcols cells. Continuation bytes draw nothing and advance nothing. )
@@ -45,14 +94,19 @@
 		;tmp/h LDA ;tmp/i LDA EQU ?&done
 		( continuation byte ? skip without advancing )
 		;tmp/a LDA2 LDA #c0 AND #80 EQU ?&skip-cont
-		( draw the leading byte's glyph: two 8px sprite rows in one DEO )
-		;tmp/b LDA2 ;tmp/a LDA2 LDA gfx-glyph .Screen/addr DEO2
-		;tmp/e LDA2 .Screen/x DEO2
-		;tmp/d LDA2 .Screen/y DEO2
-		;sys/zoom LDA #10 MUL #15 SWP SUB .Screen/auto DEO
-		;tmp/g LDA #40 ORA .Screen/sprite DEO
-		#00 .Screen/auto DEO
+		( gfx-sprite takes ( x* y* addr* blend^ ) with the blend on the TOS )
+		;tmp/e LDA2
+		;tmp/d LDA2
+		;tmp/b LDA2 ;tmp/a LDA2 LDA gfx-glyph
+		;tmp/g LDA #40 ORA
+		gfx-sprite
+		( the advance: 8 at the 8-tall zooms, 16 at Large )
+		;sys/zoom LDA #02 EQU ?&adv16
 		;tmp/e LDA2 #0008 ADD2 ;tmp/e STA2
+		!&glyph-done
+		&adv16
+			;tmp/e LDA2 #0010 ADD2 ;tmp/e STA2
+		&glyph-done
 		;tmp/h LDA INC ;tmp/h STA
 		;tmp/c LDA2 #0001 SUB2 ;tmp/c STA2
 		&skip-cont

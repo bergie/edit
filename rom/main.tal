@@ -220,8 +220,7 @@ BRK
 	&key
 	( Alt+T cycles the font zoom before the menubar sees it — the chord
 	  is reserved from the manifest vocabulary, docs/hig.md sections 4.3
-	  and 5.3. The Large 16x24 cut is unshipped, so the cycle toggles
-	  Standard and the compact 8x8 )
+	  and 5.3: Standard 8x16 -> Compact 8x8 -> Large 16x24 -> Standard )
 	.Controller/button DEI #02 EQU
 	.Controller/key DEI #74 EQU AND ?&zoom-toggle
 	( the menubar answers softkeys and Alt+letter over the visible
@@ -245,12 +244,8 @@ BRK
 	modal-key
 	BRK
 	&zoom-toggle
-		;sys/zoom LDA #00 EQU ?&zoom-compact
-		#00 ;sys/zoom STA
-		!&zoom-go
-		&zoom-compact
-			#01 ;sys/zoom STA
-		&zoom-go
+		( the cycle: 0 Standard -> 1 Compact -> 2 Large -> 0 )
+		;sys/zoom LDA INC #03 DIVk MUL SUB ;sys/zoom STA
 		zoom-apply
 		BRK
 	&done
@@ -261,12 +256,20 @@ BRK
   The body row height flows through render-cell-h; the menubar keeps
   its 16px row and Standard glyphs at both steps. )
 @zoom-apply ( -- )
-	;sys/zoom LDA #00 EQU ?&zoom-std
-	;FONT-ALT LDA2 ;font-ptr STA2
+	;sys/zoom LDA
+	DUP #00 EQU ?&zoom-std
+	DUP #01 EQU ?&zoom-compact
+	;FONT-LARGE ;font-ptr STA2
 	!&zoom-paint
 	&zoom-std
+		POP
 		;FONT-BODY ;font-ptr STA2
+		JMP2r
+	&zoom-compact
+		POP
+		;FONT-ALT LDA2 ;font-ptr STA2
 	&zoom-paint
+		;sys/zoom LDA menubar/set-scale
 	#02 ;edit/dirty LDA ORA ;edit/dirty STA
 	JMP2r
 
@@ -418,7 +421,7 @@ BRK
 	&tag
 	( tag: caret at the clicked column, clamped to the text length )
 	POP2
-	#03 SFT2
+	render-cell-w DIV2
 	DUP2 ;tag/len LDA2 GTH2 ?&tag-clamp
 	!&tag-set
 	&tag-clamp
@@ -450,13 +453,15 @@ BRK
 ~vars.tal
 ~lib/font-atlas.tal
 ~lib/font-atlas-zoom.tal
-( pointer.tal assembles after the atlases: the register page at 0x2f00
-  must never overlap library code, and the lib block before the vars
-  was pushed past 0x2f00 by the menubar — this module is the overflow
-  valve, sitting in the free 0x3600+ region between the atlases and
-  the undo ring )
+( the Large atlas and the overflow libs both live in the 0x4400+
+  region between the code and the undo ring: the atlas pads to 0x4480,
+  the libs continue from wherever it ends — the register page at 0x2f00
+  must never overlap either )
 ~lib/pointer.tal
 ~lib/wrapmove.tal
 ~lib/journal.tal
 ~lib/journal-io.tal
 ~lib/deplink.tal
+~lib/render-cell.tal
+~lib/render-caret.tal
+~lib/font-atlas-large.tal

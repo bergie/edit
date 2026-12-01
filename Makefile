@@ -28,12 +28,11 @@ rom: $(ROM)
 # Hyperlegible Mono for Acme command bars and editors).
 rom/lib/font-atlas.tal: vendor/volvelle-lib/atkinson-mono-8x16.uf2
 	@{ echo '( generated from vendor/volvelle-lib - do not edit )'; \
-	   echo '|3000'; \
+	   echo '|3100'; \
 	   echo '@font-atlas-mono'; \
 	   echo '@FONT-BODY'; \
 	   xxd -p -c 16 vendor/volvelle-lib/atkinson-mono-8x16.uf2 | sed 's/../& /g; s/[[:space:]]*$$//'; \
-	   echo '@font-atlas-mono-8 $$08'; \
-	   echo '@font-atlas-mono-16 $$30'; } > $@
+	   } > $@
 
 # The 8x8 zoom atlas: the vendored cut is 1bpp (8 bytes per glyph, the
 # host-compositing format); the Screen wants 2bpp tiles — each row byte
@@ -41,11 +40,19 @@ rom/lib/font-atlas.tal: vendor/volvelle-lib/atkinson-mono-8x16.uf2
 # cycles the body between this and the 8x16 atlas (docs/hig.md section
 # 4.3; the Large 16x24 cut needs ~5kb the memory map does not have and
 # stays unavailable per the zoom-must-not-break rule).
+rom/lib/font-atlas-large.tal: vendor/volvelle-lib/atkinson-mono-16x24.tal
+	@{ echo '( generated from vendor/volvelle-lib - do not edit )'; \
+	   echo '|4c00'; \
+	   echo '@font-atlas-large'; \
+	   echo '@font-atlas-mono-16'; \
+	   echo '@FONT-LARGE'; \
+	   python3 -c "import re; lines=[l for l in open('vendor/volvelle-lib/atkinson-mono-16x24.tal') if re.match(r'^[0-9a-f ]+$$', l)]; b=[int(x,16) for l in lines for x in re.findall(r'[0-9a-f]{2}', l)]; print(' '.join(f'{v:02x}' for v in b))"; } > $@
+
 rom/lib/font-atlas-zoom.tal: vendor/volvelle-lib/atkinson-mono-8x8.tal
 	@{ echo '( generated from vendor/volvelle-lib - do not edit )'; \
-	python3 -c "import re; lines=[l for l in open('vendor/volvelle-lib/atkinson-mono-8x8.tal') if re.match(r'^[0-9a-f ]+$$', l)]; b=[int(x,16) for l in lines for x in re.findall(r'[0-9a-f]{2}', l)]; out=[]; [out.extend(b[g*8:(g+1)*8]+[0]*8) for g in range(len(b)//8)]; print('|3600'); print('@font-atlas-zoom'); print(' '.join(f'{v:02x}' for v in out))"; } > $@
+	python3 -c "import re; lines=[l for l in open('vendor/volvelle-lib/atkinson-mono-8x8.tal') if re.match(r'^[0-9a-f ]+$$', l)]; b=[int(x,16) for l in lines for x in re.findall(r'[0-9a-f]{2}', l)]; out=[]; [out.extend(b[g*8:(g+1)*8]+[0]*8) for g in range(len(b)//8)]; print('|3700'); print('@font-atlas-mono-8'); print(' '.join(f'{v:02x}' for v in out))"; } > $@
 
-$(ROM): $(TALS) rom/lib/font-atlas.tal rom/lib/font-atlas-zoom.tal
+$(ROM): $(TALS) rom/lib/font-atlas.tal rom/lib/font-atlas-zoom.tal rom/lib/font-atlas-large.tal
 	$(call ASSEMBLE_TO,$@)
 
 # Re-assemble and compare against the committed ROM.

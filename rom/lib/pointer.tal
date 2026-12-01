@@ -55,7 +55,7 @@
 	&col-zero
 		POP2 #0000
 	&col-have
-	#03 SFT2
+	render-cell-w DIV2
 	DUP2 view-cols LTH2 ?&col-ok
 	POP2 view-cols
 	&col-ok

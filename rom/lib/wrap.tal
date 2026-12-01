@@ -10,7 +10,7 @@
   screen width and gutter. )
 @view-cols ( -- n* )
 	;sys/w LDA2 gutter-w SUB2
-	#03 SFT2
+	render-cell-w DIV2
 	JMP2r
 
 ( L* -- n* : the line's codepoint count. lines-start/lines-end yield
