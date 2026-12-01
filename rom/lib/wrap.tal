@@ -41,24 +41,39 @@
 ( L* sub* -- p* : the logical byte offset of wrapped row sub within line
   L — the codepoint column sub*cols, clamped to the line end. Scratch:
   tmp/a = physical cursor, tmp/b = physical line end, tmp/c = target
-  column, tmp/g = codepoint counter. Both bounds are computed while L is
+  column, tmp/g = codepoint counter (short — the target column can
+  exceed 255 for deep wrapped rows). Both bounds are computed while L is
   still on the stack — lines-start/lines-end clobber tmp/a and tmp/b. )
 @line-cp-off ( L* sub* -- p* )
 	view-cols MUL2
 	;tmp/c STA2
-	DUP2 lines-end ;GAP-BASE LDA2 ADD2 ;tmp/b STA2
-	lines-start ;GAP-BASE LDA2 ADD2 ;tmp/a STA2
-	#00 ;tmp/g STA
+	( the bounds: lines-start internally parks L-2 in tmp/b and L in
+	  tmp/a, lines-end parks L in tmp/a — so the start rides the return
+	  stack where neither call can reach it, and the end is written
+	  after lines-end has done its own scratch work )
+	DUP2
+	lines-start ;GAP-BASE LDA2 ADD2 STH2
+	lines-end ;GAP-BASE LDA2 ADD2 ;tmp/b STA2
+	STH2r ;tmp/a STA2
+	#0000 ;tmp/g STA2
 	&loop
-		( cp == target or p == line end ? done )
-		;tmp/g LDA #00 SWP ;tmp/c LDA2 EQU2 ?&done
-		;tmp/a LDA2 ;tmp/b LDA2 EQU2 ?&done
+		( cp == target or p >= line end ? done — utf8-len steps can jump
+		  past the end on multi-byte codepoints, after which the EQU
+		  never fires, so the walk must exit on >= instead )
+		;tmp/g LDA2 ;tmp/c LDA2 EQU2 ?&done
+		;tmp/a LDA2 ;tmp/b LDA2 LTH2 #00 EQU ?&done
 		( p += utf8-len(buf[p]) ; cp++ )
 		;tmp/a LDA2 LDA utf8-len
 		#00 SWP ;tmp/a LDA2 ADD2 ;tmp/a STA2
-		;tmp/g LDA INC ;tmp/g STA
+		;tmp/g LDA2 INC2 ;tmp/g STA2
 		!&loop
 	&done
+	( clamp p to the line end — an overshooting utf8-len step must
+	  never feed a past-the-end cursor into gap-goto, whose slide
+	  would corrupt the document )
+	;tmp/a LDA2 ;tmp/b LDA2 GTH2 #00 EQU ?&in-bounds
+	;tmp/b LDA2 ;tmp/a STA2
+	&in-bounds
 	( back to a logical offset for the caller )
 	;tmp/a LDA2 ;GAP-BASE LDA2 SUB2
 	JMP2r
@@ -111,7 +126,11 @@
 		  from tmp/j because the walk's own calls clobber tmp/c through
 		  render-visual-col, and tmp/e is untouched by line-rows )
 		;tmp/m LDA2 ;tmp/l STA2
-		;tmp/j LDA2 ;tmp/e STA2
+		( tmp/e is a byte slot — copying the sub-row short with STA2 would
+		  write across the e/f boundary and zero the sub-row byte, so the
+		  back-walk would carry a line per step and park the top at the
+		  buffer start while the caret runs off the bottom of the viewport )
+		;tmp/j LDA2 NIP ;tmp/e STA
 		;tmp/i LDA #00 SWP #0001 SUB2 ;tmp/f STA2
 		&back
 			;tmp/f LDA2 ORA ?&step

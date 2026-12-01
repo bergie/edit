@@ -25,7 +25,9 @@
 	;GAP-BASE LDA2 ADD2 ;tmp/a STA2
 	&adv
 		;tmp/i LDA #00 EQU ?&done
-		;tmp/a LDA2 ;tmp/b LDA2 LTH2 ?&done
+		( p past the line end ? done — LTH2 pushes (p < end), so the
+		  taken exit must be the >= case: EQU against #00 after LTH2 )
+		;tmp/a LDA2 ;tmp/b LDA2 LTH2 #00 EQU ?&done
 		;tmp/a LDA2 LDA utf8-len
 		#00 SWP ;tmp/a LDA2 ADD2 ;tmp/a STA2
 		;tmp/i LDA #01 SUB ;tmp/i STA
