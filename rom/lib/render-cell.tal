@@ -43,10 +43,14 @@
 		&lfb-done
 		#00 .Screen/auto DEO
 	&glyph
-	( the glyph at this cell )
+	( the glyph at this cell: the sprite addr must be written per cell —
+  a stale Screen/addr walks the atlas one slot per sprite (the whole
+  screen renders as the alphabet), which is exactly the device bug the
+  extraction from render.tal introduced )
 	;tmp/n LDA2 .Screen/x DEO2
 	;tmp/o LDA2 .Screen/y DEO2
 	;font-ptr LDA2 ;tmp/p LDA gfx-glyph ;tmp/p STA2
+	;tmp/p LDA2 .Screen/addr DEO2
 	;sys/zoom LDA #02 EQU ?&lg-glyph
 	;sys/zoom LDA #10 MUL #15 SWP SUB .Screen/auto DEO
 	;COLOR-INK LDA #40 ORA .Screen/sprite DEO
