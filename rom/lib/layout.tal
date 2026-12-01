@@ -49,11 +49,15 @@
 	JMP2r
 
 ( -- n* : the body cell height in pixels — Standard 16, the Alt+T
-  compact zoom 8. Width stays 8 at both steps, so the wrap geometry
-  and the pointer column math are zoom-independent. )
+  compact zoom 10: the 8x8 glyphs sit in the top 8 rows and the
+  remaining 2 rows are leading, without which wrapped lines touch and
+  read as a solid block. Width stays 8 at both steps, so the wrap
+  geometry and the pointer column math are zoom-independent. The HIG's
+  compact 40x30 grid assumes an 8px pitch; the leading costs 3 rows
+  (21 at the T-Deck) and reads far better — deliberate deviation. )
 @render-cell-h ( -- n* )
 	;sys/zoom LDA #00 EQU ?&std
-	#0008
+	#000a
 	JMP2r
 	&std
 	#0010
