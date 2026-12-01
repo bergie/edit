@@ -129,9 +129,12 @@
 	;tmp/e STA2
 	#0000 ;tmp/d STA2
 	&loop
+		( the digit test: 0x30-0x39 — `#39 GTH` because the GTH is
+		  strict and 0x3a would otherwise slip through as a digit,
+		  swallowing the line/col token's colon as a decimal )
 		;tmp/e LDA2 LDA
 		DUP #30 LTH ?&stop
-		DUP #3a GTH ?&stop
+		DUP #39 GTH ?&stop
 		#30 SUB #00 SWP
 		;tmp/d LDA2 #000a MUL2 ADD2 ;tmp/d STA2
 		;tmp/e LDA2 INC2 ;tmp/e STA2

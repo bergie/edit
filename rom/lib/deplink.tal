@@ -1,0 +1,149 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( deplink.tal — argv deep-link tokens, app.md section 7.6: stock
+  emulators deliver command-line arguments as Console type-2 items, and
+  the editor accepts `+<N>` as a cursor byte offset, `+<L>:<C>` as a
+  line/column pair, and `key=value` tokens for `cursor` (a decimal or
+  `end`), `line` and `col`. Grammar: the first argument is the path —
+  the path is everything before the first token — and the request wins
+  over the recovery journal, app.md section 7.6. Paths are relative to
+  the working root; an absolute host path arrives only from a host-OS
+  front-end such as the $VISUAL session. Scratch: tmp/a..tmp/f. )
+
+( -- : split the accumulated argv items into the path and the tokens.
+  Runs once at the finalize, before the file load: the path length is
+  rewritten to exclude the token tail so the File device never sees a
+  token in the name. )
+@link-parse ( -- )
+	( the path = the bytes up to the first `+` or space — argv items
+	  arrive concatenated, and a space separates a key=value token from
+	  the path; the loop's byte exits are drained inside, so both exits
+	  reach the split with an empty stack )
+	#0000 ;tmp/b STA2
+	&scan
+		;tmp/b LDA2 ;path-len LDA2 EQU2 ?&split
+		;PATH-BUF LDA2 ;tmp/b LDA2 ADD2 LDA
+		DUP #2b EQU ?&split-pop
+		DUP #20 EQU ?&split-pop
+		POP
+		;tmp/b LDA2 INC2 ;tmp/b STA2
+		!&scan
+	&split-pop
+		POP
+	&split
+	( the tokens start at the split point — the tmp/e = the walk cursor )
+	;PATH-BUF LDA2 ;tmp/b LDA2 ADD2
+	;tmp/e STA2
+	( the path length = the split point )
+	;tmp/b LDA2 ;path-len STA2
+	( the request defaults to absent — the registers live in lnk/*:
+	  the walk's scratch slots (tmp/d for jnl-num, tmp/g for the col)
+	  are live during the parse and would clobber staging there )
+	#ffff ;lnk/cur STA2
+	#ffff ;lnk/line STA2
+	#ffff ;lnk/col STA2
+	( the token walk: the cursor in the tmp/e — done when the byte at
+	  the cursor is the NUL terminator the arg copy wrote. The byte
+	  drains into tmp/h at the top of every iteration so the branches
+	  below start with a clean stack. )
+	&tokens
+		;tmp/e LDA2 LDA #00 EQU ?&apply
+		;tmp/e LDA2 LDA ;tmp/h STA
+		;tmp/h LDA #2b EQU ?&plus
+		;tmp/h LDA #20 EQU ?&advance
+		;tmp/h LDA #0a EQU ?&advance
+		( key=value: the key match drains the stack )
+		;tmp/e LDA2 ;s-lnk/cur #07 jnl-pfx
+		#00 EQU ?&try-line
+		( cursor=<dec|end> )
+		;tmp/e LDA2 #0007 ADD2
+		;s-lnk-end #03 jnl-pfx ?&cursor-end
+		;tmp/e LDA2 #0007 ADD2 jnl-num
+		;tmp/d STA2
+		;tmp/e STA2
+		;tmp/d LDA2 ;lnk/cur STA2
+		!&advance
+	&cursor-end
+		( the value = end: the request parks the cursor at gap-len )
+		#fffe ;lnk/cur STA2
+		!&advance
+	&try-line
+		;tmp/e LDA2 ;s-lnk/line #05 jnl-pfx
+		#00 EQU ?&try-col
+		;tmp/e LDA2 #0005 ADD2 jnl-num
+		;tmp/d STA2
+		;tmp/e STA2
+		;tmp/d LDA2 ;lnk/line STA2
+		!&advance
+	&try-col
+		;tmp/e LDA2 ;s-lnk/col #04 jnl-pfx
+		#00 EQU ?&advance
+		;tmp/e LDA2 #0004 ADD2 jnl-num
+		;tmp/d STA2
+		;tmp/e STA2
+		;tmp/d LDA2 ;lnk/col STA2
+		!&advance
+		&plus
+			( +<L>:<C> or +<N> — a line/col pair has the colon before the
+			  next non-digit )
+			;tmp/e LDA2 INC2 jnl-num
+			( the value returns on top, the advanced src below )
+			;tmp/d STA2
+			;tmp/e STA2
+			( the colon ? line/col : cursor )
+			;tmp/e LDA2 LDA #3a EQU ?&linecol
+			;tmp/d LDA2 ;lnk/cur STA2
+			!&advance
+		&linecol
+			( the d = the line ; the col after the colon )
+			;tmp/d LDA2 ;tmp/j STA2
+			;tmp/e LDA2 INC2 jnl-num
+			;tmp/d STA2
+			;tmp/e STA2
+			;tmp/j LDA2 ;lnk/line STA2
+			;tmp/d LDA2 ;lnk/col STA2
+			!&advance
+	&advance
+		;tmp/e LDA2 INC2 ;tmp/e STA2
+		!&tokens
+	&apply
+	( the request already lives in lnk/* ; nothing to park )
+	JMP2r
+
+( -- : apply the deep-link request over the loaded buffer — the request
+  wins over the recovery journal, app.md section 7.6. Runs after
+  journal-load at the finalize. )
+@link-apply ( -- )
+	( no cursor, line or col request ? the journal already won )
+	;lnk/cur LDA2 #ffff EQU2
+	;lnk/line LDA2 #ffff EQU2 AND
+	;lnk/col LDA2 #ffff EQU2 AND ?&done
+	( the line/col pair takes precedence — the most specific request )
+	;lnk/line LDA2 #ffff EQU2 ?&try-cur
+	;lnk/line LDA2 ;lnk/col LDA2 lines-goto
+	JMP2r
+	&try-cur
+	;lnk/col LDA2 #ffff EQU2 ?&do-cur
+	( col only: the cursor's line keeps, the col clamps )
+	gap-cur lines-line-of
+	gap-cur lines-line-of lines-start
+	gap-cur SUB2
+	;lnk/col LDA2 ADD2 INC2 lines-goto
+	JMP2r
+	&do-cur
+	( the cursor clamps to the buffer length: end = the last position )
+	;lnk/cur LDA2 gap-len GTH2 ?&cur-end
+	;lnk/cur LDA2 gap-goto
+	;lnk/cur LDA2 lines-line-of ;line/cur STA2
+	JMP2r
+	&cur-end
+	gap-len gap-goto
+	gap-len lines-line-of ;line/cur STA2
+	&done
+	view-follow
+	&ret
+	JMP2r
+
+@s-lnk/cur "cursor= 00
+@s-lnk/line "line= 00
+@s-lnk/col "col= 00
+@s-lnk-end "end 00

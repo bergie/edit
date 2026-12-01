@@ -94,6 +94,10 @@ BRK
 		JMP2r
 	&finalize
 		POP
+		( the argv deep links, app.md §7.6: split the tokens out of the
+		  accumulated items before the load so the File device never sees
+		  a token in the path name )
+		link-parse
 		( terminate the path and load it once )
 		#00 ;PATH-BUF LDA2 ;path-len LDA2 ADD2 STA
 		file-load
@@ -108,6 +112,8 @@ BRK
 			#0000 ;view/top STA2
 			#0001 ;line/cur STA2
 		&jnl-done
+		( the deep-link request wins over the journal, app.md §7.6 )
+		link-apply
 		;edit/flags LDA #04 ORA ;edit/flags STA
 		( $VISUAL temp detection switches the tag bar, spec §7.1.2 )
 		path-is-temp #00 EQU ?&no-temp
@@ -452,3 +458,4 @@ BRK
 ~lib/pointer.tal
 ~lib/wrapmove.tal
 ~lib/journal.tal
+~lib/deplink.tal

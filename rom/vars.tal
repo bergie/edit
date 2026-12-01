@@ -27,6 +27,10 @@
 @mb-h $1
 @font-ptr $2
 
+( the argv deep-link request, app.md section 7.6: ffff = absent;
+  the request wins over the recovery journal at the finalize )
+@lnk $2 &cur $2 &line $2 &col $2
+
 ( -- constants -- )
 
 @GAP-BASE 59 00

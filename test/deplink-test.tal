@@ -1,0 +1,117 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( deplink-test.tal — TAP tests for the argv deep-link grammar, app.md
+  section 7.6: +<N> cursor, +<L>:<C> line/col, key=value tokens, the
+  request winning over the journal, cursor=end. )
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
+
+|0100
+	tap-init
+	#0008 tap-plan
+
+	( the path split: "notes/todo.md+618" -> the path = notes/todo.md,
+	  the cursor request 618 )
+	gap-init ;s-text #0014 gap-load POP
+	lines-rebuild
+	;s-arg1 ;PATH-BUF LDA2 copy-str-raw
+	;s-arg1 str-len ;path-len STA2
+	link-parse
+	;path-len LDA2 #000d ;mt-path tap-is
+	;lnk/cur LDA2 #026a ;mt-cur tap-is
+	;lnk/line LDA2 #ffff ;mt-noline tap-is
+	( apply over the loaded buffer )
+	#0000 gap-goto
+	#0001 ;line/cur STA2
+	link-apply
+	gap-cur #0014 ;mt-applied tap-is
+
+	( +<L>:<C> line/col: "+3:2" lands on line 3 col 2 = offset 10 )
+	gap-init ;s-text #0014 gap-load POP
+	lines-rebuild
+	;s-arg2 ;PATH-BUF LDA2 copy-str-raw
+	;s-arg2 str-len ;path-len STA2
+	link-parse
+	;lnk/line LDA2 #0003 ;mt-l3 tap-is
+	;lnk/col LDA2 #0002 ;mt-c2 tap-is
+	link-apply
+	gap-cur #0009 ;mt-lc tap-is
+
+	( key=value: cursor=end parks at the buffer length )
+	gap-init ;s-text #0014 gap-load POP
+	lines-rebuild
+	;s-arg3 ;PATH-BUF LDA2 copy-str-raw
+	;s-arg3 str-len ;path-len STA2
+	link-parse
+	link-apply
+	gap-cur #0014 ;mt-end tap-is
+
+	( the plain path: no tokens, the request absent )
+	gap-init ;s-text #0014 gap-load POP
+	lines-rebuild
+	;s-arg4 ;PATH-BUF LDA2 copy-str-raw
+	;s-arg4 str-len ;path-len STA2
+	link-parse
+	;lnk/cur LDA2 #ffff ;mt-none tap-is
+	;path-len LDA2 #000d ;mt-p4 tap-is
+BRK
+
+@s-text "one 0a "two 0a "three 0a 00
+@s-arg1 6e 6f 74 65 73 2f 74 6f 64 6f 2e 6d 64 2b 36 31 38 00
+@s-arg2 "notes/todo.md+3:2 00
+@s-arg3 6e 6f 74 65 73 2f 74 6f 64 6f 2e 6d 64 20 63 75 72 73 6f 72 3d 65 6e 64 00
+@s-arg4 "notes/todo.md 00
+@mt-path "path 00
+@mt-cur "cur 00
+@mt-noline "noline 00
+@mt-applied "applied 00
+@mt-l3 "l3 00
+@mt-c2 "c2 00
+@mt-lc "lc 00
+@mt-end "end 00
+@mt-none "none 00
+@mt-p4 "p4 00
+
+( dst* src* -- : copy a NUL-terminated string without the NUL.
+  Slots: c = dst, b = src. )
+@copy-str-raw ( dst* src* -- )
+	( the TOS = the dst (the test pushes the src first), the deeper =
+	  the src — the read cursor in tmp/b, the write cursor in tmp/c;
+	  the NUL is written explicitly so the dst never inherits stale
+	  bytes past the string )
+	;tmp/c STA2
+	;tmp/b STA2
+	&loop
+		;tmp/b LDA2 LDA #00 EQU ?&nul
+		;tmp/b LDA2 LDA ;tmp/c LDA2 STA
+		;tmp/c LDA2 INC2 ;tmp/c STA2
+		;tmp/b LDA2 INC2 ;tmp/b STA2
+		!&loop
+	&nul
+		#00 ;tmp/c LDA2 STA
+	JMP2r
+
+( str* -- n* : byte length up to the NUL. Slots: d = count, e = src. )
+@str-len ( str* -- n* )
+	;tmp/e STA2
+	#0000 ;tmp/d STA2
+	&loop
+		;tmp/e LDA2 LDA #00 EQU ?&done
+		;tmp/e LDA2 INC2 ;tmp/e STA2
+		;tmp/d LDA2 INC2 ;tmp/d STA2
+		!&loop
+	&done
+	;tmp/e LDA2 POP2
+	;tmp/d LDA2
+	JMP2r
+
+~../vendor/tap/tap.tal
+~../rom/vars.tal
+~../rom/lib/lines.tal
+~../rom/lib/gap.tal
+~../rom/lib/gaplog.tal
+~../rom/lib/utf8.tal
+~../rom/lib/journal.tal
+~../rom/lib/layout.tal
+~../rom/lib/wrap.tal
+~../rom/lib/deplink.tal
