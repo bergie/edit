@@ -131,10 +131,31 @@ BRK
 	#e198 .System/b DEO2
 	JMP2r
 
-( -- : screen vector; redraw only when the screen dirty bit is set. )
+( -- : screen vector; detect resizes per app.md §3.3 (the cached
+; size vs the live ports), then redraw only when the screen dirty bit
+; is set. )
 @on-screen ( -> )
+	.Screen/width DEI2 ;sys/w LDA2 EQU2 #00 EQU ?&resize
+	.Screen/height DEI2 ;sys/h LDA2 EQU2 #00 EQU ?&resize
+	!&run
+	&resize
+		( the host changed the viewport: re-read both ports, re-pick
+		  the display tier, re-size the menubar, re-clamp the viewport
+		  around the caret and flag a full repaint for this frame —
+		  layout derives from the read-back size, never the request )
+		.Screen/width DEI2 ;sys/w STA2
+		.Screen/height DEI2 ;sys/h STA2
+		render-tier
+		;sys/w LDA2 ;sys/h LDA2 menubar/resize
+		view-follow
+		;edit/dirty LDA #02 ORA ;edit/dirty STA
+	&run
 	;edit/dirty LDA #02 AND #00 EQU ?&skip
 	render-redraw
+	( the repaint is consumed before the menubar block — the tier-0
+	  path jumps past the menubar entirely and must not carry the
+	  dirty bit into the next frame )
+	;edit/dirty LDA #fd AND ;edit/dirty STA
 	( the menubar owns the bottom cell row on tiers 1/2; its visible
 	  category follows focus — File verbs under the tag, clipboard
 	  actions under the body, docs/hig.md section 7 item 8 )
@@ -146,7 +167,6 @@ BRK
 		;manifest-file menubar/set-cat
 	&menubar-draw
 		menubar/draw
-	;edit/dirty LDA #fd AND ;edit/dirty STA
 	&skip
 BRK
 
