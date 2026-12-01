@@ -1,34 +1,34 @@
 [
-  {
-    "name": "tap",
-    "version": "1.0.0",
-    "license": "EUPL-1.2",
-    "source": "pi-uxn harness tal/tap.tal",
-    "sha256": "4796b570d18131be9458c2794eb7247c4adc92bd41d029a57e16c6903693816f",
-    "justification": "TAP assertion library for headless Uxntal tests; EUPL-1.2 compatible"
-  },
-  {
-    "name": "atkinson-mono-8x16",
-    "version": "100K",
-    "license": "OFL-1.1",
-    "source": "../volvelle/lib/atkinson-mono-8x16.uf2",
-    "sha256": "ca15b86e4d8cc2cf1a7e4360bf98fd7b45e998fc42e943be634a402395cc0a34",
-    "justification": "Atkinson Hyperlegible Mono 8x16 glyph atlas for the editor body, per SPEC section 4; OFL-1.1 is EUPL-1.2 compatible"
-  },
-  {
-    "name": "manifest",
-    "version": "100K",
-    "license": "EUPL-1.2",
-    "source": "../volvelle/lib/manifest.tal",
-    "sha256": "cc5aab97836494b166ee1767f56cdd9b2ddd64ddd58da29b535a2a5ef812ca41",
-    "justification": "Varvara manifest table scanner (upstream manifest.tal convention) for the ROM's action vocabulary and metadata field a0; EUPL-1.2 compatible"
-  },
-  {
-    "name": "menubar",
-    "version": "100K",
-    "license": "EUPL-1.2",
-    "source": "../volvelle/lib/menubar.tal",
-    "sha256": "0e98531c26f18a351df3939046ef2aece3eff7cf6f0e52889eaf63453f57ce97",
-    "justification": "Bottom-bar menu over manifest tables (docs/hig.md section 7 item 8): zoom-aware verb rendering with softkey, Alt+letter and touch dispatch; EUPL-1.2 compatible"
-  }
+ {
+  "name": "tap",
+  "version": "1.0.0",
+  "license": "EUPL-1.2",
+  "source": "pi-uxn harness tal/tap.tal",
+  "sha256": "4796b570d18131be9458c2794eb7247c4adc92bd41d029a57e16c6903693816f",
+  "justification": "TAP assertion library for headless Uxntal tests; EUPL-1.2 compatible"
+ },
+ {
+  "name": "atkinson-mono-8x16",
+  "version": "100K",
+  "license": "OFL-1.1",
+  "source": "../volvelle/lib/atkinson-mono-8x16.uf2",
+  "sha256": "ca15b86e4d8cc2cf1a7e4360bf98fd7b45e998fc42e943be634a402395cc0a34",
+  "justification": "Atkinson Hyperlegible Mono 8x16 glyph atlas for the editor body, per SPEC section 4; OFL-1.1 is EUPL-1.2 compatible"
+ },
+ {
+  "name": "manifest",
+  "version": "100K",
+  "license": "EUPL-1.2",
+  "source": "../volvelle/lib/manifest.tal",
+  "sha256": "cc5aab97836494b166ee1767f56cdd9b2ddd64ddd58da29b535a2a5ef812ca41",
+  "justification": "Varvara manifest table scanner (upstream manifest.tal convention) for the ROM's action vocabulary and metadata field a0; EUPL-1.2 compatible"
+ },
+ {
+  "name": "menubar",
+  "version": "100K",
+  "license": "EUPL-1.2",
+  "source": "../volvelle/lib/menubar.tal",
+  "sha256": "0e98531c26f18a351df3939046ef2aece3eff7cf6f0e52889eaf63453f57ce97",
+  "justification": "Bottom-bar menu over manifest tables (docs/hig.md section 7 item 8): zoom-aware verb rendering with softkey, Alt+letter and touch dispatch; EUPL-1.2 compatible"
+ }
 ]

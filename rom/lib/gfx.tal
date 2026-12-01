@@ -49,7 +49,7 @@
 		;tmp/b LDA2 ;tmp/a LDA2 LDA gfx-glyph .Screen/addr DEO2
 		;tmp/e LDA2 .Screen/x DEO2
 		;tmp/d LDA2 .Screen/y DEO2
-		#15 .Screen/auto DEO
+		;sys/zoom LDA #10 MUL #15 SWP SUB .Screen/auto DEO
 		;tmp/g LDA #40 ORA .Screen/sprite DEO
 		#00 .Screen/auto DEO
 		;tmp/e LDA2 #0008 ADD2 ;tmp/e STA2
@@ -111,7 +111,7 @@
 	;gfx-cell-sprite .Screen/addr DEO2
 	;tmp/c LDA2 .Screen/x DEO2
 	;tmp/d LDA2 .Screen/y DEO2
-	#15 .Screen/auto DEO
+	;sys/zoom LDA #10 MUL #15 SWP SUB .Screen/auto DEO
 	;tmp/h LDA #40 ORA .Screen/sprite DEO
 	#00 .Screen/auto DEO
 	JMP2r
@@ -124,7 +124,7 @@
 	;gfx-caret-sprite .Screen/addr DEO2
 	;tmp/c LDA2 .Screen/x DEO2
 	;tmp/d LDA2 .Screen/y DEO2
-	#15 .Screen/auto DEO
+	;sys/zoom LDA #10 MUL #15 SWP SUB .Screen/auto DEO
 	( blend a: the bar's set pixels take the accent, its background is
 	  transparent so the glyph already on the cell stays visible )
 	#4a .Screen/sprite DEO
@@ -139,7 +139,7 @@
 	;tmp/j STA
 	;tmp/b STA2
 	;tmp/b LDA2 ;tmp/j LDA gfx-glyph .Screen/addr DEO2
-	#15 .Screen/auto DEO
+	;sys/zoom LDA #10 MUL #15 SWP SUB .Screen/auto DEO
 	#44 .Screen/sprite DEO
 	#00 .Screen/auto DEO
 	JMP2r
