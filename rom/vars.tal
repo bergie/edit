@@ -45,7 +45,7 @@
   28,670 bytes of document arena, gfx and render parking in the free
   0x7600-0x8fff zone. The zoom-must-not-break rule trades a little
   document size for the third zoom step. )
-@FONT-ALT 37 00
+@FONT-ALT 38 50
 @GAP-END ff fe
 @UNDO-RING 62 00
 @UNDO-RING-END 6a 00
