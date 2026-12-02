@@ -114,7 +114,8 @@
 			;tmp/c LDA2 ;line/cnt LDA2 INC2 GTH2 ?&blank-row
 			( the gutter number when this row starts the line )
 			;tmp/f LDA2 ;tmp/c LDA2 lines-start EQU2 #00 EQU ?&draw-row
-			;tmp/k LDA #00 SWP #0008 SUB2
+			( one pad cell right of the number: cell-w wide at Large )
+			;tmp/k LDA #00 SWP render-cell-w SUB2
 			;tmp/c LDA2
 			render-num
 			&draw-row

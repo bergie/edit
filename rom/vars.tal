@@ -36,14 +36,15 @@
 
 ( -- constants -- )
 
-@GAP-BASE 76 00
+@GAP-BASE 90 00
 ( the 8x8 zoom atlas base — the Alt+T cycle target, docs/hig.md
   section 4.3. sys/zoom semantics: 0 = Standard 8x16 (default, zero
   keeps every existing layout), 1 = Compact 8x8. The Large 16x24
   atlas lives at RAM 0x4d00 (its glyphs are 48 bytes per glyph); the
-  data regions below move above it, and the gap shrinks to 0x8a00
-  bytes — the zoom-must-not-break rule trades a little document size
-  for the third zoom step. )
+  data regions below move above it, and the gap starts at 0x9000 —
+  28,670 bytes of document arena, gfx and render parking in the free
+  0x7600-0x8fff zone. The zoom-must-not-break rule trades a little
+  document size for the third zoom step. )
 @FONT-ALT 37 00
 @GAP-END ff fe
 @UNDO-RING 62 00

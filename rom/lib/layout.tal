@@ -149,6 +149,18 @@
   tmp/b for scratch; neither is live at the call sites. )
 @render-num ( x* n* -- )
 	;tmp/b STA2
+	( the digit pitch: 8 at the 8-tall zooms, 16 at Large — a Large
+	  digit is a 16x24 cell, drawn as three bands x two columns like
+	  render-cell's Large path. The pitch rides in tmp/q, the drawn
+	  digit's left edge in tmp/n, the band counter in tmp/i — all dead
+	  in render-num's context (render-body's cell column tmp/i is set
+	  after the gutter draw) )
+	;sys/zoom LDA #02 EQU ?&p16
+	#08 ;tmp/q STA
+	!&p-go
+	&p16
+		#10 ;tmp/q STA
+	&p-go
 	&loop
 		;tmp/b LDA2 DUP2 #0000 EQU2 ?&done
 		( q = n / 10 becomes the next n ; d = n - q * 10 as a byte )
@@ -156,11 +168,10 @@
 		DUP2 ;tmp/b LDA2 #000a MUL2 SUB2 NIP
 		#30 ADD ;tmp/a STA
 		POP2
-		( draw the glyph one cell left, then slide the right edge; the
-		  stride follows the active atlas: 16 at the 8-tall zooms, 48 at
-		  Large — the same zoom-based math as gfx-glyph )
-		#0008 SUB2 DUP2 .Screen/x DEO2
+		( slide left by the digit pitch, park the digit's left edge )
+		;tmp/q LDA #00 SWP SUB2 DUP2 ;tmp/n STA2
 		;tmp/e LDA2 .Screen/y DEO2
+		( the slot address: the 8-tall zooms stride 16, Large 48 )
 		;tmp/a LDA #20 SUB #00 SWP
 		;sys/zoom LDA #02 EQU ?&s48
 		#40 SFT2 ;font-ptr LDA2 ADD2
@@ -168,13 +179,39 @@
 		&s48
 			#0003 MUL2 #40 SFT2 ;font-ptr LDA2 ADD2
 		&s-addr
-		.Screen/addr DEO2
-		;sys/zoom LDA #10 MUL #15 SWP SUB .Screen/auto DEO
+		;tmp/p STA2
+		;sys/zoom LDA #02 EQU ?&n-lg
+		( 8-tall: one DEO — two stacked tiles at Standard, one at Compact )
+		;tmp/p LDA2 .Screen/addr DEO2
+		;tmp/n LDA2 .Screen/x DEO2
+		;sys/zoom LDA #00 EQU #11 MUL #04 ADD .Screen/auto DEO
 		;COLOR-INK LDA #40 ORA .Screen/sprite DEO
 		#00 .Screen/auto DEO
 		!&loop
+		&n-lg
+			( three bands x two columns; the x stays parked in tmp/n,
+		  the row top in tmp/e, so no value rides the stack across bands )
+			#00 ;tmp/i STA
+			&d-band
+				;tmp/i LDA #03 EQU ?&d-done
+				( the left column: the addr + 8k, the cell x, the y + 8k )
+				;tmp/p LDA2 ;tmp/i LDA #00 SWP #0008 MUL2 ADD2 .Screen/addr DEO2
+				;tmp/n LDA2 .Screen/x DEO2
+				;tmp/e LDA2 ;tmp/i LDA #00 SWP #0008 MUL2 ADD2 .Screen/y DEO2
+				#05 .Screen/auto DEO
+				;COLOR-INK LDA #40 ORA .Screen/sprite DEO
+				( the right column: the addr + 24 + 8k, the x + 8 )
+				;tmp/p LDA2 #0018 ADD2 ;tmp/i LDA #00 SWP #0008 MUL2 ADD2 .Screen/addr DEO2
+				;tmp/n LDA2 #0008 ADD2 .Screen/x DEO2
+				;tmp/e LDA2 ;tmp/i LDA #00 SWP #0008 MUL2 ADD2 .Screen/y DEO2
+				;COLOR-INK LDA #40 ORA .Screen/sprite DEO
+				;tmp/i LDA INC ;tmp/i STA
+				!&d-band
+			&d-done
+			#00 .Screen/auto DEO
+			!&loop
 	&done
-	( the loop's exit leaves the current n on the stack; one POP2 )
+	( the loop's exit leaves the slid x on the stack; one POP2 )
 	POP2
 	JMP2r
 

@@ -259,12 +259,18 @@ BRK
 	;sys/zoom LDA
 	DUP #00 EQU ?&zoom-std
 	DUP #01 EQU ?&zoom-compact
+	( the Large branch pops its zoom byte too — a leftover misaligns
+	  menubar/set-scale and leaks )
+	POP
 	;FONT-LARGE ;font-ptr STA2
 	!&zoom-paint
 	&zoom-std
 		POP
 		;FONT-BODY ;font-ptr STA2
-		JMP2r
+		( every zoom step must repaint — the old early return left
+		  Standard without a dirty flag, so the cycle back from Large
+		  kept the stale Large frame on screen )
+		!&zoom-paint
 	&zoom-compact
 		POP
 		;FONT-ALT LDA2 ;font-ptr STA2
@@ -440,8 +446,6 @@ BRK
 ~lib/utf8.tal
 ~lib/tag.tal
 ~lib/mem.tal
-~lib/gfx.tal
-~lib/render.tal
 ~lib/layout.tal
 ~lib/wrap.tal
 ~lib/appicon.tal
@@ -465,3 +469,11 @@ BRK
 ~lib/render-cell.tal
 ~lib/render-caret.tal
 ~lib/font-atlas-large.tal
+( the render/gfx band code outgrew the code regions: gfx, render and
+  layout park in the free 0x7600-0x8fff zone between the journal
+  buffer and the gap, and the gap base moves to 0x9000 to buy the
+  zone — 28,670 bytes of document arena, a documented deviation from
+  the spec §3.1 map's 44 KB )
+|7600
+~lib/gfx.tal
+~lib/render.tal

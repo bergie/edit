@@ -21,22 +21,28 @@
 	;tmp/o LDA2 .Screen/y DEO2
 	;gfx-cell-sprite .Screen/addr DEO2
 	;sys/zoom LDA #02 EQU ?&lg-fill
-	;sys/zoom LDA #10 MUL #15 SWP SUB .Screen/auto DEO
+	;sys/zoom LDA #00 EQU #11 MUL #04 ADD .Screen/auto DEO
 	;COLOR-MUTED LDA .Screen/sprite DEO
 	#00 .Screen/auto DEO
 	!&glyph
 	&lg-fill
 		( the left column = 3 bands; the right = the same solid data
-		  at x+8 — the band index wraps mod 2 because the cell-sprite
-		  holds 16 rows )
+		  at x+8 — the cell-sprite table is 16 bytes, so each band's
+		  addr is re-set: the auto run's +8-per-DEO walk would land on
+		  code bytes after the second DEO )
 		#00 ;tmp/a STA
 		&lfb
 			;tmp/a LDA #03 EQU ?&lfb-done
-			;tmp/o LDA2 ;tmp/a LDA #00 SWP #0008 MUL2 #000f AND2 ADD2 .Screen/y DEO2
+			( the left tile: the solid table, the cell x, the band y )
+			;gfx-cell-sprite .Screen/addr DEO2
+			;tmp/n LDA2 .Screen/x DEO2
+			;tmp/o LDA2 ;tmp/a LDA #00 SWP #0008 MUL2 ADD2 .Screen/y DEO2
 			#05 .Screen/auto DEO
 			;COLOR-MUTED LDA .Screen/sprite DEO
+			( the right tile: the same table, the x + 8, the band y )
+			;gfx-cell-sprite .Screen/addr DEO2
 			;tmp/n LDA2 #0008 ADD2 .Screen/x DEO2
-			;tmp/o LDA2 ;tmp/a LDA #00 SWP #0008 MUL2 #000f AND2 ADD2 .Screen/y DEO2
+			;tmp/o LDA2 ;tmp/a LDA #00 SWP #0008 MUL2 ADD2 .Screen/y DEO2
 			;COLOR-MUTED LDA .Screen/sprite DEO
 			;tmp/a LDA INC ;tmp/a STA
 			!&lfb
@@ -52,7 +58,7 @@
 	;font-ptr LDA2 ;tmp/p LDA gfx-glyph ;tmp/p STA2
 	;tmp/p LDA2 .Screen/addr DEO2
 	;sys/zoom LDA #02 EQU ?&lg-glyph
-	;sys/zoom LDA #10 MUL #15 SWP SUB .Screen/auto DEO
+	;sys/zoom LDA #00 EQU #11 MUL #04 ADD .Screen/auto DEO
 	;COLOR-INK LDA #40 ORA .Screen/sprite DEO
 	#00 .Screen/auto DEO
 	JMP2r

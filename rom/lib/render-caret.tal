@@ -79,7 +79,7 @@
 		( blend 5 draws the ink with a transparent background, so the
 		  accent bar survives in the glyph's empty pixels )
 		;font-ptr LDA2 gap-cur gap-peek gfx-glyph .Screen/addr DEO2
-		;sys/zoom LDA #10 MUL #15 SWP SUB .Screen/auto DEO
+		;sys/zoom LDA #00 EQU #11 MUL #04 ADD .Screen/auto DEO
 		#45 .Screen/sprite DEO
 		#00 .Screen/auto DEO
 		JMP2r

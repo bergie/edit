@@ -51,7 +51,7 @@
 	;tmp/p LDA2 .Screen/addr DEO2
 	;tmp/n LDA2 .Screen/x DEO2
 	;tmp/o LDA2 .Screen/y DEO2
-	;sys/zoom LDA #10 MUL #15 SWP SUB .Screen/auto DEO
+	;sys/zoom LDA #00 EQU #11 MUL #04 ADD .Screen/auto DEO
 	;tmp/q LDA .Screen/sprite DEO
 	#00 .Screen/auto DEO
 	JMP2r
@@ -161,48 +161,111 @@
 	#c0 ORA .Screen/pixel DEO
 	JMP2r
 
-( x* y* color^ -- : solid 8x16 cursor cell on the foreground layer.
-  Args drain into tmp/c, tmp/d and tmp/h — no render loop holds those
-  live across a cursor draw. )
+( x* y* color^ -- : solid 8x16 cell on the foreground layer; at the
+  Large zoom a 16x24 cell — three bands x two columns of the same solid
+  table, the addr re-set per tile so the run never walks past it.
+  Slots: tmp/c = x, tmp/d = y, tmp/h = color, tmp/l = the Large band
+  counter — the gfx-sprite convention (no caller holds it live). )
 @gfx-cell ( x* y* color^ -- )
 	;tmp/h STA
 	;tmp/d STA2
 	;tmp/c STA2
+	;sys/zoom LDA #02 EQU ?&cell-lg
 	;gfx-cell-sprite .Screen/addr DEO2
 	;tmp/c LDA2 .Screen/x DEO2
 	;tmp/d LDA2 .Screen/y DEO2
-	;sys/zoom LDA #10 MUL #15 SWP SUB .Screen/auto DEO
+	;sys/zoom LDA #00 EQU #11 MUL #04 ADD .Screen/auto DEO
 	;tmp/h LDA #40 ORA .Screen/sprite DEO
 	#00 .Screen/auto DEO
 	JMP2r
+	&cell-lg
+		#00 ;tmp/l STA
+		&c-band
+			;tmp/l LDA #03 EQU ?&c-done
+			;gfx-cell-sprite .Screen/addr DEO2
+			;tmp/c LDA2 .Screen/x DEO2
+			;tmp/d LDA2 ;tmp/l LDA #00 SWP #0008 MUL2 ADD2 .Screen/y DEO2
+			;tmp/h LDA #40 ORA .Screen/sprite DEO
+			;gfx-cell-sprite .Screen/addr DEO2
+			;tmp/c LDA2 #0008 ADD2 .Screen/x DEO2
+			;tmp/d LDA2 ;tmp/l LDA #00 SWP #0008 MUL2 ADD2 .Screen/y DEO2
+			;tmp/h LDA #40 ORA .Screen/sprite DEO
+			;tmp/l LDA INC ;tmp/l STA
+			!&c-band
+		&c-done
+		#00 .Screen/auto DEO
+		JMP2r
 
-( x* y* color^ -- : solid 2x16 insert-mode caret on the foreground layer. )
+( x* y* color^ -- : solid 2x16 insert-mode caret bar on the foreground
+  layer; at the Large zoom the bar runs the cell's full 24px height —
+  three bands of the same 2px-column table at the cell's left edge. )
 @gfx-caret ( x* y* color^ -- )
 	;tmp/h STA
 	;tmp/d STA2
 	;tmp/c STA2
+	;sys/zoom LDA #02 EQU ?&caret-lg
 	;gfx-caret-sprite .Screen/addr DEO2
 	;tmp/c LDA2 .Screen/x DEO2
 	;tmp/d LDA2 .Screen/y DEO2
-	;sys/zoom LDA #10 MUL #15 SWP SUB .Screen/auto DEO
+	;sys/zoom LDA #00 EQU #11 MUL #04 ADD .Screen/auto DEO
 	( blend a: the bar's set pixels take the accent, its background is
 	  transparent so the glyph already on the cell stays visible )
 	#4a .Screen/sprite DEO
 	#00 .Screen/auto DEO
 	JMP2r
+	&caret-lg
+		#00 ;tmp/l STA
+		&k-band
+			;tmp/l LDA #03 EQU ?&k-done
+			;gfx-caret-sprite .Screen/addr DEO2
+			;tmp/c LDA2 .Screen/x DEO2
+			;tmp/d LDA2 ;tmp/l LDA #00 SWP #0008 MUL2 ADD2 .Screen/y DEO2
+			#4a .Screen/sprite DEO
+			;tmp/l LDA INC ;tmp/l STA
+			!&k-band
+		&k-done
+		#00 .Screen/auto DEO
+		JMP2r
 
-( atlas* b^ -- : draw one glyph at the current x/y in inverted colors:
-  on-pixels take color 0, off-pixels take color 1. The caller has filled
-  the cell with ink first, so blend 4 over the ink cell leaves paper
-  letter shapes. )
+( atlas* b^ -- : draw one glyph at the current Screen/x/y in inverted
+  colors: the glyph's ink pixels erase (the paper shows through the
+  ink-filled cell), off-pixels keep the cell. At the Large zoom the
+  16x24 glyph draws as three bands x two columns. The current x/y park
+  in tmp/n-o so the band loop can re-set both columns — the runs'
+  post-DEO bump drifts x by 8. Slots: tmp/j = byte, tmp/b = atlas,
+  tmp/p = glyph addr, tmp/n-o = cell x/y, tmp/l = band. )
 @gfx-glyph-inv ( atlas* b^ -- )
 	;tmp/j STA
 	;tmp/b STA2
-	;tmp/b LDA2 ;tmp/j LDA gfx-glyph .Screen/addr DEO2
-	;sys/zoom LDA #10 MUL #15 SWP SUB .Screen/auto DEO
+	.Screen/x DEI2 ;tmp/n STA2
+	.Screen/y DEI2 ;tmp/o STA2
+	;tmp/b LDA2 ;tmp/j LDA gfx-glyph ;tmp/p STA2
+	;sys/zoom LDA #02 EQU ?&inv-lg
+	;tmp/p LDA2 .Screen/addr DEO2
+	;tmp/n LDA2 .Screen/x DEO2
+	;tmp/o LDA2 .Screen/y DEO2
+	;sys/zoom LDA #00 EQU #11 MUL #04 ADD .Screen/auto DEO
 	( blend 0: the glyph's ink pixels erase to the background — the
 	  paper shows through, which is the inverted glyph; #44 paints the
 	  whole cell solid and hides the character under the caret )
 	#40 .Screen/sprite DEO
 	#00 .Screen/auto DEO
 	JMP2r
+	&inv-lg
+		#00 ;tmp/l STA
+		&i-band
+			;tmp/l LDA #03 EQU ?&i-done
+			;tmp/p LDA2 ;tmp/l LDA #00 SWP #0008 MUL2 ADD2 .Screen/addr DEO2
+			;tmp/n LDA2 .Screen/x DEO2
+			;tmp/o LDA2 ;tmp/l LDA #00 SWP #0008 MUL2 ADD2 .Screen/y DEO2
+			#05 .Screen/auto DEO
+			#40 .Screen/sprite DEO
+			( the right band k: the addr + 24 + 8k, the x + 8 )
+			;tmp/p LDA2 #0018 ADD2 ;tmp/l LDA #00 SWP #0008 MUL2 ADD2 .Screen/addr DEO2
+			;tmp/n LDA2 #0008 ADD2 .Screen/x DEO2
+			#40 .Screen/sprite DEO
+			;tmp/l LDA INC ;tmp/l STA
+			!&i-band
+		&i-done
+		#00 .Screen/auto DEO
+		JMP2r
