@@ -4,8 +4,10 @@
   device, including a multi-chunk save of 600 bytes. )
 
 |00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
 |a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
 |a0 @File &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|90 @Mouse &vector $2 &x $2 &y $2 &state $1 &wheelx $1 &wheely $1
 
 |0100
 	tap-init
@@ -101,6 +103,8 @@ BRK
 @h-save-big "save-big 00
 @h-reload-big "reload-big 00
 
+~../vendor/tap/tap.tal
+~../rom/vars.tal
 ~../rom/lib/gap.tal
 ~../rom/lib/gaplog.tal
 ~../rom/lib/snarf.tal
@@ -109,6 +113,11 @@ BRK
 ~../rom/lib/mem.tal
 ~../rom/lib/lines.tal
 ~../rom/lib/host.tal
+~../rom/lib/markdown.tal
+~../rom/lib/wrap.tal
+~../rom/lib/layout.tal
+~../rom/lib/pointer.tal
 ~../vendor/volvelle-lib/theme.tal
-~../vendor/tap/tap.tal
-~../rom/vars.tal
+~../rom/lib/plumb.tal
+~../rom/lib/plumb-scan.tal
+~../rom/lib/plumb-word.tal

@@ -66,7 +66,7 @@ The map packs one binary, three font atlases (the HIG §4.3 three-step zoom) and
 | `0x7200–0x7300` | 256 B | **Tag Buffer** | Editable UTF-8 text of the Acme tag bar. |
 | `0x7300–0x7400` | 256 B | **Path Buffer** | Null-terminated UTF-8 path of the currently open file. |
 | `0x7400–0x7600` | 512 B | **I/O Staging** | Staging for `sys/plumb` messages, `open` requests, `.snarf` chunks. |
-| `0x7600–0x8fff` | 6,656 B | **ROM Code (band)** | The render/band modules that outgrew the early regions: gfx, render. |
+| `0x7600–0x8fff` | 6,656 B | **ROM Code (band)** | The modules that outgrew the early regions: plumb (outbound §7.3), gfx, render, markdown, theme. |
 | `0x9000–0xfffe` | 28,670 B | **Gap Buffer** | Active document text arena (`buf/base` to `buf/end`). A documented deviation from the earlier 44 KB map — the atlas set trades document size. |
 
 ---

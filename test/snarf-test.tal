@@ -8,6 +8,7 @@
 |20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
 |a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
 |a0 @File &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|90 @Mouse &vector $2 &x $2 &y $2 &state $1 &wheelx $1 &wheely $1
 
 |0100
 	tap-init
@@ -97,3 +98,6 @@ BRK
 ~../rom/lib/markdown.tal
 ~../rom/lib/pointer.tal
 ~../rom/lib/wrapmove.tal
+~../rom/lib/plumb.tal
+~../rom/lib/plumb-scan.tal
+~../rom/lib/plumb-word.tal

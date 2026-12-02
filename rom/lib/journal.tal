@@ -16,56 +16,6 @@
 @s-jnl-cur "cursor 20
 @s-jnl-top "top 20
 
-( dst* src* n* -- dst-end* : copy n bytes, return the advanced dst.
-  Slots: c = dst cursor, b = src, d = count. )
-@jnl-copy ( dst* src* n* -- dst* )
-	;tmp/d STA2
-	;tmp/b STA2
-	;tmp/c STA2
-	&loop
-		;tmp/d LDA2 #0000 EQU2 ?&done
-		;tmp/b LDA2 LDA ;tmp/c LDA2 STA
-		;tmp/c LDA2 INC2 ;tmp/c STA2
-		;tmp/b LDA2 INC2 ;tmp/b STA2
-		;tmp/d LDA2 #0001 SUB2 ;tmp/d STA2
-		!&loop
-	&done
-	;tmp/c LDA2
-	JMP2r
-
-( dst* n* -- dst-end* : append n as decimal ascii. The div loop parks
-  digits at JNL-BUF+240..244 — the journal stays under 240 bytes, the
-  path copy clamps to 200 — then emits them reversed. Slots: d = n,
-  f = quotient, e = digit count, c = dst. )
-@jnl-dec ( dst* n* -- dst* )
-	;tmp/d STA2
-	;tmp/c STA2
-	#00 ;tmp/e STA
-	&div
-		;tmp/d LDA2 #0000 EQU2 ?&emit
-		( q = n / 10 parks in tmp/f ; digit = n - q*10 )
-		;tmp/d LDA2 #000a DIV2 ;tmp/f STA2
-		;tmp/d LDA2 ;tmp/f LDA2 #000a MUL2 SUB2
-		#30 ADD
-		( digit byte -> JNL-BUF[240 + count] )
-		;JNL-BUF LDA2 ;tmp/e LDA #f0 ADD #00 SWP ADD2
-		STA
-		;tmp/e LDA INC ;tmp/e STA
-		;tmp/f LDA2 ;tmp/d STA2
-		!&div
-	&emit
-	&emit-loop
-		;tmp/e LDA #00 EQU ?&emit-done
-		( digit = JNL-BUF[240 + count - 1] -> dst ; dst++ ; count-- )
-		;tmp/e LDA #01 SUB #f0 ADD
-		;JNL-BUF LDA2 ROT #00 SWP ADD2 LDA
-		;tmp/c LDA2 STA
-		;tmp/c LDA2 INC2 ;tmp/c STA2
-		;tmp/e LDA #01 SUB ;tmp/e STA
-		!&emit-loop
-	&emit-done
-	;tmp/c LDA2
-	JMP2r
 
 ( -- : save the current path, cursor and scroll to the journal file.
   Skips silently when nothing is loaded; a failed write is ignored,
@@ -75,24 +25,24 @@
 	;JNL-BUF LDA2 ;tmp/a STA2
 	( path <path>\n — the path clamps to 200 bytes so the staging stays
 	  inside the page with room for the two number lines )
-	;tmp/a LDA2 ;s-jnl-path #0005 jnl-copy ;tmp/a STA2
+	;tmp/a LDA2 ;s-jnl-path #0005 mem-app ;tmp/a STA2
 	( the clamp: the copy count = min(path-len, 200) — the LTH keeps
 	  the stack's path-len when it is already under the cap )
 	;tmp/a LDA2 ;PATH-BUF LDA2 ;path-len LDA2
 	DUP2 #00c8 LTH2 ?&have
 	POP2 #00c8
 	&have
-		jnl-copy ;tmp/a STA2
+		mem-app ;tmp/a STA2
 	#0a ;tmp/a LDA2 STA
 	;tmp/a LDA2 INC2 ;tmp/a STA2
 	( cursor <dec>\n )
-	;tmp/a LDA2 ;s-jnl-cur #0007 jnl-copy ;tmp/a STA2
-	;tmp/a LDA2 gap-cur jnl-dec ;tmp/a STA2
+	;tmp/a LDA2 ;s-jnl-cur #0007 mem-app ;tmp/a STA2
+	;tmp/a LDA2 gap-cur ;JNL-BUF LDA2 #00f0 ADD2 mem-dec ;tmp/a STA2
 	#0a ;tmp/a LDA2 STA
 	;tmp/a LDA2 INC2 ;tmp/a STA2
 	( top <dec>\n )
-	;tmp/a LDA2 ;s-jnl-top #0004 jnl-copy ;tmp/a STA2
-	;tmp/a LDA2 ;view/top LDA2 jnl-dec ;tmp/a STA2
+	;tmp/a LDA2 ;s-jnl-top #0004 mem-app ;tmp/a STA2
+	;tmp/a LDA2 ;view/top LDA2 ;JNL-BUF LDA2 #00f0 ADD2 mem-dec ;tmp/a STA2
 	#0a ;tmp/a LDA2 STA
 	;tmp/a LDA2 INC2 ;tmp/a STA2
 	( the first write replaces: no append flag )

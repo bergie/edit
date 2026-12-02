@@ -1,0 +1,210 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( plumb-test.tal — TAP tests for outbound plumbing, spec section 7.3
+  and the section 8.3 conformance item: a token under the caret
+  writes a key: value message — to: first, path:/line:/col:
+  following, the token as the body — and the verb toasts
+  [ NO PLUMB ] when the sink is absent. The sink is retargeted to a
+  scratch file via plumb/pth so the real sys/plumb is never touched. )
+
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|a0 @File &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|90 @Mouse &vector $2 &x $2 &y $2 &state $1 &wheelx $1 &wheely $1
+
+|0100
+	tap-init
+	#0016 tap-plan
+
+	( the sink: create the scratch file, retarget plumb/pth, probe )
+	;s-sink .File1/name DEO2
+	#0001 .File1/length DEO2
+	;s-byte .File1/write DEO2
+	;s-sink ;plumb/pth STA2
+	plumb-probe
+	;plumb/ok LDA #00 SWP #0001 ;p-probe tap-is
+
+	( 1: the wikilink — body notes/index, to: edit, line 1 col 11 )
+	load-doc
+	#000a gap-goto
+	act-plumb
+	read-sink
+	gap-len #002d ;p-wl-len tap-is
+	#0004 gap-peek #00 SWP #0065 ;p-wl-to tap-is
+	#0022 gap-peek #00 SWP #006e ;p-wl-body tap-is
+	#002c gap-peek #00 SWP #0078 ;p-wl-end tap-is
+
+	( 2: the URL — to: https, body the full run )
+	load-doc
+	#0028 gap-goto
+	act-plumb
+	read-sink
+	gap-len #003b ;p-url-len tap-is
+	#0004 gap-peek #00 SWP #0068 ;p-url-scheme tap-is
+	#0023 gap-peek #00 SWP #0068 ;p-url-body tap-is
+
+	( 3: the path:line pair — to: edit, body todo.md:12 )
+	load-doc
+	#0046 gap-goto
+	act-plumb
+	read-sink
+	gap-len #002c ;p-pl-len tap-is
+	#0026 gap-peek #00 SWP #002e ;p-pl-dot tap-is
+	#0029 gap-peek #00 SWP #003a ;p-pl-colon tap-is
+
+	( 4: the plain cursor word — body words, to: edit )
+	load-doc
+	#005a gap-goto
+	act-plumb
+	read-sink
+	gap-len #0027 ;p-w-len tap-is
+	#0022 gap-peek #00 SWP #0077 ;p-w-body tap-is
+
+	( 5: the caret resting right after a token still plumbs it )
+	load-doc
+	#0013 gap-goto
+	act-plumb
+	read-sink
+	gap-len #002d ;p-after-len tap-is
+	#0022 gap-peek #00 SWP #006e ;p-after-body tap-is
+
+	( 6: Enter over the URL plumbs it and keeps the caret line )
+	load-doc
+	#0028 gap-goto
+	#0001 ;line/cur STA2
+	#0d modal-key
+	read-sink
+	gap-len #003b ;p-enter-len tap-is
+	;line/cur LDA2 #0001 ;p-enter-line tap-is
+
+	( 7: Enter over a plain word moves down and plumbs nothing )
+	load-doc
+	#0028 gap-goto
+	#0001 ;line/cur STA2
+	#005a gap-goto
+	#0d modal-key
+	;line/cur LDA2 #0002 ;p-move-line tap-is
+	read-sink
+	gap-len #003b ;p-move-len tap-is
+
+	( 8: an active selection overrides token detection )
+	gap-init
+	#0000 ;path-len STA2
+	;u-sel str-len ;u-sel SWP2 gap-load POP
+	#ffff ;sel/anchor STA2
+	lines-rebuild
+	#0000 ;sel/anchor STA2
+	#0005 gap-goto
+	act-plumb
+	read-sink
+	gap-len #0026 ;p-sel-len tap-is
+	#0021 gap-peek #00 SWP #0068 ;p-sel-body tap-is
+
+	( 9: the absent sink — a path under a regular file — probes as
+	  missing and the verb toasts [ NO PLUMB ] )
+	;s-blocked ;plumb/pth STA2
+	plumb-probe
+	;plumb/ok LDA #00 SWP #0000 ;p-absent-probe tap-is
+	act-plumb
+	;status ;s-no-plumb #000d mem-eq #00 SWP #0001 ;p-absent-toast tap-is
+
+	( 10: a sink vanished mid-session — ok cached, write fails, the
+	  re-check clears the verdict and toasts )
+	load-doc
+	#01 ;plumb/ok STA
+	;s-blocked ;plumb/pth STA2
+	#0046 gap-goto
+	act-plumb
+	;plumb/ok LDA #00 SWP #0000 ;p-refail-ok tap-is
+	;status ;s-no-plumb #000d mem-eq #00 SWP #0001 ;p-refail-toast tap-is
+
+	tap-done
+BRK
+
+( s* len* -- : copy s into PATH-BUF and set path-len. )
+@set-path ( s* len* -- )
+	;tmp/e STA2
+	;tmp/d STA2
+	#0000 ;tmp/f STA2
+	&cp
+		;tmp/f LDA2 ;tmp/e LDA2 EQU2 ?&done
+		;tmp/d LDA2 ;tmp/f LDA2 ADD2 LDA
+		;PATH-BUF LDA2 ;tmp/f LDA2 ADD2 STA
+		;tmp/f LDA2 INC2 ;tmp/f STA2
+		!&cp
+	&done
+	;tmp/e LDA2 ;path-len STA2
+	JMP2r
+
+( -- : load the sample document with no selection. )
+@load-doc ( -- )
+	gap-init
+	#0000 ;path-len STA2
+	;u-doc str-len ;u-doc SWP2 gap-load POP
+	#ffff ;sel/anchor STA2
+	lines-rebuild
+	JMP2r
+
+( -- : reload the sink file into the gap for assertions. )
+@read-sink ( -- )
+	gap-init
+	;s-sink str-len ;s-sink SWP2 set-path
+	file-load
+	lines-rebuild
+	JMP2r
+
+@s-byte 58
+@s-sink "tmp/plumb-sink 00
+@s-blocked "tmp/plumb-sink/x 00
+( the blocked path sits under the sink FILE: stat and write both
+  fail, on every run, because a file is not a directory )
+@u-doc "see 20 "[[notes/index]] 20 "ok 0a "visit 20 "https://example.com/page 20 "now 0a "read 20 "todo.md:12 20 "today 0a "plain 20 "words 20 "here 00
+@u-sel "hello 20 "world 00
+
+@p-probe "probe-ok 00
+@p-wl-len "wl-len 00
+@p-wl-to "wl-to 00
+@p-wl-body "wl-body 00
+@p-wl-end "wl-end 00
+@p-url-len "url-len 00
+@p-url-scheme "url-scheme 00
+@p-url-body "url-body 00
+@p-pl-len "pl-len 00
+@p-pl-dot "pl-dot 00
+@p-pl-colon "pl-colon 00
+@p-w-len "w-len 00
+@p-w-body "w-body 00
+@p-after-len "after-len 00
+@p-after-body "after-body 00
+@p-enter-len "enter-len 00
+@p-enter-line "enter-line 00
+@p-move-line "move-line 00
+@p-move-len "move-len 00
+@p-sel-len "sel-len 00
+@p-sel-body "sel-body 00
+@p-absent-probe "absent-probe 00
+@p-absent-toast "absent-toast 00
+@p-refail-ok "refail-ok 00
+@p-refail-toast "refail-toast 00
+
+~../vendor/tap/tap.tal
+~../rom/vars.tal
+~../rom/lib/gap.tal
+~../rom/lib/gaplog.tal
+~../rom/lib/snarf.tal
+~../rom/lib/utf8.tal
+~../rom/lib/tag.tal
+~../rom/lib/mem.tal
+~../rom/lib/lines.tal
+~../rom/lib/host.tal
+~../rom/lib/normal.tal
+~../rom/lib/wrapmove.tal
+~../rom/lib/modal.tal
+~../rom/lib/wrap.tal
+~../rom/lib/layout.tal
+~../rom/lib/pointer.tal
+~../rom/lib/markdown.tal
+~../vendor/volvelle-lib/theme.tal
+~../rom/lib/plumb.tal
+~../rom/lib/plumb-scan.tal
+~../rom/lib/plumb-word.tal

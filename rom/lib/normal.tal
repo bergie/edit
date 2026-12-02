@@ -124,8 +124,18 @@
 		&dd-clamp
 		gap-len gap-goto
 		!modal-touch
-	&n-enter POP ;line/cur LDA2 modal-count ADD2
+	&n-enter POP modal-count
+		( rule 11: a token under the caret plumbs it; plain Enter or
+		  a count prefix moves down the counted lines. The links-only
+		  scope — Enter never plumbs a bare word or a path:line )
+		#01 ;plumb/scope STA
+		plumb-set-gap
+		gap-cur plumb-scan ?&enter-plumb
+		( else: the line move )
+		;line/cur LDA2 ADD2
 		lines-col-of INC2 lines-goto !modal-moved
+		&enter-plumb
+			POP2 !act-redraw
 	&n-D POP
 		( delete from the cursor to the line end, newline excluded;
 		  a cursor resting on the newline deletes nothing )

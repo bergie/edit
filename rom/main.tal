@@ -43,6 +43,10 @@
 	  the default blend #01 targets the background layer )
 	#41 ;menubar/blend STA
 	;sys/w LDA2 ;sys/h LDA2 menubar/resize
+	( the plumb sink: probe sys/plumb once at reset and cache the
+	  verdict, spec section 7.3 with app.md section 7.5 discover-once )
+	;s-pmb-name ;plumb/pth STA2
+	plumb-probe
 	( register vectors; the first paint shows the empty buffer, the file
 	  path arrives later as console argument events )
 	;on-screen .Screen/vector DEO2
@@ -173,15 +177,22 @@ BRK
 BRK
 
 ( but^ key^ -- but^ key^ : Ctrl over 's' or the raw 0x13 control code
-  normalizes to Alt+S, matching the deduped vocabulary table. )
-@norm-ctrl-s ( but^ key^ -- but^ key^ )
-	OVR #01 NEQ ?&ncs-ret
-	DUP #73 EQU ?&ncs-alt
-	DUP #13 NEQ ?&ncs-ret
-	&ncs-alt
+  normalizes to Alt+S; Ctrl over 'p' or the raw 0x10 normalizes to
+  Alt+P — the deduped vocabulary keeps one entry per letter, HIG
+  section 5.3. )
+@norm-ctrl ( but^ key^ -- but^ key^ )
+	OVR #01 NEQ ?&nc-ret
+	DUP #73 EQU ?&nc-s
+	DUP #13 EQU ?&nc-s
+	DUP #70 EQU ?&nc-p
+	DUP #10 EQU ?&nc-p
+	&nc-ret
+		JMP2r
+	&nc-s
 		POP2 #02 #73
 		JMP2r
-	&ncs-ret
+	&nc-p
+		POP2 #02 #70
 		JMP2r
 
 ( -- : controller vector; all keys route through the modal machine. )
@@ -219,16 +230,24 @@ BRK
 	  vocabulary's one Put entry serves Alt+S, Ctrl+S and the raw
 	  0x13 delivery alike )
 	.Controller/button DEI .Controller/key DEI
-	norm-ctrl-s
+	norm-ctrl
 	manifest/scan
 	DUP2 #ffff EQU2 ?&plain
 	NIP2 JSR2
 	BRK
 	&plain
 	POP2
+	( Button B alone is the Plumb chord, SPEC section 6.3 rules 3 and
+	  11: tag focus plumbs the token under tag/cur, body Normal the
+	  token under the caret )
+	.Controller/button DEI #02 EQU
+	.Controller/key DEI #00 EQU AND ?&btn-plumb
 	.Controller/key DEI DUP #00 EQU ?&done
 	modal-key
 	BRK
+	&btn-plumb
+		act-plumb
+		BRK
 	&zoom-toggle
 		( the cycle: 0 Standard -> 1 Compact -> 2 Large -> 0 )
 		;sys/zoom LDA INC #03 DIVk MUL SUB ;sys/zoom STA
@@ -301,12 +320,22 @@ BRK
 	#00 EQU ?&down
 	!&held
 	&down
-		( a fresh press collapses any selection and places the caret )
+		( rule 5: only a left press places the caret and collapses the
+		  selection; middle and right presses are their own verbs —
+		  SPEC section 6.2 rules 3-4, the right one plumbs the token
+		  under the cell )
+		;tmp/g LDA #01 NEQ ?&other-press
 		#ffff ;sel/anchor STA2
 		.Mouse/x DEI2 ;ptr/down-x STA2
 		.Mouse/y DEI2 ;ptr/down-y STA2
 		;ptr/down-x LDA2 ;ptr/down-y LDA2
 		ptr-place
+		!&wheel
+	&other-press
+		( rule 4: a fresh right press plumbs; the middle press is the
+		  Acme execute — a later slice, consumed silently for now )
+		;tmp/g LDA #04 NEQ ?&wheel
+		plumb-pointer
 		!&wheel
 	&up
 		( a release: the tap work happens on the press that preceded it
@@ -474,6 +503,9 @@ BRK
   zone — 28,670 bytes of document arena, a documented deviation from
   the spec §3.1 map's 44 KB )
 |7600
+~lib/plumb.tal
+~lib/plumb-scan.tal
+~lib/plumb-word.tal
 ~lib/gfx.tal
 ~lib/render.tal
 ~lib/render-caret.tal

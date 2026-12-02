@@ -171,6 +171,7 @@
 	01 78 =act-snarf-cut =dict-cut
 	01 76 =act-snarf-paste =dict-paste
 	02 69 =theme/flip =dict-invert
+	02 70 =act-plumb =dict-plumb
 	}
 ( ) 00
 
@@ -183,6 +184,7 @@
 @dict-copy "Copy 00
 @dict-cut "Cut 00
 @dict-invert "Invert 00
+@dict-plumb "Plumb 00
 @dict-paste "Paste 00
 
 @s-cmd-put "Put 00

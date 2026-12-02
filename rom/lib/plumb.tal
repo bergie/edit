@@ -1,0 +1,209 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( plumb.tal — outbound plumbing to sys/plumb, spec section 7.3 with
+  launcher.md section 2.8: a flat UTF-8 key: value message — to:, path:, line:, col:, blank line, then the token body — staged in IO-BUF (max 511 bytes) and written in one File write. The to: destination is the URL scheme when the token has one, edit otherwise. sys/plumb presence is probed once at reset and re-checked after a write failure (app.md section 7.5): absent, the verb toasts [ NO PLUMB ] and the ROM continues standalone — nothing queues; success toasts [ PLUMBED ]. Detection lives in plumb-scan.tal. Dispatch: act-plumb (Alt+P / Button B chord / manifest verb) and the pointer's right-click, SPEC section 6.2 rule 4. The plumb/pth pointer holds the sink path so tests can retarget it. The message keys share one string block with offset addressing — to: +0, path: +5, line: +12, col: +19, - +25, LF +27. The |7600 pad mirrors the main.tal band start; a no-op there, the safe landing elsewhere. Scratch: tmp/b..f; token, dest and out-cursor state in the plumb/* vars. )
+
+|7600
+
+@plumb/ok $1
+@plumb/pth $2
+@plumb/acc $2
+@plumb/lo $2
+@plumb/hi $2
+@plumb/n $2
+@plumb/ls $2
+@plumb/le $2
+@plumb/tf $2
+@plumb/tt $2
+@plumb/scope $1
+@plumb/out $2
+@plumb/dec $6
+@plumb/dest $0c
+
+@s-pmb-hdr "to: 20 00 "path: 20 00 "line: 20 00 "col: 20 00 "- 00 0a 00
+@s-pmb-name "sys/plumb 00
+@s-pmb-edit "edit 00
+@s-no-plumb "[ 20 "NO 20 "PLUMB 20 "]" 00
+@s-plumbed "[ 20 "PLUMBED 20 "]" 00
+
+( -- : probe the sink once; cache the verdict in plumb/ok. A stat
+  on a missing sys/plumb returns zero bytes — or, on hosts that
+  follow the wiki detail-char table, a buffer of ! padding — any
+  other non-empty stat says the sink is there. )
+@plumb-probe ( -- )
+	;plumb/pth LDA2 .File1/name DEO2
+	#0040 .File1/length DEO2
+	;IO-BUF LDA2 .File1/stat DEO2
+	.File1/success DEI2 #0000 EQU2 ?&absent
+	;IO-BUF LDA2 LDA #21 EQU ?&absent
+	#01 ;plumb/ok STA
+	JMP2r
+	&absent
+	#00 ;plumb/ok STA
+	JMP2r
+
+( f* t* -- : copy the [f,t) offset range into the 12-byte plumb/dest
+  scratch, NUL-terminated, capped at 11 bytes. Slots: d = f, e = t,
+  c = the copy cursor. )
+@plumb-dest-set ( f* t* -- )
+	;tmp/e STA2
+	;tmp/d STA2
+	;tmp/d LDA2 ;tmp/c STA2
+	&loop
+		;tmp/c LDA2 ;tmp/e LDA2 EQU2 ?&done
+		;tmp/c LDA2 ;tmp/d LDA2 SUB2 LIT2 000b GTH2 ?&done
+		;tmp/c LDA2 plumb-get
+		( dest + (c - f0): the label pushes the address, the delta
+		  rides on top — no LDA2 on the label, that reads the content )
+		;plumb/dest ;tmp/c LDA2 ;tmp/d LDA2 SUB2 ADD2 STA
+		;tmp/c LDA2 INC2 ;tmp/c STA2
+		!&loop
+	&done
+	( terminate at dest[c - f0] — the value goes below the address,
+	  STA pops the two-byte address first )
+	#00 ;plumb/dest ;tmp/c LDA2 ;tmp/d LDA2 SUB2 ADD2 STA
+	JMP2r
+
+( s* -- : append a NUL-terminated string at the plumb/out cursor.
+  Slots: c = s. )
+@plumb-app ( s* -- )
+	;tmp/c STA2
+	;plumb/out LDA2
+	;tmp/c LDA2
+	;tmp/c LDA2 str-len
+	mem-app
+	;plumb/out STA2
+	JMP2r
+
+( f* t* -- : append the [f,t) offset range through the routed
+  accessor. Slots: f = t, d = f. )
+@plumb-app-off ( f* t* -- )
+	;tmp/f STA2
+	;tmp/d STA2
+	&loop
+		;tmp/d LDA2 ;tmp/f LDA2 EQU2 ?&done
+		;tmp/d LDA2 plumb-get
+		;plumb/out LDA2 STA
+		;plumb/out LDA2 INC2 ;plumb/out STA2
+		;tmp/d LDA2 INC2 ;tmp/d STA2
+		!&loop
+	&done
+	JMP2r
+
+( -- ok^ : assemble the message, write it in one File write, and
+  toast the outcome; 1 means the token was handled. The body clamps
+  to what the 511-byte io stage can still take. )
+@plumb-build ( -- ok^ )
+	( absent sink: toast and continue standalone — nothing queues )
+	;plumb/ok LDA #00 EQU ?&absent
+	;IO-BUF LDA2 ;plumb/out STA2
+	( to: )
+	;s-pmb-hdr plumb-app
+	;plumb/dest plumb-app
+	;s-pmb-hdr #001b ADD2 plumb-app
+	( path: the open file's path, - when unnamed; clamped to 200 )
+	;s-pmb-hdr #0005 ADD2 plumb-app
+	;path-len LDA2 #0000 EQU2 ?&dash
+		;plumb/out LDA2 ;PATH-BUF LDA2 ;path-len LDA2
+		DUP2 #00c8 LTH2 ?&phave
+		POP2 #00c8
+		&phave
+		mem-app ;plumb/out STA2
+		!&pnl
+	&dash
+	;s-pmb-hdr #0019 ADD2 plumb-app
+	&pnl
+	;s-pmb-hdr #001b ADD2 plumb-app
+	( line: / col: — the 1-based caret position at plumb time )
+	;s-pmb-hdr #000c ADD2 plumb-app
+	;plumb/out LDA2 gap-cur lines-line-of ;plumb/dec mem-dec
+	;plumb/out STA2
+	;s-pmb-hdr #001b ADD2 plumb-app
+	;s-pmb-hdr #0013 ADD2 plumb-app
+	;plumb/out LDA2 lines-col-of INC2 ;plumb/dec mem-dec
+	;plumb/out STA2
+	;s-pmb-hdr #001b ADD2 plumb-app
+	( the blank line between the header and the body )
+	;s-pmb-hdr #001b ADD2 plumb-app
+	( the body: cap = 511 minus the staged header )
+	;plumb/out LDA2 ;IO-BUF LDA2 SUB2 #01ff SWP2 SUB2 ;tmp/f STA2
+	;plumb/tt LDA2 ;plumb/tf LDA2 SUB2
+	;tmp/f LDA2 LTH2 ?&bhave
+		( span exceeds the cap: tt = tf + cap )
+		;plumb/tf LDA2 ;tmp/f LDA2 ADD2 ;plumb/tt STA2
+	&bhave
+	;plumb/tf LDA2 ;plumb/tt LDA2 plumb-app-off
+	( one write: success must equal the staged length )
+	;plumb/pth LDA2 .File1/name DEO2
+	;plumb/out LDA2 ;IO-BUF LDA2 SUB2 .File1/length DEO2
+	;IO-BUF LDA2 .File1/write DEO2
+	.File1/success DEI2 .File1/length DEI2 EQU2 ?&sent
+	( write failed: the sink vanished — re-check on failure,
+	  app.md section 7.5 )
+	#00 ;plumb/ok STA
+	;s-no-plumb str-len ;s-no-plumb SWP2 tag-status
+	#01 JMP2r
+	&sent
+	;s-plumbed str-len ;s-plumbed SWP2 tag-status
+	#01 JMP2r
+	&absent
+	;s-no-plumb str-len ;s-no-plumb SWP2 tag-status
+	#01 JMP2r
+
+( -- : the Plumb verb — body Normal routes to the token under the
+  caret (a selection overrides detection), tag focus to tag/cur;
+  SPEC sections 6.3 rules 3 and 11. The sink's absence toasts even
+  without a token: the verb reports the unavailable service. )
+@act-plumb ( -> )
+	( the verb plumbs every token form — clear any links-only scope
+	  a previous Enter left behind )
+	#00 ;plumb/scope STA
+	;plumb/ok LDA #00 EQU ?&absent
+	;edit/focus LDA #01 EQU ?&tag
+	( body Normal only: Insert stays silent, Visual actions are a
+	  later slice )
+	;edit/mode LDA #00 NEQ ?&silent
+	( an active selection overrides token detection, launcher.md
+	  section 2.8 the selected query string )
+	;sel/anchor LDA2 DUP2 LIT2 ffff EQU2 ?&caret
+	gap-cur EQU2 ?&caret
+	( min..max — the caret may sit before or after the anchor )
+	;sel/anchor LDA2 gap-cur LTH2 ?&sel-a
+		gap-cur ;plumb/tf STA2
+		;sel/anchor LDA2 ;plumb/tt STA2
+		!&sel-send
+	&sel-a
+		;sel/anchor LDA2 ;plumb/tf STA2
+		gap-cur ;plumb/tt STA2
+	&sel-send
+	;plumb/dest ;s-pmb-edit #0005 mem-cpy
+	plumb-build ?act-redraw
+	JMP2r
+	&caret
+		plumb-set-gap
+		gap-cur plumb-scan ?act-redraw
+		JMP2r
+	&tag
+		plumb-set-tag
+		;tag/cur LDA2 plumb-scan ?act-redraw
+		JMP2r
+	&absent
+		;s-no-plumb str-len ;s-no-plumb SWP2 tag-status
+		!act-redraw
+	&silent
+	( body Insert/Visual: the chord is a Normal-mode verb )
+	JMP2r
+
+( -- : pointer rule 4 — a right-click plumbs the token under the
+  clicked cell, no caret motion; the absence toasts like the verb. )
+@plumb-pointer ( -- )
+	#00 ;plumb/scope STA
+	;plumb/ok LDA #00 EQU ?&absent
+	plumb-set-gap
+	.Mouse/x DEI2 .Mouse/y DEI2 view-caret-at
+	plumb-scan
+	#02 ;edit/dirty LDA ORA ;edit/dirty STA
+	JMP2r
+	&absent
+	;s-no-plumb str-len ;s-no-plumb SWP2 tag-status
+	#02 ;edit/dirty LDA ORA ;edit/dirty STA
+	JMP2r

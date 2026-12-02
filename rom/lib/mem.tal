@@ -50,3 +50,57 @@
 		&next
 		;tmp/e LDA2 INC2 ;tmp/e STA2
 		!&loop
+
+( dst* src* n* -- dst-end* : copy n bytes, return the advanced dst.
+  Slots: c = dst cursor, b = src, d = count. )
+@mem-app ( dst* src* n* -- dst* )
+	;tmp/d STA2
+	;tmp/b STA2
+	;tmp/c STA2
+	&loop
+		;tmp/d LDA2 #0000 EQU2 ?&done
+		;tmp/b LDA2 LDA ;tmp/c LDA2 STA
+		;tmp/c LDA2 INC2 ;tmp/c STA2
+		;tmp/b LDA2 INC2 ;tmp/b STA2
+		;tmp/d LDA2 #0001 SUB2 ;tmp/d STA2
+		!&loop
+	&done
+	;tmp/c LDA2
+	JMP2r
+
+( dst* n* park* -- dst-end* : append n as decimal ascii. The div loop
+  parks digits in reverse at park..park+5, then emits them reversed.
+  park must hold at least 6 bytes; callers pass their own zone (the
+  journal parks in JNL-BUF tail space, plumb in its own scratch).
+  Slots: d = n, p = park, f = quotient, e = digit count, c = dst. )
+@mem-dec ( dst* n* park* -- dst* )
+	;tmp/p STA2
+	;tmp/d STA2
+	;tmp/c STA2
+	#00 ;tmp/e STA
+	&div
+		;tmp/d LDA2 #0000 EQU2 ?&emit
+		( q = n / 10 parks in tmp/f ; digit = n - q*10 — NIP drops
+		  the short's high byte, the ADD is a byte add: without it the
+		  high 00 leaks onto the stack per digit )
+		;tmp/d LDA2 #000a DIV2 ;tmp/f STA2
+		;tmp/d LDA2 ;tmp/f LDA2 #000a MUL2 SUB2
+		NIP
+		#30 ADD
+		( digit byte -> park[count] )
+		;tmp/e LDA #00 SWP ;tmp/p LDA2 ADD2 STA
+		;tmp/e LDA INC ;tmp/e STA
+		;tmp/f LDA2 ;tmp/d STA2
+		!&div
+	&emit
+	&emit-loop
+		;tmp/e LDA #00 EQU ?&emit-done
+		( digit = park[count-1] -> dst ; dst++ ; count-- )
+		;tmp/e LDA #01 SUB #00 SWP ;tmp/p LDA2 ADD2 LDA
+		;tmp/c LDA2 STA
+		;tmp/c LDA2 INC2 ;tmp/c STA2
+		;tmp/e LDA #01 SUB ;tmp/e STA
+		!&emit-loop
+	&emit-done
+	;tmp/c LDA2
+	JMP2r

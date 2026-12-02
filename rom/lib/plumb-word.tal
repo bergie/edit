@@ -1,0 +1,199 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( plumb-word.tal — the word-run half of the plumb detector, split
+  from plumb-scan.tal for the module-size cap: the character-class
+  table, the scheme and path:line resolvers, and the expansion of
+  the word run around the probe. The span is staged by
+  plumb-scan.tal in plumb/tf..tt; the to: destination lands in
+  plumb/dest. Scratch: tmp/b..f. )
+
+( b^ -- bits^ : the class-table entry; non-ASCII bytes carry no
+  class. Bits: 01 url-class, 02 word-class, 04 alpha, 08 digit,
+  10 line-stop — one 128-byte table, five branchless tests. )
+@plumb-cls ( b^ -- bits^ )
+	DUP #7f GTH ?&no
+	#00 SWP ;plumb-tbl ADD2 LDA
+	JMP2r
+	&no
+	POP
+	#00
+	JMP2r
+
+( b^ -- f^ : the URL word class. )
+@plumb-class ( b^ -- f^ )
+	plumb-cls #01 AND #00 NEQ
+	JMP2r
+
+( b^ -- f^ : the plain word class. )
+@plumb-word ( b^ -- f^ )
+	plumb-cls #02 AND #00 NEQ
+	JMP2r
+
+( b^ -- f^ : A-Z, a-z. )
+@plumb-alpha ( b^ -- f^ )
+	plumb-cls #04 AND #00 NEQ
+	JMP2r
+
+( b^ -- f^ : 0-9. )
+@plumb-digit ( b^ -- f^ )
+	plumb-cls #08 AND #00 NEQ
+	JMP2r
+
+( b^ -- f^ : the line-stop set: LF, NUL, CR and the tag separator. )
+@plumb-stop ( b^ -- f^ )
+	plumb-cls #10 AND #00 NEQ
+	JMP2r
+
+@plumb-tbl
+	10 00 00 00 00 00 00 00 00 00 10 00 00 10 00 00
+	00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	00 00 00 03 00 03 03 00 00 00 00 03 00 03 03 01
+	0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 01 00 00 03 00 03
+	00 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07
+	07 07 07 07 07 07 07 07 07 07 07 00 00 00 00 03
+	00 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07
+	07 07 07 07 07 07 07 07 07 07 07 00 10 00 03 00
+
+( -- ok^ : when the staged span opens with a scheme — letters, a
+  colon, 1..10 bytes — rewrite plumb/dest to the scheme letters and
+  return 1; leave everything untouched on failure. )
+@plumb-scheme ( -- ok^ )
+	( k = the first colon in the span ; the cursor only increments,
+	  so the span end is reached by equality )
+	;plumb/tf LDA2 ;tmp/b STA2
+	&k
+		;tmp/b LDA2 ;plumb/tt LDA2 EQU2 ?&no
+		;tmp/b LDA2 plumb-get #3a EQU #00 EQU ?&k-adv
+		!&have
+		&k-adv
+			;tmp/b LDA2 INC2 ;tmp/b STA2
+			!&k
+	&have
+		( the head is 1..10 letters before the colon )
+		;tmp/b LDA2 ;plumb/tf LDA2 SUB2
+		DUP2 #0000 EQU2 ?&no
+		DUP2 LIT2 000b GTH2 ?&no
+		POP2
+		( all head bytes must be letters )
+		;plumb/tf LDA2 ;tmp/f STA2
+		&alpha
+			;tmp/f LDA2 ;tmp/b LDA2 EQU2 ?&yes
+			;tmp/f LDA2 plumb-get plumb-alpha #00 EQU ?&no
+			;tmp/f LDA2 INC2 ;tmp/f STA2
+			!&alpha
+	&no
+	#00
+	JMP2r
+	&yes
+		( dest = the head letters [tf, k) )
+		;plumb/tf LDA2 ;tmp/b LDA2 plumb-dest-set
+		#01
+		JMP2r
+
+( -- ok^ : when the staged span is a path:line pair — a trailing
+  colon plus digits, with a / or . in the head — rewrite plumb/dest
+  to edit and return 1; leave everything untouched on failure. )
+@plumb-pathline ( -- ok^ )
+	( k2 = the last colon in the span ; the cursor only decrements,
+	  so the span start is reached by equality )
+	;plumb/tt LDA2 #0001 SUB2 ;tmp/b STA2
+	&k
+		;tmp/b LDA2 ;plumb/tf LDA2 EQU2 ?&no
+		;tmp/b LDA2 plumb-get #3a EQU ?&have
+		;tmp/b LDA2 #0001 SUB2 ;tmp/b STA2
+		!&k
+	&have
+		( the tail after the colon is 1..5 digits )
+		;tmp/b LDA2 INC2 ;tmp/c STA2
+		;tmp/c LDA2 ;plumb/tt LDA2 EQU2 ?&no
+		&tail
+			;tmp/c LDA2 ;plumb/tt LDA2 EQU2 ?&tail-ok
+			;tmp/c LDA2 plumb-get plumb-digit #00 EQU ?&no
+			;tmp/c LDA2 INC2 ;tmp/c STA2
+			!&tail
+		&tail-ok
+		( the head must name a path: a / or . somewhere in it )
+		;plumb/tf LDA2 ;tmp/f STA2
+		&head
+			;tmp/f LDA2 ;tmp/b LDA2 EQU2 ?&no
+			;tmp/f LDA2 plumb-get
+			DUP #2f EQU ?&yes
+			DUP #2e EQU ?&yes
+			POP
+			;tmp/f LDA2 INC2 ;tmp/f STA2
+			!&head
+	&no
+	#00
+	JMP2r
+	&yes
+		POP
+		;plumb/dest ;s-pmb-edit #0005 mem-cpy
+		#01
+		JMP2r
+
+( cls* -- : expand plumb/tf..tt around the probe over the character
+  class whose routine address arrives on the stack; caps the walk at
+  512 bytes each way. Slots: e = the class routine. )
+@plumb-expand ( cls* -- )
+	;tmp/e STA2
+	( left: tf = the first in-class byte of the run )
+	;plumb/n LDA2 ;plumb/tf STA2
+	&w
+		;plumb/tf LDA2 ;plumb/ls LDA2 EQU2 ?&w-done
+		;plumb/tf LDA2 #0001 SUB2 plumb-get
+		;tmp/e LDA2 JSR2
+		DUP #00 EQU ?&w-pop
+		POP
+		;plumb/tf LDA2 #0001 SUB2 ;plumb/tf STA2
+		( cap: n - tf < 512 keeps the run on the probe's line )
+		;plumb/n LDA2 ;plumb/tf LDA2 SUB2 LIT2 0200 LTH2 ?&w
+		!&w-done
+	&w-pop
+		POP
+	&w-done
+	( right: tt = one past the last in-class byte )
+	;plumb/n LDA2 INC2 ;plumb/tt STA2
+	&e
+		;plumb/tt LDA2 ;plumb/le LDA2 EQU2 ?&e-done
+		;plumb/tt LDA2 plumb-get
+		;tmp/e LDA2 JSR2
+		DUP #00 EQU ?&e-pop
+		POP
+		;plumb/tt LDA2 INC2 ;plumb/tt STA2
+		( cap: tt - n < 512 )
+		;plumb/tt LDA2 ;plumb/n LDA2 SUB2 LIT2 0200 LTH2 ?&e
+		!&e-done
+	&e-pop
+		POP
+	&e-done
+	JMP2r
+
+( -- ok^ : the word run around the probe — a scheme URL, a
+  path:line pair, or the plain cursor word. The probe byte itself
+  must be in the URL class — a caret on a separator is tokenless;
+  the caller's second probe at n-1 covers the rest position after a
+  token. )
+@plumb-run ( -- ok^ )
+	;plumb/n LDA2 plumb-get plumb-class #00 EQU ?&no
+	;plumb-class plumb-expand
+	( 1: scheme URL — to: the scheme, body the whole run )
+	plumb-scheme ?&yes
+	( links-only scope: Enter plumbs only the link forms, SPEC
+	  section 6.3 rule 11 — a path:line or bare word stays a move )
+	;plumb/scope LDA #00 EQU ?&run2
+	#00
+	JMP2r
+	&run2
+	( 2: path:line )
+	plumb-pathline ?&yes
+	( 3: the plain word — re-expand without the colon/slash class )
+	;plumb/n LDA2 plumb-get plumb-word #00 EQU ?&no
+	;plumb-word plumb-expand
+	( an empty word span is tokenless )
+	;plumb/tt LDA2 ;plumb/tf LDA2 EQU2 ?&no
+	;plumb/dest ;s-pmb-edit #0005 mem-cpy
+	&yes
+	#01
+	JMP2r
+	&no
+	#00
+	JMP2r
