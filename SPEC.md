@@ -1,6 +1,6 @@
 # Volvelle Text Editor Specification (`edit.rom`)
 * **Version:** `90K` (Kelvin Versioning — each accepted revision decrements; `100K` was the initial implementation baseline)
-* **Version history:** `90K` brings the specification in sync with the reference ROM's current architecture — register-file placement (§2.1), display tiers, row layout, soft wrap, viewport-follow and the line-number gutter (§6.1), the single generated mono atlas (§4), manifest chords (§6.3), the `.snarf` mechanism as implemented (§7.2) — and adds the terminal Console front-end (§9).
+* **Version history:** `90K` brings the specification in sync with the reference ROM's current architecture and the Volvelle platform docs — register-file placement (§2.1), the three-atlas memory map (§2.2, §4), display tiers and row layout, soft wrap, viewport-follow and the line-number gutter (§6.1), manifest chords (§6.3), the `.snarf` mechanism as implemented (§7.2), the recovery journal (§7.5) — and re-bases the host protocols on the platform contracts: relative `sys/` paths (no leading slashes), `sys/plumb` as `key: value` messages (§7.3), and the `open` request file replacing the former control file (§7.4).
 * **License:** Specification CC0-1.0; Reference ROM EUPL-1.2
 * **Target VM:** Uxn / Varvara (64 KB RAM, 2-bit 4-color display, `Console`, `Screen`, `Controller`, `Mouse`, `File` devices)
 * **Target Hardware:** LilyGO T-Deck Max (320×240 e-ink, `TCA8418` matrix keyboard, capacitive touchscreen), Mobile Touchscreen (Android/Termux, Web PWA), Desktop (macOS/Linux with hardware keyboard and 3-button pointer), Terminal session (`uxncli` over SSH or serial, §9)
@@ -13,7 +13,7 @@
 
 1. **Modal Keyboard Editing (Vim-compatible):** Fast `Normal`, `Insert`, `Visual`, and `Visual-Line` editing when a physical keyboard is attached (T-Deck Max, laptop, desktop).
 2. **Editable Command Tag Bar (Plan 9 Acme-inspired):** A top editable command bar populated with actionable verbs (`Put`, `Undo`, `Search`, `Plumb`, `Exit`) and arbitrary `:ex` commands, executable via desktop middle-click, touch long-press (400 ms), or `Enter`.
-3. **Hypertext Plumbing & `$VISUAL` Contract:** Link-following (`[[wikilinks]]`, `[md](links)`, URLs, `file:line`) delegates path resolution, note creation, and live collaboration (`y-reticulum` / RRCP) to the host sidecar via `/sys/plumb` and `/sys/edit/ctl`, while honoring standard Unix `$VISUAL` blocking and exit-code semantics.
+3. **Hypertext Plumbing & `$VISUAL` Contract:** Link-following (`[[wikilinks]]`, `[md](links)`, URLs, `file:line`) delegates path resolution, note creation, and live collaboration (`y-reticulum` / RRCP) to the host via `sys/plumb`, while honoring standard Unix `$VISUAL` blocking and exit-code semantics. Host → ROM requests follow the platform's one open-request contract (stock-emulator argv, the host-written `open` file consumed at boot and on file-change wake — `app.md` §7.6, `launcher.md` §2.8; §7.4). All Volvelle paths are relative to the ROM's working directory (`launcher.md` §1): `sys/plumb`, `sys/ui/font-scale`, `.snarf` — no leading slashes, no absolute paths constructed by the ROM.
 4. **Terminal Console Front-End:** the same core — gap buffer, undo ring, line index, tag bar, modal machines, host protocols — presented over the `Console` device as an ANSI/VT100 text UI when the host provides no `Screen`. One binary, two front-ends, selected at reset; never a per-device build (§9).
 
 ---
@@ -28,20 +28,20 @@ Varvara memory-maps every device register over `0x0000–0x00ff`, so that region
 
 | Offset | Size | Symbol | Description |
 | :--- | :--- | :--- | :--- |
-| `0x00–0x07` | 8 B | `buf/` | Gap buffer: `base` (arena start, `0x5400`), `gap-s`, `gap-e`, `end` (`0xfffe` sentinel avoids 16-bit wrap) — each 2 B (§3.1). |
+| `0x00–0x07` | 8 B | `buf/` | Gap buffer: `base` (arena start, `0x9000`), `gap-s`, `gap-e`, `end` (`0xfffe` sentinel avoids 16-bit wrap) — each 2 B (§3.1). |
 | `0x08–0x09` | 2 B | `sel/anchor` | Logical byte offset of selection start (`0xffff` = no active selection). |
 | `0x0a–0x0d` | 4 B | `view/` | `top` (2 B, logical byte offset of the first visible cell), `row`, `col` (1 B each, cursor cell). |
 | `0x0e–0x15` | 8 B | `edit/` | `mode` (`0x00` Normal, `0x01` Insert, `0x02` Visual, `0x03` Visual-Line), `focus` (`0x00` Body, `0x01` Tag), `dirty` (`0x01` unsaved edits, `0x02` screen dirty, `0x04` full layout reflow), `flags` (`0x01` `$VISUAL` temp mode, `0x02` collab active, `0x04` read-only), `count` (2 B, motion multiplier prefix), `op` (pending operator), `reg` (active register), `saved-mode` (body mode preserved while Tag focused). |
 | `0x16–0x1e` | 9 B | `ptr/` | `down-x`, `down-y` (2 B each, pointer-down coordinates), `prev` (previous `Mouse/state` bitmask), `hold` (frame counter at 60 Hz; fires synthetic Middle-Click at `24`), `gesture` (`0x00` IDLE, `0x01` DOWN_PENDING, `0x02` DRAG_SELECT, `0x03` LONG_FIRED, `0x04` CHORD_LOCK). |
 | `0x1f–0x22` | 4 B | `tag/` | `len` (2 B, byte length of the Acme tag bar text), `cur` (2 B, caret byte offset). |
 | `0x23–0x26` | 4 B | `line/` | `cnt` (2 B, valid `line-idx` entries, `0..1024`), `cur` (2 B, 1-based line number of the body cursor). |
-| `0x27–0x2a` | 4 B | `undo/` | `head` (2 B, ring write offset), `tail` (2 B, oldest valid record offset), both into `0x4000–0x47ff`. |
-| `0x2b–0x2f` | 5 B | `sys/` | `w`, `h` (2 B each, cached read-back `Screen/width`/`height`), `tier` (display breakpoint), `poll` (frame countdown for `/sys/edit/ctl`). |
+| `0x27–0x2a` | 4 B | `undo/` | `head` (2 B, ring write offset), `tail` (2 B, oldest valid record offset), both into `0x6200–0x6a00`. |
+| `0x2b–0x2f` | 5 B | `sys/` | `w`, `h` (2 B each, cached read-back `Screen/width`/`height`), `tier` (display breakpoint), `poll` (reserved — the frame countdown register for post-plumb reply handling when that slice ships). |
 | `0x30–0x38` | 9 B | `rec/` | Undo/expansion record staging: `type`, `start`, `off`, `len`, `src`. |
-| `0x39–0x4e` | 22 B | `tmp/` | Leaf-routine scratch (`a`–`f`, `j`, `l`, `m` 2 B; `g`, `h`, `i`, `k` 1 B) — not preserved across `JSR2`. |
+| `0x39–0x54` | 28 B | `tmp/` | Leaf-routine scratch (`a`–`g`, `j`, `l`–`p` 2 B; `h`, `i`, `k`, `q` 1 B) — not preserved across `JSR2`; `n`–`q` are the per-cell render pocket, `l` the Large band counter. |
 | `0x4f–0x50` | 2 B | `path-len` | Byte length of the path in the Path Buffer. |
 | `0x51–0x70` | 32 B | `status` | Right-aligned tag-bar status text (NUL-terminated). |
-| `0x71–0x79` | 9 B | `xrec/` | `System/expansion` operation record staging (`op`, `len`, `sbank`, `saddr`, `dbank`, `daddr`). |
+| `0x71–0x7b` | 11 B | `xrec/` | `System/expansion` operation record staging (`op` 1 B; `len`, `sbank`, `saddr`, `dbank`, `daddr` 2 B each). |
 | `0x7a` | 1 B | `con/mode` | Front-end: `0x00` Screen (§4–§8), `0x01` Console (§9). |
 | `0x7b` | 1 B | `con/esc` | Console decoder state: `0x00` ground, `0x01` after-ESC, `0x02` CSI/SS3 accumulation. |
 | `0x7c–0x7f` | 4 B | `con/rows`, `con/cols` | Probed terminal size, 2 B each (§9.2). |
@@ -51,24 +51,30 @@ Varvara memory-maps every device register over `0x0000–0x00ff`, so that region
 
 ### 2.2 Main Memory Map (`0x0100–0xffff`)
 
+The map packs one binary, three font atlases (the HIG §4.3 three-step zoom) and the working set into 64 KB; the document arena gives up size to carry the atlas set. Addresses mirror `rom/vars.tal` and the generator pads in the Makefile.
+
 | Address Range | Size | Region Name | Contents & Purpose |
 | :--- | :--- | :--- | :--- |
-| `0x0100–0x2eff` | 11,776 B | **ROM Code** | Reset vector, device handlers, input router, gap buffer, renderer, and plumbing I/O. Code must stay below the register file. |
+| `0x0100–0x2eff` | 11,776 B | **ROM Code (core)** | Reset vector, device handlers, input router, gap buffer, undo, line index, tag bar, modal machines, host protocols, menubar. Code must stay below the register file. |
 | `0x2f00–0x2fff` | 256 B | **Register File** | The §2.1 register map (Varvara's `0x0000–0x00ff` is the device page). |
-| `0x3000–0x3fff` | 4,096 B | **Glyph Atlas** | The generated 1-bit mono font atlas (see Section 4); the remainder is headroom. |
-| `0x4000–0x47ff` | 2,048 B | **Undo Ring** | Circular buffer of variable-length reversible edit records. |
-| `0x4800–0x4fff` | 2,048 B | **Line Index** | Big-endian 16-bit logical offsets of `\n` characters for the first 1,024 lines. |
-| `0x5000–0x50ff` | 256 B | **Tag Buffer** | Editable UTF-8 text of the top Acme command bar. |
-| `0x5100–0x51ff` | 256 B | **Path Buffer** | Null-terminated UTF-8 path of the currently open file. |
-| `0x5200–0x53ff` | 512 B | **I/O Staging** | Staging area for `/sys/plumb`, `/sys/edit/ctl`, `.snarf` chunks, and startup splash glyphs. |
-| `0x5400–0xfffe` | 44,030 B | **Gap Buffer** | Active document text arena (`buf/base` to `buf/end`). |
+| `0x3100–0x36f0` | 1,520 B | **Standard Atlas** | The generated 8×16 mono atlas (95 glyphs, 16 B/glyph; §4). |
+| `0x3700–0x3eb0` | 1,968 B | **Compact Atlas** | The 8×8 mono atlas as 2 bpp tiles (8 B planes + 8 B padding per glyph; §4). |
+| `0x3eb0–0x4bff` | 3,184 B | **ROM Code (late)** | Modules parked after the atlases: pointer/wrapmove, journal, deep links, per-cell renderer, caret. |
+| `0x4c00–0x6130` | 5,424 B | **Large Atlas** | The 16×24 mono atlas (96 glyphs, 48 B/glyph: three 8-row bands × two columns; §4). |
+| `0x6200–0x6a00` | 2,048 B | **Undo Ring** | Circular buffer of variable-length reversible edit records. |
+| `0x6a00–0x7200` | 2,048 B | **Line Index** | Big-endian 16-bit logical offsets of `\n` characters for the first 1,024 lines. |
+| `0x7200–0x7300` | 256 B | **Tag Buffer** | Editable UTF-8 text of the Acme tag bar. |
+| `0x7300–0x7400` | 256 B | **Path Buffer** | Null-terminated UTF-8 path of the currently open file. |
+| `0x7400–0x7600` | 512 B | **I/O Staging** | Staging for `sys/plumb` messages, `open` requests, `.snarf` chunks. |
+| `0x7600–0x8fff` | 6,656 B | **ROM Code (band)** | The render/band modules that outgrew the early regions: gfx, render. |
+| `0x9000–0xfffe` | 28,670 B | **Gap Buffer** | Active document text arena (`buf/base` to `buf/end`). A documented deviation from the earlier 44 KB map — the atlas set trades document size. |
 
 ---
 
 ## 3. UTF-8 Gap Buffer & Undo Ring
 
 ### 3.1 Gap Buffer Invariants
-Let $B = \text{buf/base}$ (`0x5400`), $G_s = \text{buf/gap-s}$, $G_e = \text{buf/gap-e}$, and $E = \text{buf/end}$ (`0xfffe`):
+Let $B = \text{buf/base}$ (`0x9000`), $G_s = \text{buf/gap-s}$, $G_e = \text{buf/gap-e}$, and $E = \text{buf/end}$ (`0xfffe`):
 
 1. **Bounds Ordering:** $B \le G_s \le G_e \le E$.
 2. **Logical Byte Length:** $L = (G_s - B) + (E - G_e)$.
@@ -94,7 +100,7 @@ The buffer stores raw UTF-8 bytes without transcoding. All cursor movement and d
 
 Insertion is byte-granular: Controller and Console deliver UTF-8 one byte per event, so a multi-byte character enters the buffer as consecutive single-byte inserts; atomicity is enforced where the invariants demand it — cursor motion and deletion, per the rules above.
 
-### 3.3 Undo Ring Record Format (`0x4000–0x47ff`)
+### 3.3 Undo Ring Record Format (`0x6200–0x6a00`)
 Each undo entry is doubly length-framed to allow backward scanning from `undo/head`:
 
 ```text
@@ -109,18 +115,20 @@ Each undo entry is doubly length-framed to allow backward scanning from `undo/he
 
 ---
 
-## 4. Typography & Glyph Atlas (`0x3000–0x3fff`)
+## 4. Typography & Glyph Atlas (HIG §4)
 
-`edit.rom` embeds one pre-rasterized 1-bit bitmap atlas, generated by the build from the vendored font binary and never hand-authored inline:
+`edit.rom` embeds three pre-rasterized atlases of the vendored **Atkinson Hyperlegible Mono** face — the HIG §4.3 three-step zoom (`Alt+T` cycles Standard → Compact → Large globally). Each is generated by the build from the vendored font binary and never hand-authored inline:
 
 | Address | Size | Contents |
 | --- | --- | --- |
-| `0x3000` | 1,520 B | **Atkinson Hyperlegible Mono:** 95 ASCII glyphs (`0x20–0x7e`) × 16 B (`8×16` cells), emitted as hex literals into `rom/lib/font-atlas.tal` by `make` from the vendored `atkinson-mono-8x16.uf2`. |
+| `0x3100` | 1,520 B | **Standard (8×16):** 95 ASCII glyphs (`0x20–0x7e`) × 16 B, emitted as hex literals into `rom/lib/font-atlas.tal` by `make` from the vendored `atkinson-mono-8x16.uf2`. The default atlas — zoom step 0. |
+| `0x3700` | 1,968 B | **Compact (8×8, zoom step 1):** the 8×8 mono atlas widened to 2 bpp tiles — each 1-bpp glyph row is followed by an 8-byte padding plane, 16 B/glyph — so the same sprite DEO addresses the two planes without a stride change. |
+| `0x4c00` | 5,424 B | **Large (16×24, zoom step 2):** the 16×24 mono atlas, 96 glyphs × 48 B — three 8-row bands × two 8-px sprite columns; the left column occupies bytes `+0..23`, the right `+24..47`. |
 
-The same atlas serves the body, the Acme tag bar, the gutter digits, and the status text. The earlier dual-face table (proportional tag face, Extended Latin pack, Unicode lookup table) is dropped, and the Ceva display-face splash is deferred; `0x3000` onward beyond the mono atlas stays headroom for future packs.
+The active atlas serves the body, the tag bar, the gutter digits, and the status text; glyph addressing follows the zoom step's stride (16 at the 8-tall zooms, 48 at Large). The earlier dual-face table (proportional tag face, Extended Latin pack, Unicode lookup table) is dropped, and the Ceva display-face splash is deferred.
 
 * **Cell rules:** each UTF-8 leading byte advances the column by one `8 px` cell and draws the atlas glyph for its byte value; continuation bytes draw nothing and advance nothing; bytes outside `0x20–0x7e` (control codes, unmapped codepoints) render the blank (space) glyph but still advance one cell.
-* **Cursor shapes:** Normal mode draws a solid `8×16` ink block with the glyph under it re-drawn in paper color; Insert mode draws a `2 px` accent bar with a transparent-background blend and the cell's glyph re-drawn over it, so the character stays readable inside the caret.
+* **Cursor shapes:** Normal mode draws a solid cell-sized ink block with the glyph under it re-drawn in paper color; Insert mode draws a `2 px` accent bar spanning the cell height with a transparent-background blend and the cell's glyph re-drawn over it, so the character stays readable inside the caret. Cell size follows the active zoom step (§6.1.2).
 
 ---
 
@@ -128,14 +136,16 @@ The same atlas serves the body, the Acme tag bar, the gutter digits, and the sta
 
 `edit.rom` renders strictly with Varvara's 4 color indices (`0..3`) configured via `System` (`0x08–0x0d`), ensuring crisp readability on both 4-level e-ink (T-Deck Max) and color screens without anti-aliasing.
 
-| Color Index | Semantic Role | Default Light / E-Ink | Tactical Dark (Night Watch) | UI & Syntax Element Assignment |
+| Color Index | Semantic Role (HIG §3) | Day Polarity (E-Ink Default) | Night Polarity (Low-Light) | UI & Syntax Element Assignment |
 | --- | --- | --- | --- | --- |
-| **`0` (BG)** | Primary Canvas | `#f4f1ea` | `#0d0f12` | Main document background; unfocused tag bar background. |
-| **`1` (FG)** | Primary Ink | `#111111` | `#e6e2d8` | Body text; Normal-mode inverted cursor block; tag bar text; `1 px` tag divider. |
-| **`2` (ACCENT)** | Interactive & Structure | `#003399` | `#ffcc00` | `[[wikilinks]]`, `[md](links)`, `http(s)://` URLs; Markdown `#` heading text; `2 px` focused tag bar border; Insert-mode `2 px` vertical caret. |
-| **`3` (MUTED)** | Chrome & Syntax Markers | `#8c8880` | `#4a5058` | Dimmed Markdown punctuation (`#`, `*`, `_`, ```, `[[`, `]]`); `~` empty-line markers; Visual selection background fill; tag action verb pill backgrounds. |
+| **`0` (BG)** | Canvas Background | `#ffffff` Paper White | `#000000` Pitch Black | Main document background; unselected tag-bar fill. |
+| **`1` (FG)** | Primary Ink | `#000000` Deep Ink | `#ffffff` Crisp White | Body text; Normal-mode inverted cursor block; tag bar text; `1 px` tag divider. |
+| **`2` (MUTED)** | Muted / Hairline | `#aaaaaa` Mid Grey | `#555555` Dim Grey | `1 px` tag divider; `~` empty-line markers. |
+| **`3` (ACCENT)** | Accent / Alert | `#444444` Charcoal | `#cccccc` Pale Grey | `[[wikilinks]]`, `[md](links)`, `http(s)://` URLs; Markdown `#` heading text; Insert-mode `2 px` vertical caret. |
 
-The ROM's built-in fallback theme encodes the Light/E-Ink column of this table at Varvara's 4-bit channel precision (`System/r|g|b` = `#f108 #f138 #e198`); a `.theme` file overrides it at startup.
+**Theme loading (app.md §5.2):** at reset the ROM runs the shared `lib/theme.tal` (`theme/load`): the literal name `.theme` in the File device root — 6 raw bytes, the upstream theme format (`r`/`g`/`b` shorts, colors `0`/`1` high and `2`/`3` low). The user theme owns **one polarity side**: `theme/load` classifies its canvas color (index `0`, weighted `5r+9g+2b`; below half scale is Night) and that side serves the user palette; the other side falls back to the HIG §3 built-ins (Day `#f0a4`, Night `#0f5c`). An absent, short, or malformed `.theme` owns neither side and the Day built-in is the identity — degrade, don't break. `Alt+I` runs `theme/flip` — wired before printable-key handling (the manifest scan answers it, so it works in every mode) — and palette writes recolor in place, so no redraw is needed. Daylight-first: Day is the default identity.
+
+**Two-tone legibility (MUST, HIG §3):** text and interactive targets stay fully legible using only indices `0` and `1`; the selection and the Normal-mode caret use **video inversion**, never color alone.
 
 ### 5.1 Single-Pass Line Scanner
 
@@ -153,20 +163,23 @@ Each visible line is styled in a single left-to-right pass at render time (zero 
 ### 6.1 Hardware & Display Normalization
 
 1. **Display Tier (`sys/tier`):** Determined on startup and `Screen` resize (`#22 DEI2` / `#24 DEI2`):
-* `sys/w <= 256` $\rightarrow$ `sys/tier = 0` (Compact / T-Deck Max: 320×240).
-* `256 < sys/w <= 360` $\rightarrow$ `sys/tier = 1` (Mobile portrait).
-* `sys/w > 360` $\rightarrow$ `sys/tier = 2` (Desktop / tablet landscape).
+* `sys/w <= 256` → `sys/tier = 0` (Compact).
+* `256 < sys/w <= 360` → `sys/tier = 1` (Mobile / T-Deck Max: 320×240).
+* `sys/w > 360` → `sys/tier = 2` (Desktop / tablet landscape).
 
-2. **Row Layout:** Row 0 (the top `16 px`) belongs to the host status strip (composited by the Volvelle host's status ROM in the dual-VM host); the editor leaves it blank. The Acme tag bar renders on Row 1 at `y = 16`, `12 px` tall on `sys/tier = 0` and `16 px` otherwise. `TAG-H` is the total space reserved above the body (`28 px` compact, `32 px` otherwise); body rows are `16 px` tall and the viewport shows $(sys/h − TAG\text{-}H) / 16$ rows — `13` at 320×240.
+2. **Row Layout:** the editor owns the full canvas; the Volvelle host composites its status strip as a separate window above this one (HIG §2.2), so no row is reserved for it. The Acme tag bar renders on Row 0 at `y = 0`, `12 px` tall on `sys/tier = 0` and `16 px` otherwise; at the Large zoom step (§4) the tag row is one Large cell (`24 px`). `TAG-H` is the total space reserved above the body; body rows are `16 px` tall at the Standard zoom, `10 px` at Compact (2 px leading between the 8 px glyphs), and `24 px` at Large — the viewport shows $(sys/h − TAG\text{-}H − \text{menubar row}) / \text{cell-h}$ rows — `13` at 320×240 Standard.
 
 3. **Line-Number Gutter:** the gutter is one `8 px` cell per decimal digit of the last line number plus one padding cell (two cells minimum). Each body row that begins a line draws its number — absolute in Insert mode, relative to `line/cur` in Normal and Visual modes, and always absolute on the cursor's own row. Body text and the caret shift right by the gutter width.
 
 4. **Soft Wrap:** `view/top` is a logical byte offset that may sit mid-line or mid-wrapped-row. `view-cols = (sys/w − gutter) / 8`; a line occupies $\lceil(\text{codepoints} + 1) / view\text{-}cols\rceil$ wrapped rows, the `+1` reserving the end-of-line caret position. A wrapped sub-row maps to its byte offset by walking codepoints to column `sub × view-cols`, clamped to the line end. After every motion and edit, viewport-follow scrolls so the caret's wrapped row stays inside the viewport (parked at the top or bottom edge when it leaves); the mouse wheel scrolls ±3 wrapped rows without moving the cursor (§6.2 rule 10).
 
 
-5. **T-Deck Max Key Normalization (`Controller` `0x80`):**
-* `Ctrl+[` (`0x1b`), physical `Esc` (`0x1b`), and `Sym+Q` normalize to `KEY_ESC` (`0x1b`).
-* `Alt+Enter` and `Sym+Enter` normalize to `KEY_PLUMB` (`0x1d`).
+5. **T-Deck Max Key Normalization (HIG §5.1, HAL):** the host firmware delivers standard Varvara events:
+* `Alt+Q` → `Controller/key #1b` (Esc); bare `Esc` delivers verbatim — back / cancel everywhere, exiting INSERT to NORMAL first.
+* `Alt+Enter` → `Controller/button #02` (the Plumb chord; secondary click / `Alt+Enter` elsewhere).
+* `Alt+K/J/H/L` → arrow buttons (`Controller/button` `#10` Up, `#20` Down, `#40` Left, `#80` Right).
+* `Alt+Backspace` → `Controller/key #7f` (Delete).
+* The Max keyboard has no `Ctrl` — every `Ctrl`-chord action must also be reachable through the menu (`Alt+<letter>`) or a tag verb (§6.3 rule 0's manifest covers both).
 
 
 
@@ -179,7 +192,7 @@ Evaluated top-to-bottom; the first matching rule consumes the event:
 | **1** | `Mouse/state` `0x01 -> 0x03` (Left held + Middle tap) | Body / Tag | **Acme Cut Chord:** Set `ptr/gesture = CHORD_LOCK`; copy selection to `.snarf` and delete. |
 | **2** | `Mouse/state` `0x01 -> 0x05` (Left held + Right tap) | Body / Tag | **Acme Paste Chord:** Set `ptr/gesture = CHORD_LOCK`; replace selection or insert from `.snarf`. |
 | **3** | `Mouse/state` `0x00 -> 0x02` (Middle-Click) | Tag / Body | **Acme Execute:** Execute token under `(x, y)` (or active selection) via command parser. |
-| **4** | `Mouse/state` `0x00 -> 0x04` (Right-Click) | Body / Tag | **Acme Plumb:** Emit link/token under `(x, y)` to `/sys/plumb`. |
+| **4** | `Mouse/state` `0x00 -> 0x04` (Right-Click) | Body / Tag | **Acme Plumb:** Emit link/token under `(x, y)` to `sys/plumb` (§7.3). |
 | **5** | `Mouse/state` `0x00 -> 0x01` (Down) | Tag / Body | Store `ptr/down-x`, `ptr/down-y`; `ptr/hold = 0`; `ptr/gesture = DOWN_PENDING`; move caret to `(x, y)`. |
 | **6** | `DOWN_PENDING` and `max(abs(dx), abs(dy)) >= 6` | Body / Tag | Set `ptr/gesture = DRAG_SELECT`; set `sel/anchor` to down offset; enter `Visual` (`0x02`) and extend selection. |
 | **7** | `DOWN_PENDING` and `ptr/hold == 24` (`400 ms`) | Tag / Body | Set `ptr/gesture = LONG_FIRED`; invert token box; run **Acme Execute** (Priority 3). |
@@ -196,7 +209,7 @@ Rules 1, 2, 6, and 7 are pointer chords and gestures of the `Screen` front-end; 
 | **0** | Any | Manifest chord | Global chords answer before the modal machine: `Ctrl+S` / `Alt+S` `Put`, `Alt+E` `Exit`, `Alt+A` `Abort`, `Ctrl+Z` `Undo`, `Ctrl+C` / `Ctrl+X` / `Ctrl+V` snarf copy / cut / paste (line-based, §7.2). A matched chord consumes the key; hosts delivering `Ctrl+S` as the raw `0x13` control code match identically. |
 | **1** | Any | `KEY_ESC` (`0x1b`) | Clear `ed/count`, `ed/op`, and `sel/anchor = 0xffff`; set `ed/focus = Body` (`0x00`), `ed/mode = Normal` (`0x00`). |
 | **2** | `Tag` (`Insert`) | `Enter` (`0x0d`) | Execute command segment containing `tag/cur` (bounded by `|` or line ends); return `ed/focus = Body`, `ed/mode = Normal`. |
-| **3** | `Tag` (`Insert`) | `KEY_PLUMB` (`0x1d`) | Plumb token under `tag/cur` to `/sys/plumb`. |
+| **3** | `Tag` (`Insert`) | Plumb chord (`Controller/button #02`) | Plumb token under `tag/cur` to `sys/plumb` (§7.3). |
 | **4** | `Body` (`Insert`) | UTF-8 char / `Enter` / `Tab` | `gap-ins` at `buf/gap-s` (Enter normalizes `0x0d` to `\n` so the line index stays consistent); set `ed/dirty |= 0x03`. |
 | **5** | `Body` (`Insert`) | `Backspace` (`0x08`) / `Delete` (`0x7f`) | Atomic UTF-8 `gap-bs` / `gap-del`; set `ed/dirty |= 0x03`. |
 | **6** | `Body` (`Normal`/`Visual`) | `1`–`9` (or `0` if `ed/count > 0`) | `ed/count = ed/count * 10 + digit`. |
@@ -204,10 +217,10 @@ Rules 1, 2, 6, and 7 are pointer chords and gestures of the `Screen` front-end; 
 | **8** | `Body` (`Normal`) | `i`, `a`, `I`, `A`, `o`, `O` | Position gap buffer (`a` steps 1 UTF-8 char right, `o`/`O` inserts `\n`) and enter `Insert` (`0x01`). |
 | **9** | `Body` (`Normal`) | `v`, `V` | Set `sel/anchor = buf/gap-s - buf/base`; enter `Visual` (`0x02`) or `Visual-Line` (`0x03`). |
 | **10** | `Body` (`Normal`) | `d`, `c`, `y`, `g` | If `ed/op == 0`, set `ed/op = key`. If `ed/op == key` (`dd`, `cc`, `yy`, `gg`), execute linewise op or jump to offset `0`. |
-| **11** | `Body` (`Normal`) | `Enter` or `KEY_PLUMB` | If cursor is inside `[[...]]`, `[...](...)`, or URL, emit to `/sys/plumb`; else move down 1 line. |
+| **11** | `Body` (`Normal`) | `Enter` or the Plumb chord | If cursor is inside `[[...]]`, `[...](...)`, or URL, emit to `sys/plumb` (§7.3); else move down 1 line. The Plumb chord is `Controller/button #02` (§6.1.5). |
 | **12** | `Body` (`Normal`/`Visual`) | `h`, `j`, `k`, `l`, `w`, `b`, `e`, `0`, `$`, `G`, `/` | Execute motion `max(1, ed/count)` times; if `ed/op != 0`, apply operator across `[start, end)` and reset `ed/op = 0`, `ed/count = 0`. |
-| **13** | `Body` (`Visual`/`Visual-Line`) | `d`, `x`, `c`, `y`, `p`, `KEY_PLUMB` | Execute action over `[min(anchor, cur), max(anchor, cur))`, clear selection, and return to `Normal`. |
-| **14** | `Body` (`Normal`) | `u`, `p`, `P`, `x`, `X` | `u`: pop `0x4000` undo ring; `p`/`P`: paste `.snarf`; `x`/`X`: delete UTF-8 char under/before cursor. |
+| **13** | `Body` (`Visual`/`Visual-Line`) | `d`, `x`, `c`, `y`, `p`, Plumb chord | Execute action over `[min(anchor, cur), max(anchor, cur))`, clear selection, and return to `Normal`. |
+| **14** | `Body` (`Normal`) | `u`, `p`, `P`, `x`, `X` | `u`: pop the undo ring (§3.3); `p`/`P`: paste `.snarf`; `x`/`X`: delete UTF-8 char under/before cursor. |
 
 ---
 
@@ -215,19 +228,8 @@ Rules 1, 2, 6, and 7 are pointer chords and gestures of the `Screen` front-end; 
 
 ### 7.1 Startup & `$VISUAL` Exit Codes
 
-1. **File Argument (`Console` `0x10`):** On startup, `edit.rom` reads command-line argument bytes from `Console/read` (`0x12`) into `0x5100` (Path Buffer) and loads the file via `File` (`0xa0`).
-2. **`$VISUAL` Temp Detection:** If the path in `0x5100` contains `/tmp/`, `/var/tmp/`, `/dev/shm/`, or ends with `COMMIT_EDITMSG`, `ed/flags |= 0x01` is set and the default Acme tag bar initializes to:
-```text
-Put Exit | Abort | Undo
-
-```
-
-
-Otherwise, the standard tag bar initializes to:
-```text
-Put Undo Search Plumb Exit
-
-```
+1. **File Argument (`Console` type `0x2`, app.md §7.6):** stock emulators deliver command-line arguments through the `Console` vector as newline-terminated type-`0x2` windows. The first argument is the path — loaded into the Path Buffer and loaded via `File` (`0xa0`); the following tokens carry the deep-link grammar: `+<N>` cursor byte offset, `+<L>:<C>` line/column pair, `p<N>` page, `key=value` tokens for ROM-declared keys (the editor: `cursor`, `line`/`col`, §7.4). Paths are relative to the working root; the one exception is a host-OS front-end (a `$VISUAL` session), where the host may hand over an absolute host path as host data.
+2. **`$VISUAL` Temp Detection:** If the path in the Path Buffer contains `/tmp/`, `/var/tmp/`, `/dev/shm/`, or ends with `COMMIT_EDITMSG`, `ed/flags |= 0x01` is set (absolute host paths reach the ROM only as host data from a `$VISUAL` front-end, `app.md` §7.6). The tag bar carries the file path — context only; the Acme verbs (`Put` `Undo` `Search` `Plumb`) live in the bottom command bar (`app.md` §4.2), where the `:` ex line is summoned (§6.3 rule 7). A later slice uses the flag to tailor the visible verbs for the blocking-session contract.
 
 
 3. **Termination (`System/state` `0x0f`):**
@@ -239,33 +241,45 @@ Put Undo Search Plumb Exit
 
 ### 7.2 Clipboard (`.snarf`)
 
-Copy, cut, and paste read and write UTF-8 plaintext to `.snarf` in the current working directory (or `/sys/snarf` when mounted by the Volvelle host), capped at `4096` bytes. Writes go straight from RAM — the File device reads memory directly, so no staging buffer is required. Paste reads `.snarf` into the gap's free space at `buf/gap-s` (the insert position already is `gap-s`), adopts the bytes with `gs += n`, and logs one `INS` undo record per `≤ 512`-byte slice. The baseline copy/cut/paste commands operate on the caret's line (newline excluded; cut takes the trailing newline); the §6.3 rule 13 selection-based behavior applies over an active Visual selection. Success and failure surface as tag-bar status text (`[ SNARFED ]`, `[ SNARF FAIL ]`).
+Copy, cut, and paste read and write UTF-8 plaintext to `.snarf` in the current working directory, capped at `4096` bytes (`app.md` §4.3: `.snarf` is the clipboard's only name — the Volvelle host bridges it to the shared system clipboard; on bare `uxnemu` it is an ordinary file). Writes go straight from RAM — the File device reads memory directly, so no staging buffer is required. Paste reads `.snarf` into the gap's free space at `buf/gap-s` (the insert position already is `gap-s`), adopts the bytes with `gs += n`, and logs one `INS` undo record per `≤ 512`-byte slice. The baseline copy/cut/paste commands operate on the caret's line (newline excluded; cut takes the trailing newline); the §6.3 rule 13 selection-based behavior applies over an active Visual selection. Success and failure surface as tag-bar status text (`[ SNARFED ]`, `[ SNARF FAIL ]`).
 
-### 7.3 Outbound Plumbing (`/sys/plumb`)
+### 7.3 Outbound Plumbing (`sys/plumb`)
 
-When a link or selection is plumbed, `edit.rom` formats a single newline-terminated UTF-8 line in `0x5200` (max `511` bytes + `\n`) and writes it to `/sys/plumb`:
+When a link, selection, or token is plumbed, `edit.rom` writes a plumb message to `sys/plumb` in the working directory — flat UTF-8 `key: value` lines, optional blank line, optional free-form body, no NUL terminator (`launcher.md` §2.8). Messages stage through the I/O buffer (max `511` bytes) and write in one `File` write:
 
 ```text
-<verb> <src_path>:<line> <target>\n
+to: <destination>
+path: <current-path>
+line: <N>
 
+<target>
 ```
 
-* `<verb>`: `open` (when target is `[[wikilink]]`, `[md](link)`, URL, or `path:line`) or `search` (when target is a plain-text selection or cursor word).
-* `<src_path>:<line>`: Path from `0x5100` (`-` if unnamed) and 1-based `line/cur + 1`.
-* `<target>`: Extracted link target or selected query string.
+* `to:` — the destination slug (`edit`, `reader`) or a scheme (`comms.md` §6.1); the host resolves it. Slug matches are always accepted; scheme matches route through the host's routing table. An unresolvable destination is dropped host-side with a log line — never surfaced as an error to the ROM.
+* `path:` — the open file's path from the Path Buffer (`-` if unnamed).
+* `line:` / `col:` — the 1-based caret position at plumb time.
+* The free-form body (or a `query:` key) carries the plumbed token: a `[[wikilink]]`, markdown link target, URL, `path:line`, or the selected/cursor-word query string.
 
-After writing to `/sys/plumb`, `edit.rom` sets `sys/poll = 1` for the next `30` frames (`500 ms`) so any immediate host response on `/sys/edit/ctl` is applied without perceptible latency.
+When `sys/plumb` is absent (bare Varvara, `app.md` §7.5), the verb toasts `[ NO PLUMB ]` in the tag status and the ROM continues standalone — nothing queues, since delivery needs a live host.
 
-### 7.4 Inbound Control (`/sys/edit/ctl`)
+### 7.4 Inbound Open Requests (the `open` file)
 
-During idle operation, `edit.rom` polls `/sys/edit/ctl` every `15` frames (`250 ms`; the Console front-end drains it on input events and wake bytes instead, §9.6). If non-empty, it reads up to `512` bytes into `0x5200`, executes the first `\n`-terminated command, and truncates `/sys/edit/ctl` to `0` bytes:
+Hosts, other ROMs, and plain command lines open the editor straight to content through the platform's one open-request contract (`app.md` §7.6, `launcher.md` §2.8), delivered by two transports:
 
-| Control Command | Behavior |
+* **argv** (stock emulators, always available): the first argument is the path; `+<N>` is a cursor byte offset, `+<L>:<C>` a line/column pair, `p<N>` a page; `key=value` tokens carry ROM-declared keys (§7.1.1). The ROM parses these at the load finalize (§7.1.1).
+* **`open` file** (Volvelle hosts): the host writes the same request — flat UTF-8 `key: value` lines — into the ROM's working root, atomically (staged sibling + `sys/fs/mv`, `launcher.md` §2.9), and delivers it at boot or on a file-change wake (`launcher.md` §3.3). Hosts without the wake support boot-time open only.
+
+Handling is identical for both transports: consume at reset (and on wake for the file form), apply the keys the editor understands, and **delete the `open` file**; ignore unknown keys:
+
+| Key | Behavior |
 | --- | --- |
-| `open <abs_path> [line]\n` | If `ed/dirty & 0x01` is clear, loads `<abs_path>` into `0x5100` and the gap buffer, jumps to optional 1-based `line`, and resets `undo/head = undo/tail = 0`. If dirty, displays `Unsaved! Put before open` in tag bar. |
-| `goto <line> [col]\n` | Moves gap buffer to 1-based `line` and optional 1-based `col`, centering `view/top`. |
-| `reload\n` | Reloads `0x5100` from disk if `ed/dirty & 0x01` is clear; otherwise appends ` [DiskChanged]` to tag bar. |
-| `status <message>\n` | Displays `<message>` at the right edge of the tag bar until the next input event. |
+| `path` | Load the file into the gap buffer only when `ed/dirty & 0x01` is clear; otherwise display `Unsaved! Put before open` in the tag status and consume without loading. |
+| `cursor` | Caret byte offset; `end` = the append position. |
+| `line` / `col` | 1-based caret placement; the viewport centers the target line. |
+| `page` | Reserved for paginated views (ignored by the editor). |
+| `mode` | Context hint; the editor uses it to mark temp-session semantics like `$VISUAL`. |
+
+The request wins over state restoration (`edit.state`, §7.4 recovery journal) for the opened content; afterwards state persists normally. A missing or malformed request is silently skipped — normal launch.
 
 ---
 
@@ -275,7 +289,8 @@ A conformant `90K` implementation must pass headless TAP tests (`uxncli`) verify
 
 1. **Gap Buffer & UTF-8 Invariants:** Inserting, moving across, backspacing, and forward-deleting 1-, 2-, 3-, and 4-byte UTF-8 sequences (`ä`, `—`, `🚀`) leaves valid UTF-8 boundaries and exact byte lengths.
 2. **Undo Ring Round-Trip:** Performing mixed `INS` and `DEL` edits followed by `u` restores exact buffer bytes and cursor offset.
-3. **Plumb Wire Formatting:** Triggering `KEY_PLUMB` inside `[[note#sec]]` emits `open <path>:<line> [[note#sec]]\n` to `/sys/plumb`.
+2a. **Deep Links (§7.4):** argv (`+offset`, `+L:C`, `p<N>`, `key=value`) and the host-written `open` file take effect through one handler; a consumed request is deleted, state restoration is overridden once, unknown keys are ignored, and a missing or malformed request boots normally.
+3. **Plumb Wire Formatting:** Plumbing a token writes a `key: value` message to `sys/plumb` — `to:` first, `path:`/`line:`/`col:` following, the token as the body — and toasts `[ NO PLUMB ]` when `sys/plumb` is absent (§7.3).
 4. **`$VISUAL` Exit Semantics:** Invoking `:q!` writes `#01` to `System/state` (`0x0f`); invoking `:wq` writes the file and writes `#80` to `0x0f`.
 5. **Viewport Geometry:** soft-wrap row counts, sub-row → byte-offset mapping, and viewport-follow keep the caret's wrapped row visible across `j` past the bottom, `k` above the top, and `G`.
 6. **Console Decoder (§9.3):** fed CSI/SS3 sequences and control bytes, the decoder emits the specified Controller-shaped events; a lone `ESC` followed by a non-intro byte yields `KEY_ESC` plus the reprocessed byte; unrecognized sequences are discarded.
@@ -313,8 +328,8 @@ Ground state:
 | `0x08`, `0x7f` | Backspace (§6.3 rule 5) |
 | `0x0a` | Enter, normalized to `0x0d` |
 | `0x09` | Tab (§6.3 rule 4) |
-| `0x1d` | `KEY_PLUMB` |
-| `0x00` | Wake: drain `/sys/edit/ctl` (§9.6), repaint if dirty; no key event |
+| `0x1d` | The Plumb chord (`Controller/button #02`, §6.1.5) |
+| `0x00` | Wake: run the consume-on-wake pass (§7.4) and repaint if dirty; no key event |
 | `0x01–0x1a`, `0x1c`, `0x1e`, `0x1f` | Ctrl chord: Controller `button = 0x01`, `key = byte + 0x60`, routed through the manifest and §6.3 like a hardware chord |
 | `0x20–0xff` | Key byte with `button = 0x00`; multi-byte UTF-8 arrives as consecutive key bytes, exactly as the Controller delivers it |
 
@@ -364,8 +379,8 @@ The dirty bit repaints synchronously at the end of the vector that set it — th
 
 Without frames, the frame-countdown behaviors become event-driven:
 
-* `/sys/edit/ctl` (§7.4) is drained immediately after every input event and every wake byte (`0x00`), replacing the 15-frame countdown.
-* The NUL wake byte (the utility profile's optional wake signal) lets a host push `status`, `open`, `goto`, and `reload` commands without user input.
+* The `open` file (§7.4) is consumed immediately after every wake event — a host pushing a deep link through the file-change extension applies it without user input (`launcher.md` §3.3). The 15-frame countdown has no console equivalent.
+* The NUL wake byte (the utility profile's optional wake signal) triggers the same consume-on-wake pass and a repaint when dirty; no key event is dispatched.
 * `ptr/hold` does not advance; the 400 ms long-press (§6.2 rule 7) never fires.
 
 ### 9.7 Text Rendering & Styling
