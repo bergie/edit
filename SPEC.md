@@ -121,7 +121,7 @@ Each undo entry is doubly length-framed to allow backward scanning from `undo/he
 
 | Address | Size | Contents |
 | --- | --- | --- |
-| `0x3100` | 1,520 B | **Standard (8×16):** 95 ASCII glyphs (`0x20–0x7e`) × 16 B, emitted as hex literals into `rom/lib/font-atlas.tal` by `make` from the vendored `atkinson-mono-8x16.uf2`. The default atlas — zoom step 0. |
+| `0x3100` | 1,872 B | **Standard (8×16):** 117 glyphs (`0x20–0x7e` ASCII plus the Volvelle Nordic set) × 16 B, emitted as hex literals into `rom/lib/font-atlas.tal` by `make` from the canonical `fonts/atkinson-mono-8x16.tal`. The default atlas — zoom step 0. |
 | `0x3700` | 1,968 B | **Compact (8×8, zoom step 1):** the 8×8 mono atlas widened to 2 bpp tiles — each 1-bpp glyph row is followed by an 8-byte padding plane, 16 B/glyph — so the same sprite DEO addresses the two planes without a stride change. |
 | `0x4c00` | 5,424 B | **Large (16×24, zoom step 2):** the 16×24 mono atlas, 96 glyphs × 48 B — three 8-row bands × two 8-px sprite columns; the left column occupies bytes `+0..23`, the right `+24..47`. |
 

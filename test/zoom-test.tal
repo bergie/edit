@@ -35,20 +35,9 @@ BRK
 ~../rom/lib/mem.tal
 ~../rom/lib/gfx.tal
 ~../rom/lib/layout.tal
-~../rom/lib/render.tal
 ~../rom/lib/wrap.tal
 ~../vendor/tap/tap.tal
 ~../rom/vars.tal
-~../rom/lib/font-atlas.tal
-~../rom/lib/font-atlas-zoom.tal
-~../rom/lib/pointer.tal
-~../rom/lib/wrapmove.tal
-~../rom/lib/journal.tal
-~../rom/lib/journal-io.tal
-~../rom/lib/deplink.tal
-~../rom/lib/render-cell.tal
-~../rom/lib/render-caret.tal
-~../rom/lib/font-atlas-large.tal
 ~../rom/lib/markdown.tal
 @mt-cellh "cellh 00
 @mt-rows "rows 00

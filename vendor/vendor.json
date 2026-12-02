@@ -8,14 +8,6 @@
   "justification": "TAP assertion library for headless Uxntal tests; EUPL-1.2 compatible"
  },
  {
-  "name": "atkinson-mono-8x16",
-  "version": "100K",
-  "license": "OFL-1.1",
-  "source": "../volvelle/lib/atkinson-mono-8x16.uf2",
-  "sha256": "ca15b86e4d8cc2cf1a7e4360bf98fd7b45e998fc42e943be634a402395cc0a34",
-  "justification": "Atkinson Hyperlegible Mono 8x16 glyph atlas for the editor body, per SPEC section 4; OFL-1.1 is EUPL-1.2 compatible"
- },
- {
   "name": "manifest",
   "version": "100K",
   "license": "EUPL-1.2",
@@ -38,5 +30,13 @@
   "source": "../volvelle/lib/theme.tal",
   "sha256": "4a54271e1e11003e69cbad0a999de844b1ce2da5daac8b686bd0592ecb20fe9c",
   "justification": "User .theme loading with Day/Night polarity classification and the Alt+I flip, per app.md section 5.2; the user theme owns one side, the HIG section 3 built-ins serve the other; EUPL-1.2 compatible"
+ },
+ {
+  "name": "atkinson-mono-8x16",
+  "version": "100K",
+  "license": "OFL-1.1",
+  "source": "../volvelle/fonts/atkinson-mono-8x16.tal",
+  "sha256": "81f3c8b05a7124c142953f65c3657ed71a1d344ca6463f6d86545544cb3d27f7",
+  "justification": "Canonical Atkinson Hyperlegible Mono 8x16 tile atlas (ASCII + Volvelle Nordic set, 117 glyphs) for the editor body, tag bar and gutter, per app.md section 5.1; OFL-1.1 is EUPL-1.2 compatible"
  }
 ]

@@ -451,7 +451,6 @@ BRK
 ~lib/journal-io.tal
 ~lib/deplink.tal
 ~lib/render-cell.tal
-~lib/render-caret.tal
 ~lib/font-atlas-large.tal
 ( the render/gfx band code outgrew the code regions: gfx, render and
   layout park in the free 0x7600-0x8fff zone between the journal
@@ -461,6 +460,7 @@ BRK
 |7600
 ~lib/gfx.tal
 ~lib/render.tal
+~lib/render-caret.tal
 ( the §5.1 single-pass line scanner: headings and links accent, the
   punctuation and fence markers muted — the four-color body styling )
 ~lib/markdown.tal
