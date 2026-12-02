@@ -11,12 +11,15 @@
 |90 @Mouse &vector $2 &x $2 &y $2 &state $1 &pad $3 &scrollx $2 &scrolly $2
 |a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
 |b0 @File2 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+( the shared libs address the file device as @File — the same ports
+  as @File1, alias labels cost no bytes )
+|a0 @File &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
 
 |0100
 
 ;meta #06 DEO2
 @on-reset ( -> )
-	theme-load
+	theme/load
 	gap-init
 	undo-init
 	tag-init
@@ -126,23 +129,6 @@ BRK
 BRK
 	&done
 BRK
-
-( -- : load .theme into System/r,g,b; fall back to the spec §5 defaults
-  when the file is missing or short. )
-@theme-load ( -> )
-	;s-theme .File1/name DEO2
-	#0006 .File1/length DEO2
-	;IO-BUF LDA2 .File1/read DEO2
-	.File1/success DEI2 #0006 LTH2 ?&fallback
-	;IO-BUF LDA2 .System/r DEO2
-	;IO-BUF INC2 LDA2 .System/g DEO2
-	;IO-BUF INC2 INC2 LDA2 .System/b DEO2
-	JMP2r
-	&fallback
-	#f108 .System/r DEO2
-	#f138 .System/g DEO2
-	#e198 .System/b DEO2
-	JMP2r
 
 ( -- : screen vector; detect resizes per app.md §3.3 (the cached
 ; size vs the live ports), then redraw only when the screen dirty bit
@@ -437,8 +423,6 @@ BRK
 	#02 ;edit/dirty LDA ORA ;edit/dirty STA
 	JMP2r
 
-@s-theme ".theme 00
-
 ~lib/lines.tal
 ~lib/gap.tal
 ~lib/gaplog.tal
@@ -477,3 +461,6 @@ BRK
 |7600
 ~lib/gfx.tal
 ~lib/render.tal
+( the shared theme module, app.md §5.2: the user .theme serves its
+  own polarity side, the HIG §3 built-ins the other, Alt+I flips )
+~../vendor/volvelle-lib/theme.tal

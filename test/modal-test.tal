@@ -6,6 +6,7 @@
 |00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
 |20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
 |a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|a0 @File &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
 
 |0100
 	tap-init
@@ -136,6 +137,7 @@ BRK
 ~../vendor/tap/tap.tal
 ~../rom/lib/normal.tal
 ~../rom/lib/host.tal
+~../vendor/volvelle-lib/theme.tal
 ~../rom/lib/layout.tal
 ~../rom/lib/wrap.tal
 ~../rom/vars.tal

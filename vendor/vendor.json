@@ -30,5 +30,13 @@
   "source": "../volvelle/lib/menubar.tal",
   "sha256": "0e98531c26f18a351df3939046ef2aece3eff7cf6f0e52889eaf63453f57ce97",
   "justification": "Bottom-bar menu over manifest tables (docs/hig.md section 7 item 8): zoom-aware verb rendering with softkey, Alt+letter and touch dispatch; EUPL-1.2 compatible"
+ },
+ {
+  "name": "theme",
+  "version": "100K",
+  "license": "EUPL-1.2",
+  "source": "../volvelle/lib/theme.tal",
+  "sha256": "4a54271e1e11003e69cbad0a999de844b1ce2da5daac8b686bd0592ecb20fe9c",
+  "justification": "User .theme loading with Day/Night polarity classification and the Alt+I flip, per app.md section 5.2; the user theme owns one side, the HIG section 3 built-ins serve the other; EUPL-1.2 compatible"
  }
 ]
