@@ -122,6 +122,7 @@
 		#02 ;tmp/q STA
 		!&ret
 	&c-hl
+		POP
 		( the heading: the # markers muted, the rest accent )
 		;md/x LDA2 LDA #23 EQU ?&h2
 		#03 ;tmp/q STA
@@ -130,6 +131,7 @@
 			#02 ;tmp/q STA
 			!&ret
 	&c-mark
+		POP
 		( the fence line: the leading backticks muted, the rest ink )
 		;md/x LDA2 LDA #60 EQU ?&m2
 		#01 ;tmp/q STA
