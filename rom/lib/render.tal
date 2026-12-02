@@ -46,6 +46,21 @@
 		;font-ptr LDA2
 		gfx-text-len
 	&after-status
+	( the 1px tag divider: a hairline in the HIG §3 muted role across
+	  the tag row's bottom scanline, painted on the background layer
+	  so the fg text rides over it )
+	#0000 .Screen/x DEO2
+	render-tag-h #0001 SUB2 .Screen/y DEO2
+	#01 .Screen/auto DEO
+	( the count rides tmp/d: the width is 320, a short )
+	;sys/w LDA2 ;tmp/d STA2
+	&div
+		;tmp/d LDA2 #0000 EQU2 ?&div-done
+		#02 .Screen/pixel DEO
+		;tmp/d LDA2 #0001 SUB2 ;tmp/d STA2
+		!&div
+	&div-done
+	#00 .Screen/auto DEO
 	( the tag caret when the tag has focus )
 	;edit/focus LDA #01 EQU ?&tag-caret
 	JMP2r
@@ -144,6 +159,18 @@
 			( the §5.1 scanner: rebuild the per-line state from the line
 			  start so the per-cell pass colors like a single pass would )
 			md-row-sync
+			( an empty buffer line renders the muted ~ marker; the caret
+			  overdraws its own row, SPEC §5.1 )
+			;tmp/f LDA2 ;tmp/d LDA2 EQU2 ?&empty-mark
+			!&cells
+			&empty-mark
+				#02 ;tmp/q STA
+				;tmp/k LDA #00 SWP
+				;tmp/e LDA2
+				#7e
+				render-cell
+				!&row-done
+			&cells
 			( scan this row's cells )
 			#00 ;tmp/i STA
 			&char
