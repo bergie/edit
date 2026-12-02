@@ -1,0 +1,130 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( utf8-io-test.tal — TAP tests for UTF-8 safety through the file I/O path:
+  load/save byte-faithfulness for multi-byte sequences, codepoint-atomic
+  cursor motion across them, and atomic deletion, spec §3.2. )
+
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|a0 @File &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
+
+|0100
+	tap-init
+	#0013 tap-plan
+
+	( load: "café 中\n" — é is c3 a9, 中 is e4 b8 ad )
+	gap-init
+	;u-data #000a gap-load POP
+	lines-rebuild
+	gap-len #000a ;m-load-len tap-is
+	#0003 gap-peek #00 SWP #00c3 ;m-load-e1 tap-is
+	#0004 gap-peek #00 SWP #00a9 ;m-load-e2 tap-is
+	#0006 gap-peek #00 SWP #00e4 ;m-load-z1 tap-is
+	#0008 gap-peek #00 SWP #00ad ;m-load-z3 tap-is
+
+	( save, reload, byte-identical round trip )
+	;s-path str-len ;s-path SWP2 set-path
+	file-save #00 SWP #0001 ;m-save-ok tap-is
+	gap-init
+	file-load
+	gap-len #000a ;m-rt-len tap-is
+	#0003 gap-peek #00 SWP #00c3 ;m-rt-e1 tap-is
+	#0007 gap-peek #00 SWP #00b8 ;m-rt-z2 tap-is
+
+	( cursor motion is codepoint-atomic: 7 chars over 10 bytes )
+	gap-init
+	;u-data #000a gap-load POP
+	#0000 gap-goto
+	lines-rebuild
+	modal-cp-right modal-cp-right modal-cp-right
+	modal-cp-right modal-cp-right modal-cp-right
+	modal-cp-right
+	;buf/gap-s LDA2 ;buf/base LDA2 SUB2 #000a ;m-cp-end tap-is
+	modal-cp-left modal-cp-left modal-cp-left
+	modal-cp-left modal-cp-left modal-cp-left
+	modal-cp-left
+	;buf/gap-s LDA2 ;buf/base LDA2 SUB2 #0000 ;m-cp-home tap-is
+
+	( backspace from the end deletes \n then the whole 3-byte 中 )
+	gap-init
+	;u-data #000a gap-load POP
+	#0000 gap-goto
+	lines-rebuild
+	modal-cp-right modal-cp-right modal-cp-right
+	modal-cp-right modal-cp-right modal-cp-right
+	modal-cp-right
+	gap-log-bs POP
+	gap-cur #0009 ;m-bs-len tap-is
+	gap-log-bs POP
+	gap-cur #0006 ;m-bs-2len tap-is
+	#0003 gap-peek #00 SWP #00c3 ;m-bs-e1 tap-is
+
+	( save the edited buffer, reload, verify surviving UTF-8 )
+	;s-path str-len ;s-path SWP2 set-path
+	file-save #00 SWP #0001 ;m-save-ok2 tap-is
+	gap-init
+	file-load
+	gap-len #0006 ;m-rt2-len tap-is
+	#0003 gap-peek #00 SWP #00c3 ;m-rt2-e1 tap-is
+	#0004 gap-peek #00 SWP #00a9 ;m-rt2-e2 tap-is
+	#0005 gap-peek #00 SWP #0020 ;m-rt2-sp tap-is
+
+	tap-done
+BRK
+
+( s* len* -- : copy s into PATH-BUF and set path-len. )
+@set-path ( s* len* -- )
+	;tmp/e STA2
+	;tmp/d STA2
+	#0000 ;tmp/f STA2
+	&cp
+		;tmp/f LDA2 ;tmp/e LDA2 EQU2 ?&done
+		;tmp/d LDA2 ;tmp/f LDA2 ADD2 LDA
+		;PATH-BUF LDA2 ;tmp/f LDA2 ADD2 STA
+		;tmp/f LDA2 INC2 ;tmp/f STA2
+		!&cp
+	&done
+	;tmp/e LDA2 ;path-len STA2
+	JMP2r
+
+@u-data 63 61 66 c3 a9 20 e4 b8 ad 0a
+@s-path "tmp/utf8io.tmp 00
+
+@m-load-len "utf8-load-len 00
+@m-load-e1 "utf8-load-e1 00
+@m-load-e2 "utf8-load-e2 00
+@m-load-z1 "utf8-load-z1 00
+@m-load-z3 "utf8-load-z3 00
+@m-save-ok "save-ok 00
+@m-rt-len "roundtrip-len 00
+@m-rt-e1 "roundtrip-e1 00
+@m-rt-z2 "roundtrip-z2 00
+@m-cp-end "cur-at-end 00
+@m-cp-home "cur-at-home 00
+@m-bs-len "bs-len 00
+@m-bs-2len "bs-len2 00
+@m-bs-e1 "bs-keeps-e1 00
+@m-save-ok2 "save-ok-2 00
+@m-rt2-len "roundtrip2-len 00
+@m-rt2-e1 "roundtrip2-e1 00
+@m-rt2-e2 "roundtrip2-e2 00
+@m-rt2-sp "roundtrip2-sp 00
+
+~../vendor/tap/tap.tal
+~../rom/vars.tal
+~../rom/lib/gap.tal
+~../rom/lib/gaplog.tal
+~../rom/lib/snarf.tal
+~../rom/lib/utf8.tal
+~../rom/lib/tag.tal
+~../rom/lib/mem.tal
+~../rom/lib/lines.tal
+~../rom/lib/host.tal
+~../rom/lib/normal.tal
+~../rom/lib/wrapmove.tal
+~../rom/lib/modal.tal
+~../rom/lib/wrap.tal
+~../rom/lib/layout.tal
+~../rom/lib/pointer.tal
+~../rom/lib/markdown.tal
+~../vendor/volvelle-lib/theme.tal

@@ -80,12 +80,9 @@
 		;tmp/c LDA2 #0000 EQU2 #01 SWP SUB .File1/append DEO
 		;tmp/e LDA2 .File1/length DEO2
 		;IO-BUF LDA2 .File1/write DEO2
-		.File1/success DEI2 ;tmp/e LDA2 EQU2 #00 EQU ?&okdone
+		.File1/success DEI2 ;tmp/e LDA2 EQU2 #00 EQU ?&fail
 		;tmp/c LDA2 ;tmp/e LDA2 ADD2 ;tmp/c STA2
 		!&chunk
-	&okdone
-	POP2
-	#01 JMP2r
 	&done
 	POP2
 	#01 JMP2r
