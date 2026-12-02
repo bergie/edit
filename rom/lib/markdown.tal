@@ -1,0 +1,272 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( markdown.tal — SPEC §5.1's single-pass line scanner. Zero AST
+  memory: the state rides module-local bytes; every wrapped sub-row
+  rebuilds via md-row-sync, so the per-cell pass stays O(1).
+  Colors follow the HIG §3 roles, SPEC §5: 2 = Muted, the punctuation,
+  markers, and the tag divider; 3 = Accent, the heading text and link
+  targets; 1 = Ink for everything else. The caller owns drawing; md-cell
+  only answers which color this codepoint's cell takes. )
+
+@md/hl $1    ( this line is a `#` heading: the whole line restyles )
+@md/fence $1 ( viewport-local fenced-code flag, toggled by ``` lines )
+@md/mark $1  ( this line opens or closes a fence: its markers draw muted )
+@md/span $1  ( 0 none, 1 wikilink target, 2 md-link target, 3 url, 4 emphasis )
+@md/em $1    ( the emphasis delimiter byte: * or _ )
+@md/at $1    ( the codepoint index within the line; 0 = the first )
+@md/prev $1  ( the previous codepoint's leading byte )
+@md/x $2     ( the current codepoint's logical position, scratch )
+@md/base $2  ( the current line's first logical byte, from lines-start )
+@md/num-col $1 ( the gutter number's color for this row: 2 muted, 3 accent )
+
+( -- : clear the per-line state. The fence flag survives: it is
+  viewport-local rather than line-local. )
+@md-init ( -> )
+	#00 ;md/hl STA
+	#00 ;md/mark STA
+	#00 ;md/span STA
+	#00 ;md/em STA
+	#00 ;md/at STA
+	#00 ;md/prev STA
+	JMP2r
+
+( b^ -- ok^ : does the byte sit next to a delimiter? The boundary set:
+  whitespace and the common punctuation. )
+@md-bound ( b^ -- ok^ )
+	DUP #20 EQU ?&yes
+	DUP #09 EQU ?&yes
+	DUP #0a EQU ?&yes
+	DUP #28 EQU ?&yes
+	DUP #29 EQU ?&yes
+	DUP #2c EQU ?&yes
+	DUP #2e EQU ?&yes
+	DUP #3a EQU ?&yes
+	DUP #3b EQU ?&yes
+	DUP #21 EQU ?&yes
+	DUP #3f EQU ?&yes
+	DUP #22 EQU ?&yes
+	DUP #27 EQU ?&yes
+	POP #00
+	JMP2r
+	&yes
+	POP #01
+	JMP2r
+
+( -- : the row starting at tmp/f belongs to the line at tmp/c: reset
+  the state, run the fence check on the line's first bytes, then feed
+  the line's leading bytes up to tmp/f so the per-cell pass continues
+  with the same state a single pass would hold. Scratch: tmp/q. )
+@md-row-sync ( -- )
+	md-init
+	( the walk base is the line's first byte: tmp/c is the 1-based
+	  line number, lines-start maps it to the logical offset — reading
+	  tmp/c directly would look at byte 1 and miss every marker )
+	;tmp/c LDA2 lines-start ;md/base STA2
+	( the fence: the line opens with ``` — toggle the viewport flag
+	  and mark this line's backticks muted )
+	;md/base LDA2 gap-peek #60 EQU
+	;md/base LDA2 INC2 gap-peek #60 EQU AND
+	;md/base LDA2 #0002 ADD2 gap-peek #60 EQU AND ?&fence-line
+	#00 ;md/mark STA
+	!&fence-done
+	&fence-line
+		#01 ;md/mark STA
+		;md/fence LDA #01 EOR ;md/fence STA
+	&fence-done
+	( the heading: the line's first codepoint is # )
+	;md/base LDA2 gap-peek #23 EQU ?&hl-on
+	#00 ;md/hl STA
+	!&sync-walk
+	&hl-on
+		#01 ;md/hl STA
+	&sync-walk
+	( feed the line's bytes up to the row start; only leading bytes
+	  advance the machine; continuation bytes keep the state )
+	;md/base LDA2
+	&feed
+		;tmp/f LDA2 OVR2 GTH2 ?&feed-go
+		( walk done: the OVR2+GTH2 consumed f, only the iterator remains )
+		POP2
+		JMP2r
+		&feed-go
+			( the iterator survives: the machine consumes only the byte )
+			DUP2 gap-peek DUP
+			( the fall-through past &feed-cont below re-enters the loop )
+			#c0 AND #80 EQU ?&feed-cont
+			OVR2 SWP md-cell
+			POP
+			INC2 !&feed
+			&feed-cont
+				POP
+				INC2
+				!&feed
+	&sync-done
+	( consumed by the feed exits above )
+	JMP2r
+
+@md-cell ( b^ p* -- c^ )
+	;md/x STA2
+	;md/hl LDA ?&c-hl
+	;md/mark LDA ?&c-mark
+	;md/span LDA
+	DUP #00 EQU ?&c-open
+	DUP #01 EQU ?&c-wl
+	DUP #02 EQU ?&c-md
+	DUP #03 EQU ?&c-url
+	( span 4: emphasis text — the matching delimiter mutes and closes )
+	POP
+	;md/x LDA2 LDA ;md/em LDA EQU ?&em-close
+	#01 ;tmp/q STA
+	!&ret
+	&em-close
+		#00 ;md/span STA
+		#02 ;tmp/q STA
+		!&ret
+	&c-hl
+		( the heading: the # markers muted, the rest accent )
+		;md/x LDA2 LDA #23 EQU ?&h2
+		#03 ;tmp/q STA
+		!&ret
+		&h2
+			#02 ;tmp/q STA
+			!&ret
+	&c-mark
+		( the fence line: the leading backticks muted, the rest ink )
+		;md/x LDA2 LDA #60 EQU ?&m2
+		#01 ;tmp/q STA
+		!&ret
+		&m2
+			#02 ;tmp/q STA
+			!&ret
+	&c-wl
+		POP
+		( the wikilink target runs to the first ] )
+		;md/x LDA2 LDA #5d EQU ?&wl-close
+		#03 ;tmp/q STA
+		!&ret
+		&wl-close
+			#00 ;md/span STA
+			#02 ;tmp/q STA
+			!&ret
+	&c-md
+		POP
+		( the md-link target runs to the first close-paren )
+		;md/x LDA2 LDA #29 EQU ?&wl-close
+		#03 ;tmp/q STA
+		!&ret
+	&c-url
+		POP
+		( the url runs to the next boundary )
+		;md/x LDA2 LDA md-bound ?&wl-close
+		#03 ;tmp/q STA
+		!&ret
+	&c-open
+		POP
+		;md/x LDA2 LDA
+		DUP #5b EQU ?&o-wl
+		DUP #5d EQU ?&o-clos
+		DUP #28 EQU ?&o-par
+		DUP #2a EQU ?&o-em
+		DUP #5f EQU ?&o-em
+		DUP #68 EQU ?&o-url
+		POP
+		#01 ;tmp/q STA
+		!&ret
+	&o-wl
+		POP
+		( the [[ opener: the first [ mutes when a second follows;
+		  the second bracket opens the target )
+		;md/prev LDA #5b EQU ?&w2-open
+		;md/x LDA2 INC2 gap-peek #5b EQU ?&plain2
+		#01 ;tmp/q STA
+		!&ret
+		&w2-open
+			#01 ;md/span STA
+			#02 ;tmp/q STA
+			!&ret
+		&plain2
+			#02 ;tmp/q STA
+			!&ret
+	&o-clos
+		POP
+		( a bare ] mutes; when a paren follows it opens the md target )
+		;md/x LDA2 INC2 gap-peek #28 EQU ?&clos-md
+		#02 ;tmp/q STA
+		!&ret
+		&clos-md
+			#02 ;md/span STA
+			#02 ;tmp/q STA
+			!&ret
+	&o-par
+		POP
+		( a stray open-paren mutes like the delimiters it belongs to )
+		#02 ;tmp/q STA
+		!&ret
+	&o-em
+		POP
+		( the emphasis delimiter mutes and opens only at a word
+		  boundary; a mid-word _ stays plain text )
+		;md/prev LDA md-bound ?&em-open
+		#01 ;tmp/q STA
+		!&ret
+		&em-open
+			#04 ;md/span STA
+			;md/x LDA2 LDA ;md/em STA
+			#02 ;tmp/q STA
+			!&ret
+	&o-url
+		POP
+		( h after a boundary: the ttp:// / ttps:// lookahead opens the
+		  span; the h cell itself draws accent when it matches )
+		;md/prev LDA md-bound ?&url-open
+		#01 ;tmp/q STA
+		!&ret
+		&url-open
+			md-url-look
+			?&url-hit
+			#01 ;tmp/q STA
+			!&ret
+			&url-hit
+				#03 ;md/span STA
+				#03 ;tmp/q STA
+				!&ret
+	&ret
+	( the shared epilogue: answer the color, then store the previous
+	  byte and bump the in-line column )
+	;tmp/q LDA
+	;md/x LDA2 LDA md-step
+	JMP2r
+
+( p+1^ -- ok^ : the ttp:// or ttps:// lookahead — the caller has seen
+  the leading h after a boundary. Scratch: tmp/q. )
+@md-url-look ( -- ok^ )
+	;md/x LDA2 INC2 gap-peek #74 EQU ?&l2
+	#00 JMP2r
+	&l2
+	;md/x LDA2 #0002 ADD2 gap-peek #74 EQU ?&l3
+	#00 JMP2r
+	&l3
+	;md/x LDA2 #0003 ADD2 gap-peek #70 EQU ?&l4
+	#00 JMP2r
+	&l4
+	( http: 5th = : ; https: 5th = s, 6th = : )
+	;md/x LDA2 #0004 ADD2 gap-peek DUP #3a EQU ?&l5
+	#73 EQU ?&l4s
+	POP
+	#00 JMP2r
+	&l4s
+		;md/x LDA2 #0005 ADD2 gap-peek #3a EQU ?&l5
+		#00 JMP2r
+	&l5
+		( the // pair follows )
+		;md/x LDA2 #0005 ADD2 gap-peek #2f EQU ?&l6
+		#00 JMP2r
+	&l6
+		;md/x LDA2 #0006 ADD2 gap-peek #2f EQU
+		JMP2r
+
+( b^ -- : the shared epilogue's state advance: store the previous
+  codepoint's byte and bump the in-line column. )
+@md-step ( b^ -- )
+	;md/prev STA
+	;md/at LDA INC ;md/at STA
+	JMP2r

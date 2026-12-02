@@ -185,7 +185,7 @@
 		;tmp/p LDA2 .Screen/addr DEO2
 		;tmp/n LDA2 .Screen/x DEO2
 		;sys/zoom LDA #00 EQU #11 MUL #04 ADD .Screen/auto DEO
-		;COLOR-INK LDA #40 ORA .Screen/sprite DEO
+		;md/num-col LDA #40 ORA .Screen/sprite DEO
 		#00 .Screen/auto DEO
 		!&loop
 		&n-lg
@@ -199,12 +199,12 @@
 				;tmp/n LDA2 .Screen/x DEO2
 				;tmp/e LDA2 ;tmp/i LDA #00 SWP #0008 MUL2 ADD2 .Screen/y DEO2
 				#05 .Screen/auto DEO
-				;COLOR-INK LDA #40 ORA .Screen/sprite DEO
+				;md/num-col LDA #40 ORA .Screen/sprite DEO
 				( the right column: the addr + 24 + 8k, the x + 8 )
 				;tmp/p LDA2 #0018 ADD2 ;tmp/i LDA #00 SWP #0008 MUL2 ADD2 .Screen/addr DEO2
 				;tmp/n LDA2 #0008 ADD2 .Screen/x DEO2
 				;tmp/e LDA2 ;tmp/i LDA #00 SWP #0008 MUL2 ADD2 .Screen/y DEO2
-				;COLOR-INK LDA #40 ORA .Screen/sprite DEO
+				;md/num-col LDA #40 ORA .Screen/sprite DEO
 				;tmp/i LDA INC ;tmp/i STA
 				!&d-band
 			&d-done

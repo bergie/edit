@@ -76,6 +76,14 @@
   it. Walk state: c = line, d = line end, f = row start, g = row, h =
   visible rows, i = cell, j = cols, k = gutter, e = y. )
 @render-body ( -- )
+	( the caret's sub-row within its line, for the gutter's accent
+	  number: render-visual-col clobbers tmp/a-d, so it runs FIRST,
+	  before the walk state (tmp/c-d) is established )
+	gap-cur ;GAP-BASE LDA2 ADD2
+	;line/cur LDA2 lines-start ;GAP-BASE LDA2 ADD2
+	render-visual-col
+	view-cols DIV2 NIP
+	;view/col STA
 	render-top-line ;tmp/c STA2
 	render-rows NIP ;tmp/h STA
 	view-cols NIP ;tmp/j STA
@@ -99,6 +107,8 @@
 	;sel/anchor LDA2 ;tmp/m STA2
 	!&sel-have
 	&sel-none
+	( the DUP'd anchor copy survives the EQU test; pop it )
+	POP2
 	#ffff ;tmp/l STA2
 	#ffff ;tmp/m STA2
 	&sel-have
@@ -114,11 +124,26 @@
 			;tmp/c LDA2 ;line/cnt LDA2 INC2 GTH2 ?&blank-row
 			( the gutter number when this row starts the line )
 			;tmp/f LDA2 ;tmp/c LDA2 lines-start EQU2 #00 EQU ?&draw-row
+			( the gutter number: muted on other rows, accent on the caret's
+			  own row — the focus indicator the HIG §3 accent role serves;
+			  the color parks in md/num-col, render-num reads it )
+			#02 ;md/num-col STA
+			;tmp/c LDA2 ;line/cur LDA2 EQU2 ?&num-maybe
+			!&num-go
+			&num-maybe
+				;view/row LDA ;view/col LDA EQU ?&num-acc
+				!&num-go
+				&num-acc
+					#03 ;md/num-col STA
+			&num-go
 			( one pad cell right of the number: cell-w wide at Large )
 			;tmp/k LDA #00 SWP render-cell-w SUB2
 			;tmp/c LDA2
 			render-num
 			&draw-row
+			( the §5.1 scanner: rebuild the per-line state from the line
+			  start so the per-cell pass colors like a single pass would )
+			md-row-sync
 			( scan this row's cells )
 			#00 ;tmp/i STA
 			&char
@@ -129,7 +154,12 @@
 				( continuation ? skip without a cell )
 				;tmp/f LDA2 gap-peek #c0 AND #80 EQU ?&skip-cont
 				( the cell draw: the fill, then the glyph — Large handled
-				  inside per app.md §4.3's three-step zoom )
+				  inside per app.md §4.3's three-step zoom. The §5.1 scanner
+				  runs first and parks its color in tmp/q; the draw args
+				  push x, y, then the byte last — the TOS is the byte )
+				;tmp/f LDA2 gap-peek DUP
+				;tmp/f LDA2 md-cell
+				POP
 				;tmp/i LDA #00 SWP render-cell-w MUL2
 				;tmp/k LDA #00 SWP ADD2
 				;tmp/e LDA2

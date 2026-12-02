@@ -59,7 +59,7 @@
 	;tmp/p LDA2 .Screen/addr DEO2
 	;sys/zoom LDA #02 EQU ?&lg-glyph
 	;sys/zoom LDA #00 EQU #11 MUL #04 ADD .Screen/auto DEO
-	;COLOR-INK LDA #40 ORA .Screen/sprite DEO
+	;tmp/q LDA #40 ORA .Screen/sprite DEO
 	#00 .Screen/auto DEO
 	JMP2r
 	&lg-glyph
@@ -72,11 +72,11 @@
 			;tmp/n LDA2 .Screen/x DEO2
 			;tmp/o LDA2 ;tmp/a LDA #00 SWP #0008 MUL2 ADD2 .Screen/y DEO2
 			#05 .Screen/auto DEO
-			;COLOR-INK LDA #40 ORA .Screen/sprite DEO
+			;tmp/q LDA #40 ORA .Screen/sprite DEO
 			( the right band k: the addr + 24 + 8k, the x + 8 )
 			;tmp/p LDA2 #0018 ADD2 ;tmp/a LDA #00 SWP #0008 MUL2 ADD2 .Screen/addr DEO2
 			;tmp/n LDA2 #0008 ADD2 .Screen/x DEO2
-			;COLOR-INK LDA #40 ORA .Screen/sprite DEO
+			;tmp/q LDA #40 ORA .Screen/sprite DEO
 			;tmp/a LDA INC ;tmp/a STA
 			!&lgb
 		&lgb-done
