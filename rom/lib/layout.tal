@@ -14,8 +14,8 @@
 @TAG-H-REG 10
 @COLOR-BG 00
 @COLOR-INK 01
-@COLOR-ACCENT 03
-@COLOR-MUTED 02
+@COLOR-ACCENT 02
+@COLOR-MUTED 03
 
 ( -- : pick the display tier from the screen width, spec §6.1. )
 @render-tier ( -> )

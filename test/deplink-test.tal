@@ -107,6 +107,7 @@ BRK
 
 ~../vendor/tap/tap.tal
 ~../rom/vars.tal
+~../rom/lib/markdown.tal
 ~../rom/lib/lines.tal
 ~../rom/lib/gap.tal
 ~../rom/lib/gaplog.tal

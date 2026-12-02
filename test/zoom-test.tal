@@ -36,6 +36,7 @@ BRK
 ~../rom/lib/gfx.tal
 ~../rom/lib/layout.tal
 ~../rom/lib/render.tal
+~../rom/lib/markdown.tal
 ~../rom/lib/wrap.tal
 ~../vendor/tap/tap.tal
 ~../rom/vars.tal

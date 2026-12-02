@@ -35,7 +35,7 @@
 	( render-num leaves the stack empty; the sprite addr read-back pins
 	  the drawn glyph to the digit's atlas slot. The harness's stack-leak
 	  check catches the done-branch underflow class automatically )
-	#0008 #0001 render-num
+	#0008 #0001 #01 render-num
 	.Screen/addr DEI2 ;font-ptr LDA2 ADD2
 	( sprite ran 2 blocks: rA advanced 0x10 past the digit's slot )
 	;tmp/a LDA #20 SUB #00 SWP #40 SFT2 #0010 ADD2
@@ -65,10 +65,10 @@ BRK
 ~../rom/lib/mem.tal
 ~../rom/lib/gfx.tal
 ~../vendor/tap/tap.tal
-~../rom/lib/render.tal
 ~../rom/lib/layout.tal
 ~../rom/lib/render-cell.tal
 ~../rom/lib/render-caret.tal
 ~../rom/lib/wrap.tal
 ~../rom/vars.tal
 ~../rom/lib/font-atlas.tal
+~../rom/lib/markdown.tal

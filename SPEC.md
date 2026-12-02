@@ -149,15 +149,13 @@ The active atlas serves the body, the tag bar, the gutter digits, and the status
 
 ### 5.1 Single-Pass Line Scanner
 
-Each visible line is styled in a single left-to-right pass at render time (zero persistent AST memory):
-
-* Colors follow the HIG §3 semantic roles of §5 — `2` = Muted (punctuation, markers), `3` = Accent (heading text, link targets):
+Each visible line is styled in a single left-to-right pass at render time (zero persistent AST memory); colors follow the HIG §3 semantic roles of §5 — `2` = Muted (punctuation, hairlines), `3` = Accent (links, headings):
 
 * Lines starting with `#` render leading `#` markers in `Color 2` and heading text in `Color 3` (to end of line).
 * Inline `[[...]]`, `[...](...)`, and `http://` / `https://` spans render brackets/delimiters in `Color 2` and target text in `Color 3`.
 * Inline `*...*`, `_..._`, and ``...`` delimiters render in `Color 2` with enclosed text in `Color 1`.
-* Lines beginning with ```` ``` ```` toggle a viewport-local fenced-code flag; fence markers render in `Color 2`, fenced text stays `Color 1`.
-* Empty buffer lines render a `~` marker in `Color 2` (the caret overdraws its own row).
+* Lines beginning with ```` ``` ```` toggle a viewport-local fenced-code flag; fence markers render in `Color 2` and fenced lines' text stays `Color 1`.
+* Empty buffer lines render a `~` marker in `Color 2` (the cursor row keeps its caret).
 
 ---
 

@@ -92,5 +92,6 @@ BRK
 ~../rom/lib/wrap.tal
 ~../rom/vars.tal
 ~../rom/lib/font-atlas.tal
+~../rom/lib/markdown.tal
 ~../rom/lib/pointer.tal
 ~../rom/lib/wrapmove.tal
