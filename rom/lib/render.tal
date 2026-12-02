@@ -139,21 +139,54 @@
 			;tmp/c LDA2 ;line/cnt LDA2 INC2 GTH2 ?&blank-row
 			( the gutter number when this row starts the line )
 			;tmp/f LDA2 ;tmp/c LDA2 lines-start EQU2 #00 EQU ?&draw-row
-			( the gutter number: muted on other rows, accent on the caret's
-			  own row — the focus indicator the HIG §3 accent role serves;
-			  the color parks in md/num-col, render-num reads it )
-			#02 ;md/num-col STA
-			;tmp/c LDA2 ;line/cur LDA2 EQU2 ?&num-maybe
-			!&num-go
-			&num-maybe
-				;view/row LDA ;view/col LDA EQU ?&num-acc
+			( the gutter number, SPEC §6.1.3: absolute in Insert, the
+			  vim-style line distance in Normal/Visual, always absolute
+			  on the caret's own row; the color: muted (2) elsewhere,
+			  accent (3) on the caret's own row. The value parks in
+			  view/col's neighbor view/row only after the mode test, so
+			  the pushes land before render-num's drains )
+			;tmp/c LDA2 ;line/cur LDA2 EQU2 ?&num-caret
+				#02 ;md/num-col STA
+				( the non-caret path: the DUP'd line number pops; the mode
+				  picks absolute or the distance )
+				POP2
+				;edit/mode LDA #01 EQU ?&num-abs
+					( the vim-style distance: c - cur, flipped when the
+					  row's line sits above the cursor's )
+					;tmp/c LDA2 ;line/cur LDA2 LTH2 ?&num-flip
+						;tmp/c LDA2 ;line/cur LDA2 SUB2
+						!&num-val
+						&num-flip
+							;line/cur LDA2 ;tmp/c LDA2 SUB2
+							!&num-val
+					!&num-go
+				&num-abs
+					;tmp/c LDA2
+					!&num-val
 				!&num-go
-				&num-acc
-					#03 ;md/num-col STA
+			!&num-go
+			&num-caret
+				;view/row LDA ;view/col LDA EQU ?&num-keep
+					( the caret's line's other wrapped rows: muted, distance )
+					#02 ;md/num-col STA
+					;tmp/c LDA2 ;line/cur LDA2 LTH2 ?&num-flip2
+						;tmp/c LDA2 ;line/cur LDA2 SUB2
+						!&num-val
+						&num-flip2
+							;line/cur LDA2 ;tmp/c LDA2 SUB2
+							!&num-val
+						!&num-go
+					&num-keep
+						( the caret's own row: accent, absolute )
+						#03 ;md/num-col STA
+						;tmp/c LDA2
+						!&num-val
+					!&num-go
+				!&num-go
 			&num-go
+			&num-val
 			( one pad cell right of the number: cell-w wide at Large )
 			;tmp/k LDA #00 SWP render-cell-w SUB2
-			;tmp/c LDA2
 			render-num
 			&draw-row
 			( the §5.1 scanner: rebuild the per-line state from the line
@@ -184,9 +217,11 @@
 				  inside per app.md §4.3's three-step zoom. The §5.1 scanner
 				  runs first and parks its color in tmp/q; the draw args
 				  push x, y, then the byte last — the TOS is the byte )
-				;tmp/f LDA2 gap-peek DUP
+				;tmp/f LDA2 gap-peek
 				;tmp/f LDA2 md-cell
-				POP
+				( the leftover: none — md-cell's STA2 drains the pushed
+				  [byte(1) f(2)] pair; its color lands in tmp/q. The draw
+				  re-reads the byte fresh, pushed last = the TOS )
 				;tmp/i LDA #00 SWP render-cell-w MUL2
 				;tmp/k LDA #00 SWP ADD2
 				;tmp/e LDA2

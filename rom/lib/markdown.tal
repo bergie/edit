@@ -248,10 +248,10 @@
 	;md/x LDA2 #0003 ADD2 gap-peek #70 EQU ?&l4
 	#00 JMP2r
 	&l4
-	( http: 5th = : ; https: 5th = s, 6th = : )
-	;md/x LDA2 #0004 ADD2 gap-peek DUP #3a EQU ?&l5
-	#73 EQU ?&l4s
-	POP
+	( the http: 5th byte = : ; the https: 5th = s, 6th = : — re-peek
+	  per test so nothing lingers on the stack )
+	;md/x LDA2 #0004 ADD2 gap-peek #3a EQU ?&l5
+	;md/x LDA2 #0004 ADD2 gap-peek #73 EQU ?&l4s
 	#00 JMP2r
 	&l4s
 		;md/x LDA2 #0005 ADD2 gap-peek #3a EQU ?&l5

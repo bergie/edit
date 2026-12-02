@@ -36,7 +36,6 @@ BRK
 ~../rom/lib/gfx.tal
 ~../rom/lib/layout.tal
 ~../rom/lib/render.tal
-~../rom/lib/markdown.tal
 ~../rom/lib/wrap.tal
 ~../vendor/tap/tap.tal
 ~../rom/vars.tal
@@ -50,6 +49,7 @@ BRK
 ~../rom/lib/render-cell.tal
 ~../rom/lib/render-caret.tal
 ~../rom/lib/font-atlas-large.tal
+~../rom/lib/markdown.tal
 @mt-cellh "cellh 00
 @mt-rows "rows 00
 @mt-cellw "cellw 00
