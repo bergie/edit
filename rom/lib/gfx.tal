@@ -27,7 +27,11 @@
 	  gfx.tal must assemble without the layout helpers )
 	#20 SUB #00 SWP
 	;sys/zoom LDA #02 EQU ?&stride48
+	;sys/zoom LDA #01 EQU ?&stride8
 	#0010 MUL2 ADD2
+	JMP2r
+	&stride8
+	#0008 MUL2 ADD2
 	JMP2r
 	&stride48
 	#0030 MUL2 ADD2

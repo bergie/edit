@@ -20,7 +20,7 @@
   "version": "100K",
   "license": "EUPL-1.2",
   "source": "../volvelle/lib/menubar.tal",
-  "sha256": "0e98531c26f18a351df3939046ef2aece3eff7cf6f0e52889eaf63453f57ce97",
+  "sha256": "eb524ffcebc5d0f32651412331f728f06fe9300c08f78ce5bbe5f571857b819a",
   "justification": "Bottom-bar menu over manifest tables (docs/hig.md section 7 item 8): zoom-aware verb rendering with softkey, Alt+letter and touch dispatch; EUPL-1.2 compatible"
  },
  {

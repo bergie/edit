@@ -239,8 +239,9 @@ BRK
 BRK
 
 ( -- : apply the zoom register — atlas pointer, then a full repaint.
-  The body row height flows through render-cell-h; the menubar keeps
-  its 16px row and Standard glyphs at both steps. )
+  The body row height flows through render-cell-h; the menubar follows
+  its own scale table (8x8 bar cut for Compact, 8x16 Standard glyphs
+  at Standard and Compact, 16x24 Large at Large). )
 @zoom-apply ( -- )
 	;sys/zoom LDA
 	DUP #00 EQU ?&zoom-std
@@ -261,7 +262,21 @@ BRK
 		POP
 		;FONT-ALT LDA2 ;font-ptr STA2
 	&zoom-paint
-		;sys/zoom LDA menubar/set-scale
+		( the menubar's own scale vocabulary differs: its step 0 is the
+	  8x8 bar cut, step 1 the 8x16 standard, step 2 the 16x24 large —
+	  the ROM's zoom register is 0 = Standard, 1 = Compact, 2 = Large,
+	  so remap before handing it to menubar/set-scale )
+	;sys/zoom LDA
+	DUP #02 EQU ?&ms-large
+	DUP #01 EQU ?&ms-compact
+	POP #01 !&ms-go
+	&ms-large
+		POP #02
+		!&ms-go
+	&ms-compact
+		POP #00
+	&ms-go
+	menubar/set-scale
 	#02 ;edit/dirty LDA ORA ;edit/dirty STA
 	JMP2r
 
@@ -390,8 +405,9 @@ BRK
 	view-caret-at
 
 ( -- : apply the zoom register — atlas pointer, then a full repaint.
-  The body row height flows through render-cell-h; the menubar keeps
-  its 16px row and Standard glyphs at both steps. )
+  The body row height flows through render-cell-h; the menubar follows
+  its own scale table (8x8 bar cut for Compact, 8x16 Standard glyphs
+  at Standard and Compact, 16x24 Large at Large). )
 
 
 ( -- : mouse vector. Wheel scrolls the viewport by three lines without
