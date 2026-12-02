@@ -8,9 +8,7 @@
   tmp/a = band — render-body holds tmp/b..tmp/m live across its walk,
   so this routine must never store into those slots. )
 
-( x* y* byte^ -- : the glyph's color rides in tmp/q — the §5.1 scanner
-  (md-cell) parks it there right before the call; the fill paths write
-  their own. No stack value crosses the md-cell and render-cell pair. )
+( x* y* byte^ -- )
 @render-cell ( x* y* byte^ -- )
 	;tmp/p STA
 	;tmp/o STA2
@@ -74,11 +72,11 @@
 			;tmp/n LDA2 .Screen/x DEO2
 			;tmp/o LDA2 ;tmp/a LDA #00 SWP #0008 MUL2 ADD2 .Screen/y DEO2
 			#05 .Screen/auto DEO
-			;tmp/q LDA #40 ORA .Screen/sprite DEO
+			;COLOR-INK LDA #40 ORA .Screen/sprite DEO
 			( the right band k: the addr + 24 + 8k, the x + 8 )
 			;tmp/p LDA2 #0018 ADD2 ;tmp/a LDA #00 SWP #0008 MUL2 ADD2 .Screen/addr DEO2
 			;tmp/n LDA2 #0008 ADD2 .Screen/x DEO2
-			;tmp/q LDA #40 ORA .Screen/sprite DEO
+			;COLOR-INK LDA #40 ORA .Screen/sprite DEO
 			;tmp/a LDA INC ;tmp/a STA
 			!&lgb
 		&lgb-done
