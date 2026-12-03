@@ -112,7 +112,7 @@
 	#71 modal-key
 	#0d modal-key
 	.System/state DEI #00 EQU #00 SWP #0001 ;ex-qd-state tap-is
-	;status ;s-unsaved ;s-unsaved str-len mem-eq
+	;status ;s-msg #000f ADD2 str-len ;s-msg #000f ADD2 SWP2 mem-eq
 	#00 SWP #0001 ;ex-qd-status tap-is
 
 	( :q! aborts even when unsaved — exit status 1 )
@@ -132,7 +132,7 @@
 	#77 modal-key
 	#0d modal-key
 	.System/state DEI #00 EQU #00 SWP #0001 ;ex-w-state tap-is
-	;status ;s-no-file ;s-no-file str-len mem-eq
+	;status ;s-msg #002a ADD2 str-len ;s-msg #002a ADD2 SWP2 mem-eq
 	#00 SWP #0001 ;ex-w-status tap-is
 
 	( :wq saves the real file and exits clean, spec §8 )
@@ -179,7 +179,7 @@
 	#0009 gap-goto
 	#02 ;edit/mode STA
 	acme-exec
-	;status ;s-no-file ;s-no-file str-len mem-eq
+	;status ;s-msg #002a ADD2 str-len ;s-msg #002a ADD2 SWP2 mem-eq
 	#00 SWP #0001 ;ex-sel-nf tap-is
 	( the cut chord: yank the span to .snarf, delete it, land Normal )
 	m-reset

@@ -1,5 +1,6 @@
 ( generated from vendor/volvelle-lib - do not edit )
 |4c00
+( the atlas-large alias dropped: FONT-LARGE is the only direct reference )
 @font-atlas-large
 @font-atlas-mono-16
 @FONT-LARGE

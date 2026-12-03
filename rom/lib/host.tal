@@ -103,12 +103,12 @@
 ( -- ok^ : does PATH-BUF name a $VISUAL temp file, spec §7.1.2?
   /tmp/, /var/tmp/, /dev/shm/ prefixes or a COMMIT_EDITMSG suffix. )
 @path-is-temp ( -- ok^ )
-	#7300 ;s-tmp1 #0005 pfx-eq ?&yes
-	#7300 ;s-tmp2 #0009 pfx-eq ?&yes
-	#7300 ;s-tmp3 #0009 pfx-eq ?&yes
+	#7300 ;s-tmp #0005 pfx-eq ?&yes
+	#7300 ;s-tmp #0006 ADD2 #0009 pfx-eq ?&yes
+	#7300 ;s-tmp #0010 ADD2 #0009 pfx-eq ?&yes
 	;path-len LDA2 #000e LTH2 ?&no
 	#7300 ;path-len LDA2 ADD2 #000e SUB2
-	;s-commit #000e pfx-eq
+	;s-msg #0000 pfx-eq
 	JMP2r
 	&yes
 	#01 JMP2r
@@ -146,10 +146,10 @@
 		!act-abort
 	&verbs
 	;tmp/b LDA2 ;tmp/e LDA2
-	;s-cmd-undo cmd-is ?act-undo
-	;s-cmd-put cmd-is ?act-put
-	;s-cmd-abort cmd-is ?act-abort
-	;s-cmd-exit cmd-is ?act-exit
+	;s-cmd #000f ADD2 cmd-is ?act-undo
+	;s-cmd cmd-is ?act-put
+	;s-cmd #0009 ADD2 cmd-is ?act-abort
+	;s-cmd #0004 ADD2 cmd-is ?act-exit
 	( Search / Plumb: routed in a later slice )
 	POP2
 	JMP2r
@@ -161,7 +161,7 @@
 	!act-touch
 @act-put ( -> )
 	file-save ?&ok
-		;s-no-file str-len ;s-no-file SWP2 tag-status
+		;s-msg #002a ADD2 str-len ;s-msg #002a ADD2 SWP2 tag-status
 		!act-redraw
 	&ok
 	( saved: clear the unsaved flag )
@@ -178,7 +178,7 @@
 	#80 .System/state DEO
 	JMP2r
 	&dirty
-		;s-unsaved str-len ;s-unsaved SWP2 tag-status
+		;s-msg #000f ADD2 str-len ;s-msg #000f ADD2 SWP2 tag-status
 		!act-redraw
 @act-touch ( -> )
 	lines-rebuild
@@ -216,13 +216,9 @@
 @dict-plumb "Plumb 00
 @dict-paste "Paste 00
 
-@s-cmd-put "Put 00
-@s-cmd-exit "Exit 00
-@s-cmd-abort "Abort 00
-@s-cmd-undo "Undo 00
-@s-tmp1 "/tmp/ 00
-@s-tmp2 "/var/tmp/ 00
-@s-tmp3 "/dev/shm/ 00
-@s-commit "COMMIT_EDITMSG 00
-@s-unsaved "Unsaved! 20 "Use 20 "Abort 20 "or 20 "Put 00
-@s-no-file "No 20 "file 20 "name 00
+( the packed blocks: offsets are 0 Put / 4 Exit / 9 Abort / f Undo
+  and 0 commit / f unsaved / 2a no-file — sizes: Put 4, Exit 5,
+  Abort 6, Undo 5; COMMIT_EDITMSG f, Unsaved..Put 1b, No file name d )
+@s-cmd "Put 00 "Exit 00 "Abort 00 "Undo 00
+@s-tmp "/tmp/ 00 "/var/tmp/ 00 "/dev/shm/ 00
+@s-msg "COMMIT_EDITMSG 00 "Unsaved! 20 "Use 20 "Abort 20 "or 20 "Put 00 "No 20 "file 20 "name 00

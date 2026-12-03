@@ -20,10 +20,10 @@
 	;s-abc ;s-abc #0000 pfx-eq #00 SWP #0001 ;h-pfx-zero tap-is
 
 	( segment matching )
-	;s-put #0003 ;s-cmd-put cmd-is #00 SWP #0001 ;h-put tap-is
-	;s-put #0003 ;s-cmd-undo cmd-is #00 SWP #0000 ;h-put-no tap-is
-	;s-puts #0004 ;s-cmd-put cmd-is #00 SWP #0000 ;h-put-long tap-is
-	;s-put #0002 ;s-cmd-put cmd-is #00 SWP #0000 ;h-put-short tap-is
+	;s-put #0003 ;s-cmd cmd-is #00 SWP #0001 ;h-put tap-is
+	;s-put #0003 ;s-cmd #000f ADD2 cmd-is #00 SWP #0000 ;h-put-no tap-is
+	;s-puts #0004 ;s-cmd cmd-is #00 SWP #0000 ;h-put-long tap-is
+	;s-put #0002 ;s-cmd cmd-is #00 SWP #0000 ;h-put-short tap-is
 
 	( $VISUAL temp detection on the path buffer )
 	;s-tmpfile str-len ;s-tmpfile SWP2 set-path

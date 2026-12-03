@@ -123,22 +123,18 @@
 		!&ret
 	&c-hl
 		POP
-		( the heading: the # markers muted, the rest accent )
-		;md/x LDA2 LDA #23 EQU ?&h2
-		#03 ;tmp/q STA
+		( the heading: the # markers muted, the rest accent —
+		  q = 3 - (byte == #) )
+		;md/x LDA2 LDA #23 EQU #03 SWP SUB
+		;tmp/q STA
 		!&ret
-		&h2
-			#02 ;tmp/q STA
-			!&ret
 	&c-mark
 		POP
-		( the fence line: the leading backticks muted, the rest ink )
-		;md/x LDA2 LDA #60 EQU ?&m2
-		#01 ;tmp/q STA
+		( the fence line: the leading backticks muted, the rest ink —
+		  q = 1 + (byte == backtick) )
+		;md/x LDA2 LDA #60 EQU #01 ADD
+		;tmp/q STA
 		!&ret
-		&m2
-			#02 ;tmp/q STA
-			!&ret
 	&c-wl
 		POP
 		( the wikilink target runs to the first ] )
@@ -175,29 +171,28 @@
 		!&ret
 	&o-wl
 		POP
-		( the [[ opener: the first [ mutes when a second follows;
-		  the second bracket opens the target )
-		;md/prev LDA #5b EQU ?&w2-open
-		;md/x LDA2 INC2 gap-peek #5b EQU ?&plain2
-		#01 ;tmp/q STA
+		( the [[ opener: a doubled bracket opens the target span —
+		  the span flag rides the prev test, the accent color ORs
+		  the bracket-in-sight flags into one q = 2, plain = 1 )
+		;md/prev LDA #5b EQU DUP ?&w2-open
+		POP
+		;md/x LDA2 INC2 gap-peek #5b EQU
+		ORA #01 ADD
+		;tmp/q STA
 		!&ret
 		&w2-open
 			#01 ;md/span STA
 			#02 ;tmp/q STA
 			!&ret
-		&plain2
-			#02 ;tmp/q STA
-			!&ret
 	&o-clos
 		POP
-		( a bare ] mutes; when a paren follows it opens the md target )
-		;md/x LDA2 INC2 gap-peek #28 EQU ?&clos-md
+		( a bare ] mutes; when a paren follows it opens the md target —
+		  span = (next == paren) * 2, the muted color is the same
+		  either way, so no branch )
+		;md/x LDA2 INC2 gap-peek #28 EQU #02 MUL
+		;md/span STA
 		#02 ;tmp/q STA
 		!&ret
-		&clos-md
-			#02 ;md/span STA
-			#02 ;tmp/q STA
-			!&ret
 	&o-par
 		POP
 		( a stray open-paren mutes like the delimiters it belongs to )
