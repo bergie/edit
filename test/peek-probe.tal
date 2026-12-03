@@ -1,0 +1,38 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( peek-probe — call gap-peek over a full arena and assert both the
+  stack balance and the values it reads. )
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|10 @Console &vector $2 &read $5 &type $1 &write $1 &error $1
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+
+|0100
+	tap-init
+	#0002 tap-plan
+
+	gap-init
+	( fill the arena completely: gs reaches gap-e )
+	#7300 .File1/name DEO2
+	#6ffe .File1/length DEO2
+	;buf/gap-s LDA2 .File1/read DEO2
+	.File1/success DEI2 ;buf/gap-s LDA2 ADD2 ;buf/gap-s STA2
+	( gap-len: gs - base )
+	;buf/gap-s LDA2 ;buf/base LDA2 SUB2 #6ffe EQU2
+	#00 SWP #0001 ;pk-len tap-is
+	( gap-peek at 0: the gap is full so gs == ge and every offset is
+	  the left region — the read must return the file's first byte )
+	#0000 gap-peek
+	( first byte of the file: "T" 0x54 )
+	#54 EQU
+	#00 SWP #0001 ;pk-b0 tap-is
+	( stack: the peek and the test both balanced — tap-check takes the
+	  signed delta, zero leaks )
+	#00 tap-check
+	tap-done
+BRK
+
+@pk-len "pk-len 00
+@pk-b0 "pk-b0 00
+~../rom/lib/gap.tal
+~../vendor/tap/tap.tal
+~../rom/vars.tal
+

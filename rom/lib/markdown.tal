@@ -83,8 +83,8 @@
 	  advance the machine; continuation bytes keep the state )
 	;md/base LDA2
 	&feed
-		;tmp/f LDA2 OVR2 GTH2 ?&feed-go
-		( walk done: the OVR2+GTH2 consumed f, only the iterator remains )
+		DUP2 ;tmp/f LDA2 LTH2 ?&feed-go
+		( walk done: the DUP'd base copy pops, the caller's survives )
 		POP2
 		JMP2r
 		&feed-go

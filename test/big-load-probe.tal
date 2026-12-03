@@ -1,0 +1,36 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( big-load-probe — load magicink.txt, rebuild the line index, report
+  the entry count and the stack depth after. )
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|10 @Console &vector $2 &read $5 &type $1 &write $1 &error $1
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+
+|0100
+	tap-init
+	#0001 tap-plan
+
+( -- : load the file into the gap and rebuild the index )
+@pl-run ( -> )
+	( the file load: the arena's capacity )
+	s-path .File1/name DEO2
+	;buf/gap-e LDA2 ;buf/gap-s LDA2 SUB2 .File1/length DEO2
+	;buf/gap-s LDA2 .File1/read DEO2
+	.File1/success DEI2 ;buf/gap-s LDA2 ADD2 ;buf/gap-s STA2
+	( the rebuild )
+	lines-rebuild
+	( the count: 28k of prose indexes ~570 newlines )
+	;line/cnt LDA2 #0230 LTH2
+	;line/cnt LDA2 #0200 GTH2
+	AND
+	#00 SWP #0001 ;pl-cnt tap-is
+	tap-done
+BRK
+
+@pl-cnt "pl-cnt 00
+
+@s-path "magicink.txt 00
+~../rom/lib/gap.tal
+~../rom/lib/lines.tal
+~../vendor/tap/tap.tal
+~../rom/vars.tal
+

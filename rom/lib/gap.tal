@@ -124,7 +124,7 @@
 ( p* -- b^ : buffer byte at p, routed around the gap. Pure stack, no
   tmp slots: this runs inside render loops that hold state in tmp. )
 @gap-peek ( p* -- b^ )
-	gap-cur OVR2 GTH2 ?&left
+	DUP2 gap-cur LTH2 ?&left
 	( right: ge + (p - cur) — p == cur is the right region's first byte )
 	gap-cur SUB2 ;buf/gap-e LDA2 ADD2 LDA
 	JMP2r
