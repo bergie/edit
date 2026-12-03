@@ -31,6 +31,8 @@
 	DUP #6b EQU ?&n-k
 	DUP #24 EQU ?&n-dollar
 	DUP #47 EQU ?&n-gG
+	DUP #76 EQU ?&n-v
+	DUP #56 EQU ?&n-V
 	DUP #69 EQU ?&n-i
 	DUP #61 EQU ?&n-a
 	DUP #49 EQU ?&n-I
@@ -42,6 +44,8 @@
 	DUP #58 EQU ?&n-X
 	DUP #78 EQU ?&n-x
 	DUP #75 EQU ?&n-u
+	&n-v POP visual-enter JMP2r
+	&n-V POP visual-line-enter JMP2r
 	( unmapped Normal keys fall through )
 	POP
 	JMP2r
@@ -128,7 +132,7 @@
 		( rule 11: a token under the caret plumbs it; plain Enter or
 		  a count prefix moves down the counted lines. The links-only
 		  scope — Enter never plumbs a bare word or a path:line )
-		#01 ;plumb/scope STA
+		#01 ;plumb #0013 ADD2 STA
 		plumb-set-gap
 		gap-cur plumb-scan ?&enter-plumb
 		( else: the line move )
@@ -163,8 +167,10 @@
 ( -- : refresh after a pure motion: no rebuild needed. )
 @modal-moved ( -- )
 	( keyboard caret motion collapses any selection, Left's set-a —
-	  the drag path updates line/cur directly and keeps its anchor )
+	  in the Visual modes the motions extend it, the anchor holds )
+	;edit/mode LDA #00 NEQ ?&keep
 	#ffff ;sel/anchor STA2
+	&keep
 	gap-cur lines-line-of ;line/cur STA2
 	view-follow
 	#02 ;edit/dirty LDA ORA ;edit/dirty STA

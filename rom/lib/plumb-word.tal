@@ -28,21 +28,6 @@
 	plumb-cls #02 AND #00 NEQ
 	JMP2r
 
-( b^ -- f^ : A-Z, a-z. )
-@plumb-alpha ( b^ -- f^ )
-	plumb-cls #04 AND #00 NEQ
-	JMP2r
-
-( b^ -- f^ : 0-9. )
-@plumb-digit ( b^ -- f^ )
-	plumb-cls #08 AND #00 NEQ
-	JMP2r
-
-( b^ -- f^ : the line-stop set: LF, NUL, CR and the tag separator. )
-@plumb-stop ( b^ -- f^ )
-	plumb-cls #10 AND #00 NEQ
-	JMP2r
-
 @plumb-tbl
 	10 00 00 00 00 00 00 00 00 00 10 00 00 10 00 00
 	00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
@@ -59,9 +44,9 @@
 @plumb-scheme ( -- ok^ )
 	( k = the first colon in the span ; the cursor only increments,
 	  so the span end is reached by equality )
-	;plumb/tf LDA2 ;tmp/b STA2
+	;plumb #000f ADD2 LDA2 ;tmp/b STA2
 	&k
-		;tmp/b LDA2 ;plumb/tt LDA2 EQU2 ?&no
+		;tmp/b LDA2 ;plumb #0011 ADD2 LDA2 EQU2 ?&no
 		;tmp/b LDA2 plumb-get #3a EQU #00 EQU ?&k-adv
 		!&have
 		&k-adv
@@ -69,15 +54,16 @@
 			!&k
 	&have
 		( the head is 1..10 letters before the colon )
-		;tmp/b LDA2 ;plumb/tf LDA2 SUB2
+		;tmp/b LDA2 ;plumb #000f ADD2 LDA2 SUB2
 		DUP2 #0000 EQU2 ?&no
 		DUP2 LIT2 000b GTH2 ?&no
 		POP2
 		( all head bytes must be letters )
-		;plumb/tf LDA2 ;tmp/f STA2
+		;plumb #000f ADD2 LDA2 ;tmp/f STA2
 		&alpha
 			;tmp/f LDA2 ;tmp/b LDA2 EQU2 ?&yes
-			;tmp/f LDA2 plumb-get plumb-alpha #00 EQU ?&no
+			( the head byte must be a letter — bit 04 of the class table )
+			;tmp/f LDA2 plumb-get plumb-cls #04 AND #00 EQU ?&no
 			;tmp/f LDA2 INC2 ;tmp/f STA2
 			!&alpha
 	&no
@@ -85,7 +71,7 @@
 	JMP2r
 	&yes
 		( dest = the head letters [tf, k) )
-		;plumb/tf LDA2 ;tmp/b LDA2 plumb-dest-set
+		;plumb #000f ADD2 LDA2 ;tmp/b LDA2 plumb-dest-set
 		#01
 		JMP2r
 
@@ -95,24 +81,25 @@
 @plumb-pathline ( -- ok^ )
 	( k2 = the last colon in the span ; the cursor only decrements,
 	  so the span start is reached by equality )
-	;plumb/tt LDA2 #0001 SUB2 ;tmp/b STA2
+	;plumb #0011 ADD2 LDA2 #0001 SUB2 ;tmp/b STA2
 	&k
-		;tmp/b LDA2 ;plumb/tf LDA2 EQU2 ?&no
+		;tmp/b LDA2 ;plumb #000f ADD2 LDA2 EQU2 ?&no
 		;tmp/b LDA2 plumb-get #3a EQU ?&have
 		;tmp/b LDA2 #0001 SUB2 ;tmp/b STA2
 		!&k
 	&have
 		( the tail after the colon is 1..5 digits )
 		;tmp/b LDA2 INC2 ;tmp/c STA2
-		;tmp/c LDA2 ;plumb/tt LDA2 EQU2 ?&no
+		;tmp/c LDA2 ;plumb #0011 ADD2 LDA2 EQU2 ?&no
 		&tail
-			;tmp/c LDA2 ;plumb/tt LDA2 EQU2 ?&tail-ok
-			;tmp/c LDA2 plumb-get plumb-digit #00 EQU ?&no
+			;tmp/c LDA2 ;plumb #0011 ADD2 LDA2 EQU2 ?&tail-ok
+			( the tail byte must be a digit — bit 08 )
+			;tmp/c LDA2 plumb-get plumb-cls #08 AND #00 EQU ?&no
 			;tmp/c LDA2 INC2 ;tmp/c STA2
 			!&tail
 		&tail-ok
 		( the head must name a path: a / or . somewhere in it )
-		;plumb/tf LDA2 ;tmp/f STA2
+		;plumb #000f ADD2 LDA2 ;tmp/f STA2
 		&head
 			;tmp/f LDA2 ;tmp/b LDA2 EQU2 ?&no
 			;tmp/f LDA2 plumb-get
@@ -126,7 +113,7 @@
 	JMP2r
 	&yes
 		POP
-		;plumb/dest ;s-pmb-edit #0005 mem-cpy
+		;plumb #001c ADD2 ;s-pmb-edit #0005 mem-cpy
 		#01
 		JMP2r
 
@@ -136,31 +123,31 @@
 @plumb-expand ( cls* -- )
 	;tmp/e STA2
 	( left: tf = the first in-class byte of the run )
-	;plumb/n LDA2 ;plumb/tf STA2
+	;plumb #0009 ADD2 LDA2 ;plumb #000f ADD2 STA2
 	&w
-		;plumb/tf LDA2 ;plumb/ls LDA2 EQU2 ?&w-done
-		;plumb/tf LDA2 #0001 SUB2 plumb-get
+		;plumb #000f ADD2 LDA2 ;plumb #000b ADD2 LDA2 EQU2 ?&w-done
+		;plumb #000f ADD2 LDA2 #0001 SUB2 plumb-get
 		;tmp/e LDA2 JSR2
 		DUP #00 EQU ?&w-pop
 		POP
-		;plumb/tf LDA2 #0001 SUB2 ;plumb/tf STA2
+		;plumb #000f ADD2 LDA2 #0001 SUB2 ;plumb #000f ADD2 STA2
 		( cap: n - tf < 512 keeps the run on the probe's line )
-		;plumb/n LDA2 ;plumb/tf LDA2 SUB2 LIT2 0200 LTH2 ?&w
+		;plumb #0009 ADD2 LDA2 ;plumb #000f ADD2 LDA2 SUB2 LIT2 0200 LTH2 ?&w
 		!&w-done
 	&w-pop
 		POP
 	&w-done
 	( right: tt = one past the last in-class byte )
-	;plumb/n LDA2 INC2 ;plumb/tt STA2
+	;plumb #0009 ADD2 LDA2 INC2 ;plumb #0011 ADD2 STA2
 	&e
-		;plumb/tt LDA2 ;plumb/le LDA2 EQU2 ?&e-done
-		;plumb/tt LDA2 plumb-get
+		;plumb #0011 ADD2 LDA2 ;plumb #000d ADD2 LDA2 EQU2 ?&e-done
+		;plumb #0011 ADD2 LDA2 plumb-get
 		;tmp/e LDA2 JSR2
 		DUP #00 EQU ?&e-pop
 		POP
-		;plumb/tt LDA2 INC2 ;plumb/tt STA2
+		;plumb #0011 ADD2 LDA2 INC2 ;plumb #0011 ADD2 STA2
 		( cap: tt - n < 512 )
-		;plumb/tt LDA2 ;plumb/n LDA2 SUB2 LIT2 0200 LTH2 ?&e
+		;plumb #0011 ADD2 LDA2 ;plumb #0009 ADD2 LDA2 SUB2 LIT2 0200 LTH2 ?&e
 		!&e-done
 	&e-pop
 		POP
@@ -173,24 +160,21 @@
   the caller's second probe at n-1 covers the rest position after a
   token. )
 @plumb-run ( -- ok^ )
-	;plumb/n LDA2 plumb-get plumb-class #00 EQU ?&no
+	;plumb #0009 ADD2 LDA2 plumb-get plumb-class #00 EQU ?&no
 	;plumb-class plumb-expand
 	( 1: scheme URL — to: the scheme, body the whole run )
 	plumb-scheme ?&yes
 	( links-only scope: Enter plumbs only the link forms, SPEC
 	  section 6.3 rule 11 — a path:line or bare word stays a move )
-	;plumb/scope LDA #00 EQU ?&run2
-	#00
-	JMP2r
-	&run2
+	;plumb #0013 ADD2 LDA ?&no
 	( 2: path:line )
 	plumb-pathline ?&yes
 	( 3: the plain word — re-expand without the colon/slash class )
-	;plumb/n LDA2 plumb-get plumb-word #00 EQU ?&no
+	;plumb #0009 ADD2 LDA2 plumb-get plumb-word #00 EQU ?&no
 	;plumb-word plumb-expand
 	( an empty word span is tokenless )
-	;plumb/tt LDA2 ;plumb/tf LDA2 EQU2 ?&no
-	;plumb/dest ;s-pmb-edit #0005 mem-cpy
+	;plumb #0011 ADD2 LDA2 ;plumb #000f ADD2 LDA2 EQU2 ?&no
+	;plumb #001c ADD2 ;s-pmb-edit #0005 mem-cpy
 	&yes
 	#01
 	JMP2r

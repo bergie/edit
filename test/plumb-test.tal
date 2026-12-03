@@ -16,13 +16,14 @@
 	tap-init
 	#0016 tap-plan
 
-	( the sink: create the scratch file, retarget plumb/pth, probe )
+	( the sink: create the scratch file, retarget plumb/pth, probe —
+  the plumb state folds into plumb offsets (pth +1) )
 	;s-sink .File1/name DEO2
 	#0001 .File1/length DEO2
 	;s-byte .File1/write DEO2
-	;s-sink ;plumb/pth STA2
+	;s-sink ;plumb #0001 ADD2 STA2
 	plumb-probe
-	;plumb/ok LDA #00 SWP #0001 ;p-probe tap-is
+	;plumb LDA #00 SWP #0001 ;p-probe tap-is
 
 	( 1: the wikilink — body notes/index, to: edit, line 1 col 11 )
 	load-doc
@@ -102,20 +103,20 @@
 
 	( 9: the absent sink — a path under a regular file — probes as
 	  missing and the verb toasts [ NO PLUMB ] )
-	;s-blocked ;plumb/pth STA2
+	;s-blocked ;plumb #0001 ADD2 STA2
 	plumb-probe
-	;plumb/ok LDA #00 SWP #0000 ;p-absent-probe tap-is
+	;plumb LDA #00 SWP #0000 ;p-absent-probe tap-is
 	act-plumb
 	;status ;s-no-plumb #000d mem-eq #00 SWP #0001 ;p-absent-toast tap-is
 
 	( 10: a sink vanished mid-session — ok cached, write fails, the
 	  re-check clears the verdict and toasts )
 	load-doc
-	#01 ;plumb/ok STA
-	;s-blocked ;plumb/pth STA2
+	#01 ;plumb STA
+	;s-blocked ;plumb #0001 ADD2 STA2
 	#0046 gap-goto
 	act-plumb
-	;plumb/ok LDA #00 SWP #0000 ;p-refail-ok tap-is
+	;plumb LDA #00 SWP #0000 ;p-refail-ok tap-is
 	;status ;s-no-plumb #000d mem-eq #00 SWP #0001 ;p-refail-toast tap-is
 
 	tap-done
@@ -205,6 +206,7 @@ BRK
 ~../rom/lib/pointer.tal
 ~../rom/lib/markdown.tal
 ~../vendor/volvelle-lib/theme.tal
+~../rom/lib/visual.tal
 ~../rom/lib/plumb.tal
 ~../rom/lib/plumb-scan.tal
 ~../rom/lib/plumb-word.tal

@@ -4,20 +4,11 @@
 
 |7600
 
-@plumb/ok $1
-@plumb/pth $2
-@plumb/acc $2
-@plumb/lo $2
-@plumb/hi $2
-@plumb/n $2
-@plumb/ls $2
-@plumb/le $2
-@plumb/tf $2
-@plumb/tt $2
-@plumb/scope $1
-@plumb/out $2
-@plumb/dec $6
-@plumb/dest $0c
+( the plumb state block — ONE label, offsets within: ok +0, pth +1,
+  acc +3, lo +5, hi +7, n +9, ls +b, le +d, tf +f, tt +11, scope +13,
+  out +14, dec +16, dest +1c. The assembler's 1024-label cap forces
+  offset addressing over sub-labels. )
+@plumb $1 $2 $2 $2 $2 $2 $2 $2 $2 $2 $1 $2 $6 $0c
 
 @s-pmb-hdr "to: 20 00 "path: 20 00 "line: 20 00 "col: 20 00 "- 00 0a 00
 @s-pmb-name "sys/plumb 00
@@ -30,15 +21,16 @@
   follow the wiki detail-char table, a buffer of ! padding — any
   other non-empty stat says the sink is there. )
 @plumb-probe ( -- )
-	;plumb/pth LDA2 .File1/name DEO2
+	;plumb #0001 ADD2 LDA2 .File1/name DEO2
 	#0040 .File1/length DEO2
 	;IO-BUF LDA2 .File1/stat DEO2
-	.File1/success DEI2 #0000 EQU2 ?&absent
-	;IO-BUF LDA2 LDA #21 EQU ?&absent
-	#01 ;plumb/ok STA
-	JMP2r
-	&absent
-	#00 ;plumb/ok STA
+	( the wiki detail-char table: a missing file's stat fills the
+	  buffer with ! — any other first byte says the sink is there.
+	  On bare uxn a failed stat keeps the stale zero content, which
+	  also reads present; the write-failure re-check then catches
+	  the real absence on the first dispatch )
+	;IO-BUF LDA2 LDA #21 EQU #00 EQU
+	#00 SWP ;plumb STA
 	JMP2r
 
 ( f* t* -- : copy the [f,t) offset range into the 12-byte plumb/dest
@@ -54,24 +46,24 @@
 		;tmp/c LDA2 plumb-get
 		( dest + (c - f0): the label pushes the address, the delta
 		  rides on top — no LDA2 on the label, that reads the content )
-		;plumb/dest ;tmp/c LDA2 ;tmp/d LDA2 SUB2 ADD2 STA
+		;plumb #001c ADD2 ;tmp/c LDA2 ;tmp/d LDA2 SUB2 ADD2 STA
 		;tmp/c LDA2 INC2 ;tmp/c STA2
 		!&loop
 	&done
 	( terminate at dest[c - f0] — the value goes below the address,
 	  STA pops the two-byte address first )
-	#00 ;plumb/dest ;tmp/c LDA2 ;tmp/d LDA2 SUB2 ADD2 STA
+	#00 ;plumb #001c ADD2 ;tmp/c LDA2 ;tmp/d LDA2 SUB2 ADD2 STA
 	JMP2r
 
 ( s* -- : append a NUL-terminated string at the plumb/out cursor.
   Slots: c = s. )
 @plumb-app ( s* -- )
 	;tmp/c STA2
-	;plumb/out LDA2
+	;plumb #0014 ADD2 LDA2
 	;tmp/c LDA2
 	;tmp/c LDA2 str-len
 	mem-app
-	;plumb/out STA2
+	;plumb #0014 ADD2 STA2
 	JMP2r
 
 ( f* t* -- : append the [f,t) offset range through the routed
@@ -82,8 +74,8 @@
 	&loop
 		;tmp/d LDA2 ;tmp/f LDA2 EQU2 ?&done
 		;tmp/d LDA2 plumb-get
-		;plumb/out LDA2 STA
-		;plumb/out LDA2 INC2 ;plumb/out STA2
+		;plumb #0014 ADD2 LDA2 STA
+		;plumb #0014 ADD2 LDA2 INC2 ;plumb #0014 ADD2 STA2
 		;tmp/d LDA2 INC2 ;tmp/d STA2
 		!&loop
 	&done
@@ -94,20 +86,20 @@
   to what the 511-byte io stage can still take. )
 @plumb-build ( -- ok^ )
 	( absent sink: toast and continue standalone — nothing queues )
-	;plumb/ok LDA #00 EQU ?&absent
-	;IO-BUF LDA2 ;plumb/out STA2
+	;plumb LDA #00 EQU ?&absent
+	;IO-BUF LDA2 ;plumb #0014 ADD2 STA2
 	( to: )
 	;s-pmb-hdr plumb-app
-	;plumb/dest plumb-app
+	;plumb #001c ADD2 plumb-app
 	;s-pmb-hdr #001b ADD2 plumb-app
 	( path: the open file's path, - when unnamed; clamped to 200 )
 	;s-pmb-hdr #0005 ADD2 plumb-app
 	;path-len LDA2 #0000 EQU2 ?&dash
-		;plumb/out LDA2 ;PATH-BUF LDA2 ;path-len LDA2
+		;plumb #0014 ADD2 LDA2 ;PATH-BUF LDA2 ;path-len LDA2
 		DUP2 #00c8 LTH2 ?&phave
 		POP2 #00c8
 		&phave
-		mem-app ;plumb/out STA2
+		mem-app ;plumb #0014 ADD2 STA2
 		!&pnl
 	&dash
 	;s-pmb-hdr #0019 ADD2 plumb-app
@@ -115,31 +107,31 @@
 	;s-pmb-hdr #001b ADD2 plumb-app
 	( line: / col: — the 1-based caret position at plumb time )
 	;s-pmb-hdr #000c ADD2 plumb-app
-	;plumb/out LDA2 gap-cur lines-line-of ;plumb/dec mem-dec
-	;plumb/out STA2
+	;plumb #0014 ADD2 LDA2 gap-cur lines-line-of ;plumb #0016 ADD2 mem-dec
+	;plumb #0014 ADD2 STA2
 	;s-pmb-hdr #001b ADD2 plumb-app
 	;s-pmb-hdr #0013 ADD2 plumb-app
-	;plumb/out LDA2 lines-col-of INC2 ;plumb/dec mem-dec
-	;plumb/out STA2
+	;plumb #0014 ADD2 LDA2 lines-col-of INC2 ;plumb #0016 ADD2 mem-dec
+	;plumb #0014 ADD2 STA2
 	;s-pmb-hdr #001b ADD2 plumb-app
 	( the blank line between the header and the body )
 	;s-pmb-hdr #001b ADD2 plumb-app
 	( the body: cap = 511 minus the staged header )
-	;plumb/out LDA2 ;IO-BUF LDA2 SUB2 #01ff SWP2 SUB2 ;tmp/f STA2
-	;plumb/tt LDA2 ;plumb/tf LDA2 SUB2
+	;plumb #0014 ADD2 LDA2 ;IO-BUF LDA2 SUB2 #01ff SWP2 SUB2 ;tmp/f STA2
+	;plumb #0011 ADD2 LDA2 ;plumb #000f ADD2 LDA2 SUB2
 	;tmp/f LDA2 LTH2 ?&bhave
 		( span exceeds the cap: tt = tf + cap )
-		;plumb/tf LDA2 ;tmp/f LDA2 ADD2 ;plumb/tt STA2
+		;plumb #000f ADD2 LDA2 ;tmp/f LDA2 ADD2 ;plumb #0011 ADD2 STA2
 	&bhave
-	;plumb/tf LDA2 ;plumb/tt LDA2 plumb-app-off
+	;plumb #000f ADD2 LDA2 ;plumb #0011 ADD2 LDA2 plumb-app-off
 	( one write: success must equal the staged length )
-	;plumb/pth LDA2 .File1/name DEO2
-	;plumb/out LDA2 ;IO-BUF LDA2 SUB2 .File1/length DEO2
+	;plumb #0001 ADD2 LDA2 .File1/name DEO2
+	;plumb #0014 ADD2 LDA2 ;IO-BUF LDA2 SUB2 .File1/length DEO2
 	;IO-BUF LDA2 .File1/write DEO2
 	.File1/success DEI2 .File1/length DEI2 EQU2 ?&sent
 	( write failed: the sink vanished — re-check on failure,
 	  app.md section 7.5 )
-	#00 ;plumb/ok STA
+	#00 ;plumb STA
 	;s-no-plumb str-len ;s-no-plumb SWP2 tag-status
 	#01 JMP2r
 	&sent
@@ -156,26 +148,26 @@
 @act-plumb ( -> )
 	( the verb plumbs every token form — clear any links-only scope
 	  a previous Enter left behind )
-	#00 ;plumb/scope STA
-	;plumb/ok LDA #00 EQU ?&absent
+	#00 ;plumb #0013 ADD2 STA
+	;plumb LDA #00 EQU ?&absent
 	;edit/focus LDA #01 EQU ?&tag
-	( body Normal only: Insert stays silent, Visual actions are a
-	  later slice )
-	;edit/mode LDA #00 NEQ ?&silent
+	( body Normal and the Visual modes route — the selection branch
+	  serves Visual; Insert stays silent, Visual actions are rule 13 )
+	;edit/mode LDA #01 EQU ?&silent
 	( an active selection overrides token detection, launcher.md
 	  section 2.8 the selected query string )
 	;sel/anchor LDA2 DUP2 LIT2 ffff EQU2 ?&caret
 	gap-cur EQU2 ?&caret
 	( min..max — the caret may sit before or after the anchor )
 	;sel/anchor LDA2 gap-cur LTH2 ?&sel-a
-		gap-cur ;plumb/tf STA2
-		;sel/anchor LDA2 ;plumb/tt STA2
+		gap-cur ;plumb #000f ADD2 STA2
+		;sel/anchor LDA2 ;plumb #0011 ADD2 STA2
 		!&sel-send
 	&sel-a
-		;sel/anchor LDA2 ;plumb/tf STA2
-		gap-cur ;plumb/tt STA2
+		;sel/anchor LDA2 ;plumb #000f ADD2 STA2
+		gap-cur ;plumb #0011 ADD2 STA2
 	&sel-send
-	;plumb/dest ;s-pmb-edit #0005 mem-cpy
+	;plumb #001c ADD2 ;s-pmb-edit #0005 mem-cpy
 	plumb-build ?act-redraw
 	JMP2r
 	&caret
@@ -196,8 +188,8 @@
 ( -- : pointer rule 4 — a right-click plumbs the token under the
   clicked cell, no caret motion; the absence toasts like the verb. )
 @plumb-pointer ( -- )
-	#00 ;plumb/scope STA
-	;plumb/ok LDA #00 EQU ?&absent
+	#00 ;plumb #0013 ADD2 STA
+	;plumb LDA #00 EQU ?&absent
 	plumb-set-gap
 	.Mouse/x DEI2 .Mouse/y DEI2 view-caret-at
 	plumb-scan

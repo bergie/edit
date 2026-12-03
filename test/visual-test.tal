@@ -1,0 +1,192 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( visual-test.tal — TAP tests for the Visual and Visual-Line selection
+  machine, spec section 6.2 rule 6 and section 6.3 rules 9, 12 and 13:
+  v/V anchor and enter the visual modes, motions extend the selection
+  while the anchor holds (modal-moved collapses only in Normal), and
+  d/x/c/y/p act over the sorted span — charwise or whole-line — and
+  return to Normal with the caret at the span start. The snarf
+  round-trip goes through the gap-routed slice writer.
+  Doc: "alpha beta gamma\ndelta epsilon\nzeta\n" — 36 bytes; newlines
+  at 16, 30, 35; line 2 = 17-30. )
+
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|a0 @File &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|90 @Mouse &vector $2 &x $2 &y $2 &state $1 &wheelx $1 &wheely $1
+
+|0100
+	tap-init
+	#0013 tap-plan
+
+	( 1: v anchors the caret and enters Visual )
+	gap-init
+	load-doc
+	#0006 gap-goto
+	#76 modal-key
+	;edit/mode LDA #00 SWP #0002 ;v-mode tap-is
+	;sel/anchor LDA2 #0006 ;v-anchor tap-is
+
+	( 2: motions extend — the anchor holds )
+	#6c modal-key
+	#6c modal-key
+	;sel/anchor LDA2 #0006 ;v-ext-anchor tap-is
+	gap-cur #0008 ;v-ext-cur tap-is
+
+	( 3: y yanks the span charwise through the gap-routed writer )
+	#79 modal-key
+	;edit/mode LDA #00 SWP #0000 ;v-y-mode tap-is
+	gap-init
+	;s-t-snarf str-len ;s-t-snarf SWP2 set-path
+	file-load
+	lines-rebuild
+	gap-len #0002 ;v-y-len tap-is
+	#0001 gap-peek #00 SWP #0065 ;v-y-last tap-is
+
+	( 4: d deletes the span and returns to Normal, caret at the span start )
+	load-doc
+	#0006 gap-goto
+	#76 modal-key
+	#6c modal-key
+	#64 modal-key
+	;edit/mode LDA #00 SWP #0000 ;v-d-mode tap-is
+	;sel/anchor LDA2 #ffff EQU2 #00 SWP #0001 ;v-d-clear tap-is
+	( trace: len, cur, b6 )
+	gap-len #18 DEO #18 DEO
+	gap-cur #18 DEO #18 DEO
+	#0006 gap-peek #18 DEO
+	#0a #18 DEO
+	( trace: len, cur, b6 )
+	gap-len #18 DEO #18 DEO
+	gap-cur #18 DEO #18 DEO
+	#0006 gap-peek #18 DEO
+	#0a #18 DEO
+	gap-len #0023 ;v-d-len tap-is
+	#0006 gap-peek #00 SWP #0065 ;v-d-rest tap-is
+
+	( 5: c deletes and enters Insert )
+	load-doc
+	#000c gap-goto
+	#56 modal-key
+	#63 modal-key
+	;edit/mode LDA #00 SWP #0001 ;v-c-mode tap-is
+	#00 ;edit/mode STA
+
+	( 6: p pastes over the span )
+	load-doc
+	#000c gap-goto
+	#76 modal-key
+	#6c modal-key
+	#70 modal-key
+	gap-len #0025 ;v-p-len tap-is
+	#0006 gap-peek #00 SWP #0062 ;v-p-body tap-is
+
+	( 7: V anchors the line start and enters Visual-Line )
+	load-doc
+	#0014 gap-goto
+	#56 modal-key
+	;edit/mode LDA #00 SWP #0003 ;vl-mode tap-is
+	;sel/anchor LDA2 #0011 ;vl-anchor tap-is
+
+	( 8: Visual-Line's yank covers the whole lines, newline in )
+	#6a modal-key
+	#79 modal-key
+	gap-init
+	;s-t-snarf str-len ;s-t-snarf SWP2 set-path
+	file-load
+	lines-rebuild
+	gap-len #0013 ;vl-y-len tap-is
+	#0012 gap-peek #00 SWP #000a ;vl-y-nl tap-is
+
+	( 9: Visual-Line's d deletes the whole lines )
+	load-doc
+	#0014 gap-goto
+	#56 modal-key
+	#6a modal-key
+	#64 modal-key
+	gap-len #0011 ;vl-d-len tap-is
+	#0010 gap-peek #00 SWP #000a ;vl-d-rest tap-is
+
+	( 10: Normal motions still collapse a selection )
+	load-doc
+	#0006 gap-goto
+	#76 modal-key
+	#6c modal-key
+	#00 ;edit/mode STA
+	#6c modal-key
+	;sel/anchor LDA2 #ffff EQU2 #00 SWP #0001 ;v-norm-clear tap-is
+
+	tap-done
+BRK
+
+( -- : load the doc with no selection. )
+@load-doc ( -- )
+	gap-init
+	#0000 ;path-len STA2
+	;u-doc str-len ;u-doc SWP2 gap-load POP
+	#ffff ;sel/anchor STA2
+	lines-rebuild
+	JMP2r
+
+( s* len* -- : copy s into PATH-BUF and set path-len. )
+@set-path ( s* len* -- )
+	;tmp/e STA2
+	;tmp/d STA2
+	#0000 ;tmp/f STA2
+	&cp
+		;tmp/f LDA2 ;tmp/e LDA2 EQU2 ?&done
+		;tmp/d LDA2 ;tmp/f LDA2 ADD2 LDA
+		;PATH-BUF LDA2 ;tmp/f LDA2 ADD2 STA
+		;tmp/f LDA2 INC2 ;tmp/f STA2
+		!&cp
+	&done
+	;tmp/e LDA2 ;path-len STA2
+	JMP2r
+
+@u-doc "alpha 20 "beta 20 "gamma 0a "delta 20 "epsilon 0a "zeta 0a 00
+@s-t-snarf ".snarf 00
+
+@v-mode "v-mode 00
+@v-anchor "v-anchor 00
+@v-ext-anchor "v-ext-anchor 00
+@v-ext-cur "v-ext-cur 00
+@v-y-mode "v-y-mode 00
+@v-y-len "v-y-len 00
+@v-y-last "v-y-last 00
+@v-d-mode "v-d-mode 00
+@v-d-clear "v-d-clear 00
+@v-d-len "v-d-len 00
+@v-d-rest "v-d-rest 00
+@v-c-mode "v-c-mode 00
+@v-p-len "v-p-len 00
+@v-p-body "v-p-body 00
+@vl-mode "vl-mode 00
+@vl-anchor "vl-anchor 00
+@vl-y-len "vl-y-len 00
+@vl-y-nl "vl-y-nl 00
+@vl-d-len "vl-d-len 00
+@vl-d-rest "vl-d-rest 00
+@v-norm-clear "v-norm-clear 00
+
+~../vendor/tap/tap.tal
+~../rom/vars.tal
+~../rom/lib/gap.tal
+~../rom/lib/gaplog.tal
+~../rom/lib/snarf.tal
+~../rom/lib/utf8.tal
+~../rom/lib/tag.tal
+~../rom/lib/mem.tal
+~../rom/lib/lines.tal
+~../rom/lib/host.tal
+~../rom/lib/normal.tal
+~../rom/lib/wrapmove.tal
+~../rom/lib/modal.tal
+~../rom/lib/wrap.tal
+~../rom/lib/layout.tal
+~../rom/lib/pointer.tal
+~../rom/lib/markdown.tal
+~../vendor/volvelle-lib/theme.tal
+~../rom/lib/visual.tal
+~../rom/lib/plumb.tal
+~../rom/lib/plumb-scan.tal
+~../rom/lib/plumb-word.tal

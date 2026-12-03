@@ -15,8 +15,9 @@
 	( body focus: dispatch on mode, keeping the key beneath )
 	;edit/mode LDA DUP #00 EQU ?normal-key
 	#01 EQU ?&insert-key
-	( visual modes: not routed yet )
-	POP2
+	( the Visual modes: SPEC section 6.3 rules 9 and 13 — the mode
+	  copy was consumed by the dispatch, the key flows on )
+	visual-key
 	JMP2r
 
 	&esc

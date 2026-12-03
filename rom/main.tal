@@ -18,7 +18,7 @@
 |0100
 
 ;meta #06 DEO2
-@on-reset ( -> )
+( reset: no label — the vector is the boot address itself )
 	theme/load
 	gap-init
 	undo-init
@@ -45,7 +45,7 @@
 	;sys/w LDA2 ;sys/h LDA2 menubar/resize
 	( the plumb sink: probe sys/plumb once at reset and cache the
 	  verdict, spec section 7.3 with app.md section 7.5 discover-once )
-	;s-pmb-name ;plumb/pth STA2
+	;s-pmb-name ;plumb #0001 ADD2 STA2
 	plumb-probe
 	( register vectors; the first paint shows the empty buffer, the file
 	  path arrives later as console argument events )
@@ -323,9 +323,13 @@ BRK
 		( rule 5: only a left press places the caret and collapses the
 		  selection; middle and right presses are their own verbs —
 		  SPEC section 6.2 rules 3-4, the right one plumbs the token
-		  under the cell )
+		  under the cell. The visual modes return to Normal on a press:
+		  the selection belongs to the drag or to Visual's machine )
 		;tmp/g LDA #01 NEQ ?&other-press
 		#ffff ;sel/anchor STA2
+		( the visual modes return to Normal: mode*1(mode<2) zeroes
+		  2 and 3, keeps 0 and 1 )
+		;edit/mode LDA DUP #02 LTH MUL ;edit/mode STA
 		.Mouse/x DEI2 ;ptr/down-x STA2
 		.Mouse/y DEI2 ;ptr/down-y STA2
 		;ptr/down-x LDA2 ;ptr/down-y LDA2
@@ -363,12 +367,21 @@ BRK
 		#02 ;edit/dirty LDA ORA ;edit/dirty STA
 		!&wheel
 	&tap-body
-		( rule 9: the caret already moved on down — the tap hands the
-		  focus to the body. Rule 9's plumb dispatch over the token under
-		  the caret is a later round )
+		( rule 9: a Normal-mode tap over a link token plumbs it — the
+		  caret already moved on down, so the scan runs at the caret;
+		  otherwise the tap just hands the focus to the body )
 		#00 ;edit/focus STA
+		;edit/mode LDA #00 EQU ?&tap-scan
 		#02 ;edit/dirty LDA ORA ;edit/dirty STA
 		!&wheel
+		&tap-scan
+			( either outcome repaints: the plumb toasts, a miss keeps
+			  the caret the down placed )
+			#00 ;plumb #0013 ADD2 STA
+			plumb-set-gap
+			gap-cur plumb-scan POP
+			#02 ;edit/dirty LDA ORA ;edit/dirty STA
+			!&wheel
 	&held
 		( motion with the button held: the head follows the pointer,
 		  the anchor stays — Left's sel/<set-b>. The view never follows
@@ -390,10 +403,12 @@ BRK
 			!&held-place
 			&held-first
 				( first motion after the press ? the down cell is the
-				  anchor, the pointer cell is the head )
+				  anchor, the pointer cell is the head — and rule 6: the
+				  drag enters Visual, whose actions then serve the span )
 				;ptr/down-x LDA2 ;ptr/down-y LDA2
 				view-caret-at
 				;sel/anchor STA2
+				#02 ;edit/mode STA
 				.Mouse/x DEI2 .Mouse/y DEI2
 			&held-place
 			view-caret-at gap-goto
@@ -429,10 +444,6 @@ BRK
 
 ( x* -- p* : the body offset of a pixel column at the down point's row,
   for the drag anchor. Reuses the pointer mapping with the down y. )
-@ptr-down-off ( x* -- p* )
-	;ptr/down-y LDA2
-	view-caret-at
-
 ( -- : apply the zoom register — atlas pointer, then a full repaint.
   The body row height flows through render-cell-h; the menubar follows
   its own scale table (8x8 bar cut for Compact, 8x16 Standard glyphs
@@ -450,8 +461,9 @@ BRK
 	( the y decides the region ; a copy rides for view-caret-at.
 	  The tag bar occupies y < tag-h — the boundary row is the body's )
 	DUP2 render-tag-h LTH2 ?&tag
-	&body
-		#00 ;edit/focus STA
+	( the body: focus, the wrap-aware caret mapping, and the same
+	  refresh the motions use )
+	#00 ;edit/focus STA
 		view-caret-at gap-goto
 		modal-moved
 		JMP2r
@@ -479,6 +491,7 @@ BRK
 ~lib/wrap.tal
 ~lib/appicon.tal
 ~lib/modal.tal
+~lib/visual.tal
 ~lib/normal.tal
 ~lib/host.tal
 ~../vendor/volvelle-lib/manifest.tal

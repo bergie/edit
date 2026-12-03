@@ -98,6 +98,7 @@ BRK
 ~../rom/lib/markdown.tal
 ~../rom/lib/pointer.tal
 ~../rom/lib/wrapmove.tal
+~../rom/lib/visual.tal
 ~../rom/lib/plumb.tal
 ~../rom/lib/plumb-scan.tal
 ~../rom/lib/plumb-word.tal

@@ -127,6 +127,18 @@
 	#ffff ;tmp/l STA2
 	#ffff ;tmp/m STA2
 	&sel-have
+		( Visual-Line rounds the bounds out to whole lines — the
+		  anchor's line start through the caret's line end; the
+		  lines-* helpers clobber tmp/a-e so the bounds ride the
+		  return stack )
+		;edit/mode LDA #03 EQU ?&expand
+		!&row
+		&expand
+			;tmp/m LDA2 STH2
+			;tmp/l LDA2 STH2
+			STH2r STH2r lines-line-of lines-start ;tmp/l STA2
+			STH2r lines-line-of lines-end ;tmp/m STA2
+			!&row
 	&row
 		( r >= visible rows ? done )
 		;tmp/h LDA ;tmp/g LDA GTH ?&have-row

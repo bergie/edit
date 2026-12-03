@@ -25,49 +25,50 @@
 
 ( off* -- b^ : one routed read through the configured accessor. )
 @plumb-get ( off* -- b^ )
-	;plumb/acc LDA2 JSR2
+	;plumb #0003 ADD2 LDA2 JSR2
 	JMP2r
 
 ( -- : point the scanner at the gap buffer around the caret. The
   bounds track gap-len so the scan never reads the gap's free space. )
 @plumb-set-gap ( -- )
-	;plumb-acc-gap ;plumb/acc STA2
-	#0000 ;plumb/lo STA2
-	gap-len ;plumb/hi STA2
+	;plumb-acc-gap ;plumb #0003 ADD2 STA2
+	#0000 ;plumb #0005 ADD2 STA2
+	gap-len ;plumb #0007 ADD2 STA2
 	JMP2r
 
 ( -- : point the scanner at the tag bar around tag/cur. )
 @plumb-set-tag ( -- )
-	;plumb-acc-tag ;plumb/acc STA2
-	#0000 ;plumb/lo STA2
-	;tag/len LDA2 ;plumb/hi STA2
+	;plumb-acc-tag ;plumb #0003 ADD2 STA2
+	#0000 ;plumb #0005 ADD2 STA2
+	;tag/len LDA2 ;plumb #0007 ADD2 STA2
 	JMP2r
 
 ( -- : the line bounds around plumb/n — the stop-set walk with hard
   bounds plumb/lo..hi, capped 512 bytes each way. )
 @plumb-bounds ( -- )
-	;plumb/n LDA2 ;plumb/ls STA2
+	;plumb #0009 ADD2 LDA2 ;plumb #000b ADD2 STA2
 	&l
 		( the cursor only decrements: the line start is reached by
 		  equality — a LTH test would wrap past zero on line 1 )
-		;plumb/ls LDA2 ;plumb/lo LDA2 EQU2 ?&l-done
-		;plumb/ls LDA2 #0001 SUB2 plumb-get DUP plumb-stop ?&l-pop
+		;plumb #000b ADD2 LDA2 ;plumb #0005 ADD2 LDA2 EQU2 ?&l-done
+		( stop? bit 10 of the class table )
+		;plumb #000b ADD2 LDA2 #0001 SUB2 plumb-get DUP plumb-cls #10 AND ?&l-pop
 		POP
-		;plumb/ls LDA2 #0001 SUB2 ;plumb/ls STA2
+		;plumb #000b ADD2 LDA2 #0001 SUB2 ;plumb #000b ADD2 STA2
 		( cap: n - ls < 512 )
-		;plumb/n LDA2 ;plumb/ls LDA2 SUB2 LIT2 0200 LTH2 ?&l
+		;plumb #0009 ADD2 LDA2 ;plumb #000b ADD2 LDA2 SUB2 LIT2 0200 LTH2 ?&l
 		!&l-done
 	&l-pop
 		POP
 	&l-done
-	;plumb/n LDA2 ;plumb/le STA2
+	;plumb #0009 ADD2 LDA2 ;plumb #000d ADD2 STA2
 	&r
-		;plumb/le LDA2 ;plumb/hi LDA2 EQU2 ?&r-done
-		;plumb/le LDA2 plumb-get DUP plumb-stop ?&r-pop
+		;plumb #000d ADD2 LDA2 ;plumb #0007 ADD2 LDA2 EQU2 ?&r-done
+		;plumb #000d ADD2 LDA2 plumb-get DUP plumb-cls #10 AND ?&r-pop
 		POP
-		;plumb/le LDA2 INC2 ;plumb/le STA2
+		;plumb #000d ADD2 LDA2 INC2 ;plumb #000d ADD2 STA2
 		( cap: le - n < 512 )
-		;plumb/le LDA2 ;plumb/n LDA2 SUB2 LIT2 0200 LTH2 ?&r
+		;plumb #000d ADD2 LDA2 ;plumb #0009 ADD2 LDA2 SUB2 LIT2 0200 LTH2 ?&r
 		!&r-done
 	&r-pop
 		POP
@@ -79,13 +80,13 @@
 	( s = the nearest [[ at or left of the probe, inside the line ;
 	  the cursor only decrements, so the line start is reached by
 	  equality — a LTH test would wrap past zero on line 1 )
-	;plumb/n LDA2 ;tmp/b STA2
+	;plumb #0009 ADD2 LDA2 ;tmp/b STA2
 	&l
-		;tmp/b LDA2 ;plumb/ls LDA2 EQU2 ?&no
+		;tmp/b LDA2 ;plumb #000b ADD2 LDA2 EQU2 ?&no
 		( the [[ pair: b is [ and b+1 is [ )
 		;tmp/b LDA2 plumb-get #5b EQU #00 EQU ?&l-dec
 		( b+1 must stay inside the buffer )
-		;tmp/b LDA2 INC2 ;plumb/hi LDA2 LTH2 #00 EQU ?&l-dec
+		;tmp/b LDA2 INC2 ;plumb #0007 ADD2 LDA2 LTH2 #00 EQU ?&l-dec
 		;tmp/b LDA2 INC2 plumb-get #5b EQU #00 EQU ?&l-dec
 		!&found
 		&l-dec
@@ -99,12 +100,12 @@
 	;tmp/b LDA2 INC2 INC2 ;tmp/c STA2
 	&e
 		( e+1 must stay inside the line )
-		;tmp/c LDA2 INC2 ;plumb/le LDA2 LTH2 #00 EQU ?&no2
+		;tmp/c LDA2 INC2 ;plumb #000d ADD2 LDA2 LTH2 #00 EQU ?&no2
 		;tmp/c LDA2 plumb-get #5d EQU #00 EQU ?&e-adv
 		;tmp/c LDA2 INC2 plumb-get #5d EQU #00 EQU ?&e-adv
 		( the probe must sit within the token: reject when the caret
 		  sits past the closing brackets )
-		;plumb/n LDA2 ;tmp/c LDA2 INC2 GTH2 ?&no2
+		;plumb #0009 ADD2 LDA2 ;tmp/c LDA2 INC2 GTH2 ?&no2
 		!&emit
 		&e-adv
 			;tmp/c LDA2 INC2 ;tmp/c STA2
@@ -115,9 +116,9 @@
 	&emit
 		( body = the inner text [s+2, e) ; to: edit — the brackets
 		  are editor syntax, the inner text is the target )
-		;tmp/b LDA2 INC2 INC2 ;plumb/tf STA2
-		;tmp/c LDA2 ;plumb/tt STA2
-		;plumb/dest ;s-pmb-edit #0005 mem-cpy
+		;tmp/b LDA2 INC2 INC2 ;plumb #000f ADD2 STA2
+		;tmp/c LDA2 ;plumb #0011 ADD2 STA2
+		;plumb #001c ADD2 ;s-pmb-edit #0005 mem-cpy
 		#01
 		JMP2r
 
@@ -127,9 +128,9 @@
 	  close-bracket before it ; the paren must not be the line's
 	  first byte — its close-bracket lives before it. The cursor
 	  only decrements: equality stops the walk. )
-	;plumb/n LDA2 ;tmp/b STA2
+	;plumb #0009 ADD2 LDA2 ;tmp/b STA2
 	&p
-		;tmp/b LDA2 ;plumb/ls LDA2 EQU2 ?&no
+		;tmp/b LDA2 ;plumb #000b ADD2 LDA2 EQU2 ?&no
 		;tmp/b LDA2 plumb-get #28 EQU #00 EQU ?&p-dec
 		;tmp/b LDA2 #0001 SUB2 plumb-get #5d EQU #00 EQU ?&p-dec
 		!&found
@@ -144,11 +145,11 @@
 	  line )
 	;tmp/b LDA2 INC2 ;tmp/c STA2
 	&e
-		;tmp/c LDA2 ;plumb/le LDA2 EQU2 ?&no2
+		;tmp/c LDA2 ;plumb #000d ADD2 LDA2 EQU2 ?&no2
 		;tmp/c LDA2 plumb-get #29 EQU #00 EQU ?&e-adv
 		( the probe must sit within the parens: reject when the caret
 		  sits past the closing paren )
-		;plumb/n LDA2 ;tmp/c LDA2 GTH2 ?&no2
+		;plumb #0009 ADD2 LDA2 ;tmp/c LDA2 GTH2 ?&no2
 		!&emit
 		&e-adv
 			;tmp/c LDA2 INC2 ;tmp/c STA2
@@ -159,17 +160,17 @@
 	&emit
 		( body = the target [s+1, e) ; to: the target's scheme when it
 		  has one, else edit — the target is a path otherwise )
-		;tmp/b LDA2 INC2 ;plumb/tf STA2
-		;tmp/c LDA2 ;plumb/tt STA2
+		;tmp/b LDA2 INC2 ;plumb #000f ADD2 STA2
+		;tmp/c LDA2 ;plumb #0011 ADD2 STA2
 		plumb-scheme ?&yes
-		;plumb/dest ;s-pmb-edit #0005 mem-cpy
+		;plumb #001c ADD2 ;s-pmb-edit #0005 mem-cpy
 	&yes
 	#01
 	JMP2r
 
 ( n* -- ok^ : detect and stage the token around one probe offset. )
 @plumb-try ( n* -- ok^ )
-	;plumb/n STA2
+	;plumb #0009 ADD2 STA2
 	plumb-bounds
 	plumb-link ?&yes
 	plumb-paren ?&yes
@@ -182,11 +183,11 @@
   try the probe itself, then one byte left: a caret resting right
   after a token still plumbs it, the rest position of Enter-over-URL. )
 @plumb-scan ( n* -- ok^ )
-	;plumb/n STA2
-	;plumb/n LDA2 plumb-try ?&send
+	;plumb #0009 ADD2 STA2
+	;plumb #0009 ADD2 LDA2 plumb-try ?&send
 	( the left probe needs n > 0 )
-	;plumb/n LDA2 #0000 EQU2 ?&no
-	;plumb/n LDA2 #0001 SUB2 plumb-try ?&send
+	;plumb #0009 ADD2 LDA2 #0000 EQU2 ?&no
+	;plumb #0009 ADD2 LDA2 #0001 SUB2 plumb-try ?&send
 	&no
 	#00
 	JMP2r

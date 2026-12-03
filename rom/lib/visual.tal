@@ -1,0 +1,183 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( visual.tal — the Visual and Visual-Line selection machine, spec
+  section 6.2 rule 6 and section 6.3 rules 9-13. v anchors the caret,
+  V anchors the caret's line start; motions extend the selection —
+  modal-moved only collapses it in Normal — and d/x/c/y/p and the
+  Plumb chord act over the sorted span and return to Normal. The
+  span is [min(anchor, caret), max(anchor, caret)); Visual-Line
+  rounds it out to whole lines, the trailing newline included. The
+  rendering half — whole-line bounds for Visual-Line, video
+  inversion for the fill — lives in render.tal and render-cell.tal.
+  The selection yank stages gap-routed slices through IO-BUF: the
+  span crosses the caret's gap, so no byte may be read linearly.
+  Scratch: tmp/b..tmp/j — runs outside the render walk. )
+
+( -- : enter Visual; the caret is the anchor. )
+@visual-enter ( -- )
+	gap-cur ;sel/anchor STA2
+	#02 ;edit/mode STA
+	#02 ;edit/dirty LDA ORA ;edit/dirty STA
+	JMP2r
+
+( -- : enter Visual-Line; the caret's line start is the anchor. )
+@visual-line-enter ( -- )
+	gap-cur lines-line-of lines-start ;sel/anchor STA2
+	#03 ;edit/mode STA
+	#02 ;edit/dirty LDA ORA ;edit/dirty STA
+	JMP2r
+
+( -- : clear the selection and return to Normal. )
+@visual-clear ( -- )
+	#ffff ;sel/anchor STA2
+	#00 ;edit/mode STA
+	JMP2r
+
+( -- f* t* : the sorted span in buffer offsets. )
+@visual-span ( -- f* t* )
+	;sel/anchor LDA2 gap-cur LTH2 ?&fwd
+	( the caret sits before the anchor )
+	gap-cur ;sel/anchor LDA2
+	JMP2r
+	&fwd
+		;sel/anchor LDA2 gap-cur
+	JMP2r
+
+( -- f* t* : the span by mode — Visual-Line rounds it out to whole
+  lines, the anchor's line start through the caret's line end, the
+  trailing newline included when one exists. )
+@visual-span-lines ( -- f* t* )
+	visual-span
+	;tmp/d STA2
+	;tmp/c STA2
+	( the anchor's line start )
+	;tmp/c LDA2 lines-line-of lines-start ;tmp/c STA2
+	( the caret's line end )
+	;tmp/d LDA2 lines-line-of lines-end ;tmp/d STA2
+	( a trailing newline joins the span unless the last line is the
+	  buffer's unterminated tail — both guards exit at done )
+	;tmp/d LDA2 gap-len LTH2 #00 EQU ?&done
+	( the byte at the end is \n ? join it — jump to done when not )
+	;tmp/d LDA2 gap-peek #0a EQU #00 EQU ?&done
+	;tmp/d LDA2 INC2 ;tmp/d STA2
+	&done
+	;tmp/c LDA2
+	;tmp/d LDA2
+	JMP2r
+
+( -- f* t* : the span, Visual-Line's whole-line form included —
+  a conditional tail into the line rounding. )
+@visual-span-any ( -- f* t* )
+	;edit/mode LDA #03 EQU ?visual-span-lines
+	visual-span
+	JMP2r
+
+( k^ -- : Visual dispatch. The selection actions drain the key; the
+  rest — digits, motions, Enter — dispatches to the Normal machine,
+  whose motions extend the selection while the anchor holds. )
+@visual-key ( k^ -- )
+	DUP #64 EQU ?&act-d
+	DUP #78 EQU ?&act-d
+	DUP #63 EQU ?&act-c
+	DUP #79 EQU ?&act-y
+	DUP #70 EQU ?&act-p
+	DUP #76 EQU ?&act-exit
+	DUP #56 EQU ?&act-exit
+	( everything else moves: normal-key's entry pop drops the mode
+	  copy — pass Normal as it, modal-moved keeps the anchor in Visual )
+	#00 normal-key
+	JMP2r
+
+	&act-exit
+		POP
+		visual-clear
+		#02 ;edit/dirty LDA ORA ;edit/dirty STA
+		JMP2r
+	&act-y
+		POP
+		visual-span-any
+		snarf-write-gap
+		#00 EQU ?&y-fail
+		;s-snarfed str-len ;s-snarfed SWP2 tag-status
+		visual-clear
+		!act-redraw
+		&y-fail
+		;s-snarf-fail str-len ;s-snarf-fail SWP2 tag-status
+		visual-clear
+		!act-redraw
+	&act-d
+		POP
+		visual-span-any
+		OVR2 SUB2
+		gap-log-del-at
+		POP
+		visual-clear
+		!act-touch
+	&act-c
+		POP
+		( change: the span deletes, the caret lands at its start in
+		  Insert mode )
+		visual-span-any
+		OVR2 SUB2
+		gap-log-del-at
+		POP
+		visual-clear
+		#01 ;edit/mode STA
+		!act-touch
+	&act-p
+		POP
+		( paste over: the span deletes, .snarf inserts at the point )
+		visual-span-any
+		OVR2 SUB2
+		gap-log-del-at
+		POP
+		visual-clear
+		snarf-paste
+		POP2
+		!act-touch
+
+( f* t* -- ok^ : write the gap's [f,t) byte range to .snarf through
+  IO-BUF slices — the span crosses the caret's gap, so every byte
+  routes through gap-peek. The first slice replaces the file, the
+  rest append, mirroring file-save's chunking. Slots: e = t, d = f,
+  c = the write cursor, b = the fill index, j = the slice length. )
+@snarf-write-gap ( f* t* -- ok^ )
+	;tmp/e STA2
+	;tmp/d STA2
+	;tmp/d LDA2 ;tmp/c STA2
+	( the 4096-byte clipboard cap clamps the span's end: skip the
+	  clamp while the span already ends before f + 4096 )
+	;tmp/e LDA2 ;tmp/d LDA2 #1000 ADD2 LTH2 ?&have
+	;tmp/d LDA2 #1000 ADD2 ;tmp/e STA2
+	&have
+	&slice
+		( done at the span's end )
+		;tmp/c LDA2 ;tmp/e LDA2 EQU2 ?&done
+		( slice = min(511, e - c) -> tmp/j )
+		;tmp/e LDA2 ;tmp/c LDA2 SUB2 DUP2
+		#01ff LTH2 ?&nhave
+		POP2 #01ff
+		&nhave
+		;tmp/j STA2
+		( stage: IO-BUF[i] = peek(c + i) — the routed copy )
+		#0000 ;tmp/b STA2
+		&fill
+			;tmp/b LDA2 ;tmp/j LDA2 EQU2 ?&filled
+			;tmp/c LDA2 ;tmp/b LDA2 ADD2 gap-peek
+			;IO-BUF LDA2 ;tmp/b LDA2 ADD2 STA
+			;tmp/b LDA2 INC2 ;tmp/b STA2
+			!&fill
+		&filled
+		( the first slice replaces, later ones append )
+		;tmp/c LDA2 ;tmp/d LDA2 EQU2 #01 SWP SUB .File1/append DEO
+		;s-snarf .File1/name DEO2
+		;tmp/j LDA2 .File1/length DEO2
+		;IO-BUF LDA2 .File1/write DEO2
+		.File1/success DEI2 ;tmp/j LDA2 EQU2 #00 EQU ?&fail
+		;tmp/c LDA2 ;tmp/j LDA2 ADD2 ;tmp/c STA2
+		!&slice
+	&done
+	#01
+	JMP2r
+	&fail
+	#00
+	JMP2r

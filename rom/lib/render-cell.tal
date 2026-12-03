@@ -13,8 +13,12 @@
 	;tmp/p STA
 	;tmp/o STA2
 	;tmp/n STA2
-	( inside the selection ? the muted fill lands on the background
-	  layer — the glyph draws over it on fg )
+	( inside the selection ? video inversion — the solid cell in ink
+	  on the background layer, then the glyph's ink pixels erased on
+	  the foreground layer so the paper shows through: the SPEC §5
+	  two-tone rule picks inversion over color alone. The muted fill
+	  is gone — the per-cell color byte zeroes so the glyph's blend
+	  turns erase )
 	;tmp/f LDA2 ;tmp/l LDA2 LTH2 ?&glyph
 	;tmp/f LDA2 ;tmp/m LDA2 GTH2 ?&glyph
 	;tmp/n LDA2 .Screen/x DEO2
@@ -22,8 +26,9 @@
 	;gfx-cell-sprite .Screen/addr DEO2
 	;sys/zoom LDA #02 EQU ?&lg-fill
 	;sys/zoom LDA #00 EQU #11 MUL #04 ADD .Screen/auto DEO
-	;COLOR-MUTED LDA .Screen/sprite DEO
+	;COLOR-INK LDA .Screen/sprite DEO
 	#00 .Screen/auto DEO
+	#00 ;tmp/q STA
 	!&glyph
 	&lg-fill
 		( the left column = 3 bands; the right = the same solid data
@@ -38,16 +43,19 @@
 			;tmp/n LDA2 .Screen/x DEO2
 			;tmp/o LDA2 ;tmp/a LDA #00 SWP #0008 MUL2 ADD2 .Screen/y DEO2
 			#05 .Screen/auto DEO
-			;COLOR-MUTED LDA .Screen/sprite DEO
+			;COLOR-INK LDA .Screen/sprite DEO
 			( the right tile: the same table, the x + 8, the band y )
 			;gfx-cell-sprite .Screen/addr DEO2
 			;tmp/n LDA2 #0008 ADD2 .Screen/x DEO2
 			;tmp/o LDA2 ;tmp/a LDA #00 SWP #0008 MUL2 ADD2 .Screen/y DEO2
-			;COLOR-MUTED LDA .Screen/sprite DEO
+			;COLOR-INK LDA .Screen/sprite DEO
 			;tmp/a LDA INC ;tmp/a STA
 			!&lfb
 		&lfb-done
 		#00 .Screen/auto DEO
+		( the Large glyph inverts too )
+		#00 ;tmp/q STA
+		!&glyph
 	&glyph
 	( the glyph at this cell: the sprite addr must be written per cell —
   a stale Screen/addr walks the atlas one slot per sprite (the whole

@@ -6,7 +6,8 @@
   Lines beyond the index exist but are only reachable by walking.
   Scratch: tmp/a..tmp/e. )
 
-@LINES-MAX 04 00
+( the index caps at 1024 entries; the literal 0x0400 lives in
+  lines-rebuild's overflow check. )
 
 ( -- : rebuild the line index from the buffer content. )
 @lines-rebuild ( -- )
@@ -131,9 +132,4 @@
 	gap-cur ;tmp/e STA2
 	;tmp/e LDA2 lines-line-of lines-start
 	;tmp/e LDA2 SWP2 SUB2
-	JMP2r
-
-( -- n* : length of the line holding the cursor. )
-@lines-col-count ( -- n* )
-	gap-cur lines-line-of lines-len
 	JMP2r

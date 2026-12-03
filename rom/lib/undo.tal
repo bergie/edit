@@ -7,8 +7,7 @@
   filler-skipping in undo-peek unambiguous.
   Pure ring mechanics: no gap-buffer calls. Scratch: rec/, tmp/e..tmp/h. )
 
-@UNDO-INS 01
-@UNDO-DEL 02
+( the record types are literals: INS 01, DEL 02. )
 
 ( -- )
 @undo-init ( -- )

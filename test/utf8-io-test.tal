@@ -129,6 +129,7 @@ BRK
 ~../rom/lib/pointer.tal
 ~../rom/lib/markdown.tal
 ~../vendor/volvelle-lib/theme.tal
+~../rom/lib/visual.tal
 ~../rom/lib/plumb.tal
 ~../rom/lib/plumb-scan.tal
 ~../rom/lib/plumb-word.tal

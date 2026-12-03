@@ -9,10 +9,8 @@
   always points at the first byte of the top visible line. Scratch:
   tmp/a..tmp/d. )
 
-@ROW-HEIGHT 10
 @TAG-H-COMPACT 0c
 @TAG-H-REG 10
-@COLOR-BG 00
 @COLOR-INK 01
 @COLOR-ACCENT 02
 @COLOR-MUTED 03

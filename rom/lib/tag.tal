@@ -30,7 +30,6 @@
 	;tag/len LDA2 ;tag/cur STA2
 	JMP2r
 
-( s* len* -- : append to the tag, truncated at 255 bytes total. )
 @tag-append-str ( s* len* -- )
 	;tmp/e STA2
 	;tmp/d STA2

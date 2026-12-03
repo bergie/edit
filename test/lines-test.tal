@@ -48,7 +48,7 @@
 	#0002 #0003 lines-goto
 	lines-col-of #0002 ;m-col tap-is
 	( the length of the cursor's line )
-	lines-col-count #0003 ;m-cc tap-is
+	gap-cur lines-line-of lines-len #0003 ;m-cc tap-is
 
 	tap-done
 	BRK
