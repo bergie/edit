@@ -185,6 +185,39 @@
 	( body Insert/Visual: the chord is a Normal-mode verb )
 	JMP2r
 
+( -- : pointer rules 3/7 — run the Acme execute: an active
+  selection is the command text, else the token under the point.
+  The token probe reuses plumb-try's span staging; the span then
+  lives at plumb/tf..tt. )
+@acme-exec ( -- )
+	;sel/anchor LDA2 #ffff EQU2 ?&exec-token
+	( the selection's span is the command text; it collapses and
+	  the mode returns to Normal after the run )
+	visual-span-any
+	#9000 SWP2 ADD2 SWP2
+	OVR2 SUB2
+	tag-command
+	#ffff ;sel/anchor STA2
+	#00 ;edit/mode STA
+	JMP2r
+	&exec-token
+		.Mouse/x DEI2 .Mouse/y DEI2 view-caret-at
+		plumb-set-gap
+		( the two probes: the caret itself, then one byte left —
+		  a caret resting right after a token still executes it )
+		gap-cur plumb-try ?&exec-run
+		gap-cur #0000 EQU2 #00 EQU ?&exec-second
+		JMP2r
+	&exec-second
+		gap-cur #0001 SUB2 plumb-try ?&exec-run
+		JMP2r
+	&exec-run
+		( the staged span [tf, tt) read from the gap buffer )
+		#9000 ;plumb #000f ADD2 LDA2 ADD2
+		;plumb #0011 ADD2 LDA2 ;plumb #000f ADD2 LDA2 SUB2
+		tag-command
+		JMP2r
+
 ( -- : pointer rule 4 — a right-click plumbs the token under the
   clicked cell, no caret motion; the absence toasts like the verb. )
 @plumb-pointer ( -- )

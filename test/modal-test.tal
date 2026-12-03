@@ -11,7 +11,7 @@
 
 |0100
 	tap-init
-	#002d tap-plan
+	#0038 tap-plan
 
 	( ESC clears focus/mode/count from anywhere )
 	m-reset #01 ;edit/focus STA #01 ;edit/mode STA
@@ -156,6 +156,52 @@
 	tag-word tag-command
 	.System/state DEI #80 EQU #00 SWP #0001 ;ex-bq-state tap-is
 
+	( the pointer's Acme execute, rules 3/7: an active selection is
+	  the command text — a "q" selection exits clean, "Put" without a
+	  path names the file status, the mode returns to Normal )
+	m-reset
+	#0006 gap-goto
+	#71 gap-ins POP
+	#0006 ;sel/anchor STA2
+	#0007 gap-goto
+	#02 ;edit/mode STA
+	#00 .System/state DEO
+	acme-exec
+	.System/state DEI #80 EQU #00 SWP #0001 ;ex-sel-q tap-is
+	;edit/mode LDA #00 EQU #00 SWP #0001 ;ex-sel-mode tap-is
+	( the Put selection with no path names the file status )
+	m-reset
+	#0006 gap-goto
+	#50 gap-ins POP
+	#75 gap-ins POP
+	#74 gap-ins POP
+	#0006 ;sel/anchor STA2
+	#0009 gap-goto
+	#02 ;edit/mode STA
+	acme-exec
+	;status ;s-no-file ;s-no-file str-len mem-eq
+	#00 SWP #0001 ;ex-sel-nf tap-is
+	( the cut chord: yank the span to .snarf, delete it, land Normal )
+	m-reset
+	#0004 gap-goto
+	#0004 ;sel/anchor STA2
+	#0007 gap-goto
+	#02 ;edit/mode STA
+	chord-cut
+	gap-len #0004 ;ex-cc-len tap-is
+	gap-cur #0004 ;ex-cc-cur tap-is
+	;edit/mode LDA #00 EQU #00 SWP #0001 ;ex-cc-mode tap-is
+	;sel/anchor LDA2 #ffff EQU2 #00 SWP #0001 ;ex-cc-anchor tap-is
+	;s-snarf .File1/name DEO2
+	#0010 .File1/length DEO2
+	#7400 .File1/read DEO2
+	#7400 LDA #78 EQU #00 SWP #0001 ;ex-cc-s1 tap-is
+	#7400 INC2 LDA #79 EQU #00 SWP #0001 ;ex-cc-s2 tap-is
+	#7400 INC2 INC2 LDA #0a EQU #00 SWP #0001 ;ex-cc-s3 tap-is
+	( the paste chord at a bare caret restores the span )
+	chord-paste
+	gap-len #0007 ;ex-cp-len tap-is
+
 	tap-done
 BRK
 
@@ -190,6 +236,17 @@ BRK
 @ex-wq-state "ex-wq-state 00
 @ex-bw-state "ex-bw-state 00
 @ex-bq-state "ex-bq-state 00
+@ex-sel-q "ex-sel-q 00
+@ex-sel-mode "ex-sel-mode 00
+@ex-sel-nf "ex-sel-nf 00
+@ex-cc-len "ex-cc-len 00
+@ex-cc-cur "ex-cc-cur 00
+@ex-cc-mode "ex-cc-mode 00
+@ex-cc-anchor "ex-cc-anchor 00
+@ex-cc-s1 "ex-cc-s1 00
+@ex-cc-s2 "ex-cc-s2 00
+@ex-cc-s3 "ex-cc-s3 00
+@ex-cp-len "ex-cp-len 00
 @s-lines "l1 0a "l2 0a "l3 0a "l4 0a "l5 0a "l6 0a "l7 0a "l8 0a "l9 0a "l10 0a "l11 0a "l12 0a "l13 0a "l14 0a "l15 0a "l16 0a
 @mo-esc-mode "esc-mode 00
 @mo-esc-focus "esc-focus 00

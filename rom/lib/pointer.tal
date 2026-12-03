@@ -13,12 +13,9 @@
 @view-caret-at ( x* y* -- p* )
 	( R = (y - tag-h) / cell-h, clamped to 0 — the row pitch follows
 	  the Alt+T zoom, docs/hig.md section 4.3 )
+	( negative y clamps to row 0 — the sign-mask trick, no branch )
 	render-tag-h SUB2
-	DUP2 #8000 AND2 POP ?&row-zero
-	!&row-have
-	&row-zero
-		POP2 #0000
-	&row-have
+	DUP2 #8000 AND2 #0f SFT2 #0001 SUB2 AND2
 	render-cell-h DIV2 ;tmp/j STA2
 	;tmp/m STA2
 	( the top line and its wrapped sub-row — render-visual-col clobbers
@@ -50,11 +47,7 @@
 	;tmp/l LDA2 line-cp-len ;tmp/j STA2
 	;tmp/k LDA #00 SWP view-cols MUL2
 	;tmp/m LDA2 gutter-w SUB2
-	DUP2 #8000 AND2 POP ?&col-zero
-	!&col-have
-	&col-zero
-		POP2 #0000
-	&col-have
+	DUP2 #8000 AND2 #0f SFT2 #0001 SUB2 AND2
 	render-cell-w DIV2
 	DUP2 view-cols LTH2 ?&col-ok
 	POP2 view-cols

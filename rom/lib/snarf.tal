@@ -132,6 +132,32 @@
 	#0000
 	JMP2r
 
+( the pointer's Acme chords, SPEC section 6.2 rules 1-2. The cut
+  yanks the active span to .snarf then deletes it — the bytes must
+  leave before the delete shifts the gap; the paste replaces an
+  active selection, else inserts at the caret. The span parks in
+  tmp/o/p: snarf-write-gap and the delete walk own tmp/b..j. )
+@chord-cut ( -> )
+	visual-span-any
+	;tmp/p STA2
+	;tmp/o STA2
+	;tmp/o LDA2 ;tmp/p LDA2 snarf-write-gap
+	;tmp/o LDA2
+	;tmp/p LDA2 ;tmp/o LDA2 SUB2
+	gap-log-del-at
+	POP
+	;tmp/o LDA2 gap-goto
+	#ffff ;sel/anchor STA2
+	#00 ;edit/mode STA
+	!act-touch
+
+@chord-paste ( -> )
+	( an active selection replaces from .snarf via the Visual action;
+	  a bare caret inserts at the caret line )
+	;edit/mode LDA #02 LTH ?act-snarf-paste
+	#70 visual-key
+	JMP2r
+
 ( the clipboard's manifest actions: copy / cut / paste, with the
   [ SNARFED ] toast per docs/hig.md section 7 item 4 )
 @s-snarfed "[ 20 "SNARFED 20 "] 00

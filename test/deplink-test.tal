@@ -146,28 +146,9 @@ BRK
 @mt-none "none 00
 @mt-p4 "p4 00
 
-( b^ -- : print both hex nibbles. )
-@t-byte ( b^ -- )
-	DUP #04 SFT #0f AND t-nib
-	#0f AND t-nib
-	JMP2r
-
-@t-nib ( n^ -- )
-	DUP #0a LTH ?&digit
-	( hex letter a-f )
-	#37 ADD #18 DEO
-	JMP2r
-	&digit
-	#30 ADD #18 DEO
-	JMP2r
-
 ( dst* src* -- : copy a NUL-terminated string without the NUL.
   Slots: c = dst, b = src. )
 @copy-str-raw ( dst* src* -- )
-	( the TOS = the dst (the test pushes the src first), the deeper =
-	  the src — the read cursor in tmp/b, the write cursor in tmp/c;
-	  the NUL is written explicitly so the dst never inherits stale
-	  bytes past the string )
 	;tmp/c STA2
 	;tmp/b STA2
 	&loop
@@ -178,16 +159,6 @@ BRK
 		!&loop
 	&nul
 		#00 ;tmp/c LDA2 STA
-	JMP2r
-
-( src* len* -- : write the request file named `open` into the
-  working root so the poll consumes it. )
-@t-open-write ( src* len* -- )
-	;s-op .File1/name DEO2
-	;tmp/e STA2
-	;tmp/d STA2
-	;tmp/e LDA2 .File1/length DEO2
-	;tmp/d LDA2 .File1/write DEO2
 	JMP2r
 
 ( str* -- n* : byte length up to the NUL. Slots: d = count, e = src. )
@@ -202,6 +173,16 @@ BRK
 	&done
 	;tmp/e LDA2 POP2
 	;tmp/d LDA2
+	JMP2r
+
+( src* len* -- : write the request file named `open` into the
+  working root so the poll consumes it. )
+@t-open-write ( src* len* -- )
+	;s-op .File1/name DEO2
+	;tmp/e STA2
+	;tmp/d STA2
+	;tmp/e LDA2 .File1/length DEO2
+	;tmp/d LDA2 .File1/write DEO2
 	JMP2r
 
 ~../vendor/tap/tap.tal

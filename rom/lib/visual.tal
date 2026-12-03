@@ -144,19 +144,21 @@
 	;tmp/e STA2
 	;tmp/d STA2
 	;tmp/d LDA2 ;tmp/c STA2
-	( the 4096-byte clipboard cap clamps the span's end: skip the
-	  clamp while the span already ends before f + 4096 )
-	;tmp/e LDA2 ;tmp/d LDA2 #1000 ADD2 LTH2 ?&have
-	;tmp/d LDA2 #1000 ADD2 ;tmp/e STA2
-	&have
+	( the 4096-byte clipboard cap clamps the span's end; e < d+4096
+	  skips the clamp — GTH inverted, then the slice loop follows )
+	;tmp/e LDA2 ;tmp/d LDA2 #1000 ADD2 GTH2 #00 EQU #00 EQU ?&clamp-cap
+	!&slice
+	&clamp-cap
+		;tmp/d LDA2 #1000 ADD2 ;tmp/e STA2
 	&slice
 		( done at the span's end )
 		;tmp/c LDA2 ;tmp/e LDA2 EQU2 ?&done
-		( slice = min(511, e - c) -> tmp/j )
+		( slice = min(511, e - c) -> tmp/j — the excess clamps to
+		  zero via the sign-mask trick, then 511 minus the excess )
 		;tmp/e LDA2 ;tmp/c LDA2 SUB2 DUP2
-		#01ff LTH2 ?&nhave
-		POP2 #01ff
-		&nhave
+		#01ff SWP2 SUB2
+		DUP2 DUP2 #8000 AND2 #0f SFT2 #0001 SUB2 AND2
+		#01ff SWP2 SUB2
 		;tmp/j STA2
 		( stage: IO-BUF[i] = peek(c + i) — the routed copy )
 		#0000 ;tmp/b STA2

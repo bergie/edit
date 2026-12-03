@@ -113,6 +113,9 @@ BRK
 ~../rom/lib/mem.tal
 ~../rom/lib/lines.tal
 ~../rom/lib/host.tal
+~../rom/lib/wrapmove.tal
+~../rom/lib/normal.tal
+~../rom/lib/visual.tal
 ~../rom/lib/markdown.tal
 ~../rom/lib/wrap.tal
 ~../rom/lib/layout.tal

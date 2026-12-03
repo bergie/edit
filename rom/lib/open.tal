@@ -43,16 +43,16 @@
 		;tmp/h LDA #0a EQU ?&skip
 		( path: <value> — the open path replaces the argv path )
 		;tmp/j LDA2 ;s-op #0005 ADD2 #06 jnl-pfx ?&do-path
-		( cursor: <dec|end> — the value starts after the 8-byte prefix )
+		( cursor: <dec|end> — the value starts after the 8-byte
+		  prefix; the append sentinel parks first and a decimal
+		  value overwrites it, the end value keeps it )
 		;tmp/j LDA2 ;s-op #000c ADD2 #08 jnl-pfx #00 EQU ?&do-line
-		;tmp/j LDA2 #0008 ADD2 LDA #65 EQU ?&cend
+		#fffe ;lnk/cur STA2
+		;tmp/j LDA2 #0008 ADD2 LDA #65 EQU ?&val-done
 		;tmp/j LDA2 #0008 ADD2 jnl-num
 		;lnk/cur STA2
 		POP2
 		!&val-done
-		&cend
-			#fffe ;lnk/cur STA2
-			!&val-done
 	&do-line
 		( line: <dec> )
 		;tmp/j LDA2 ;s-op #0015 ADD2 #06 jnl-pfx #00 EQU ?&do-col

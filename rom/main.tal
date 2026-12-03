@@ -143,6 +143,31 @@ BRK
 ; size vs the live ports), then redraw only when the screen dirty bit
 ; is set. )
 @on-screen ( -> )
+	( the long-press counter: advance only while the pointer stays
+	  down on a pending press; 24 frames = 400 ms, rule 7 )
+	;ptr/gesture LDA #01 EQU
+	.Mouse/state DEI #00 EQU #00 EQU
+	AND #00 EQU ?&hold-done
+	;ptr/hold LDA INC DUP ;ptr/hold STA
+	#18 LTH ?&hold-done
+		#00 ;ptr/hold STA
+		( rule 7: the token box inverts — run the Acme execute on the
+		  token, then stage the span as the Visual selection so the
+		  inverted box shows what ran )
+		#02 ;ptr/gesture STA
+		acme-exec
+		( the token's span becomes the selection; the caret rides its end )
+		plumb-set-gap
+		.Mouse/x DEI2 .Mouse/y DEI2 view-caret-at
+		gap-cur plumb-try #00 EQU #00 EQU ?&hold-done
+		gap-cur #0000 EQU2 #00 EQU ?&hold-done
+		;plumb #000f ADD2 LDA2 ;sel/anchor STA2
+		;plumb #0011 ADD2 LDA2 gap-goto
+		gap-cur lines-line-of ;line/cur STA2
+		#02 ;edit/mode STA
+		#02 ;edit/dirty LDA ORA ;edit/dirty STA
+		( fall through to the resize and redraw checks )
+	&hold-done
 	.Screen/width DEI2 ;sys/w LDA2 EQU2 #00 EQU ?&resize
 	.Screen/height DEI2 ;sys/h LDA2 EQU2 #00 EQU ?&resize
 	!&run
@@ -186,18 +211,20 @@ BRK
   Alt+P — the deduped vocabulary keeps one entry per letter, HIG
   section 5.3. )
 @norm-ctrl ( but^ key^ -- but^ key^ )
-	OVR #01 NEQ ?&nc-ret
-	DUP #73 EQU ?&nc-s
-	DUP #13 EQU ?&nc-s
-	DUP #70 EQU ?&nc-p
-	DUP #10 EQU ?&nc-p
-	&nc-ret
+	OVR #01 NEQ ?&nc-keep
+	DUP #73 EQU ?&nc-norm
+	DUP #13 EQU ?&nc-norm
+	DUP #70 EQU ?&nc-norm
+	DUP #10 EQU ?&nc-norm
+	&nc-keep
+		( a chord with an unmatched key passes unchanged )
 		JMP2r
-	&nc-s
-		POP2 #02 #73
-		JMP2r
-	&nc-p
-		POP2 #02 #70
+	( the matched chord: the raw control codes ride +0x60 to the
+	  letter, letters pass through, and the button becomes Alt so the
+	  manifest sees one form — deduped vocabulary, HIG section 5.3 )
+	&nc-norm
+		DUP DUP #20 LTH #60 MUL ADD
+		POP #02 SWP
 		JMP2r
 
 ( -- : controller vector; all keys route through the modal machine. )
@@ -335,18 +362,33 @@ BRK
 		( the visual modes return to Normal: mode*1(mode<2) zeroes
 		  2 and 3, keeps 0 and 1 )
 		;edit/mode LDA DUP #02 LTH MUL ;edit/mode STA
+		( the long-press counter starts over: the gesture is
+		  DOWN_PENDING until a motion, a chord or the release ends it )
+		#00 ;ptr/hold STA
+		#01 ;ptr/gesture STA
 		.Mouse/x DEI2 ;ptr/down-x STA2
 		.Mouse/y DEI2 ;ptr/down-y STA2
 		;ptr/down-x LDA2 ;ptr/down-y LDA2
 		ptr-place
 		!&wheel
 	&other-press
-		( rule 4: a fresh right press plumbs; the middle press is the
-		  Acme execute — a later slice, consumed silently for now )
-		;tmp/g LDA #04 NEQ ?&wheel
-		plumb-pointer
-		!&wheel
+		( rules 3-4: a fresh middle press runs the Acme execute on
+		  the token under the cell, a fresh right press plumbs it —
+		  neither moves the caret to the down cell first )
+		;tmp/g LDA #02 EQU #00 EQU ?&fresh-right
+		!acme-exec
+		&fresh-right
+			plumb-pointer
+			!&wheel
 	&up
+		( chords and long-press consume their own release: the gesture
+		  resets and no tap work runs )
+		;ptr/gesture LDA DUP #00 EQU ?&up-tap
+		POP
+		#00 ;ptr/gesture STA
+		!&wheel
+	&up-tap
+		POP
 		( a release: the tap work happens on the press that preceded it
 		  — the menubar dispatch is the one exception, needing the tap
 		  (press without motion) to be distinguished from a drag. The
@@ -355,47 +397,58 @@ BRK
 		;ptr/down-y LDA2 .Mouse/y DEI2 NEQ2 ?&wheel
 		( a menubar tap on tiers 1/2 dispatches the verb, docs/hig.md
 		  section 5.4 — the hit test rejects anything off the bar row )
-		;mb-h LDA #00 EQU ?&tap-target
+		;mb-h LDA #00 EQU #00 EQU ?&tap-none
 		;ptr/down-x LDA2 ;ptr/down-y LDA2 menubar/hit
-		DUP2 #ffff EQU2 ?&tap-target
+		DUP2 #ffff EQU2 ?&tap-none
 		menubar/dispatch
 		!&wheel
-	&tap-target
-		( the down point decides the target )
+	&tap-none
+		( the down point decides the target: above the tag's height
+		  jumps to the tag tap, anything else falls into the body tap )
 		;ptr/down-y LDA2 render-tag-h LTH2 ?&tap-tag
-		!&tap-body
+		( rule 9: a Normal-mode tap over a link token plumbs it — the
+		  caret already moved on down, so the scan runs at the caret;
+		  other modes skip the scan and land on the shared dirty tail )
+		#00 ;edit/focus STA
+		;edit/mode LDA #00 EQU #00 EQU ?&tap-scan
+		#00 ;plumb #0013 ADD2 STA
+		plumb-set-gap
+		gap-cur plumb-scan POP
+	&tap-scan
+		( either outcome repaints: the plumb toasts, a miss keeps
+		  the caret the down placed — the tag tap shares this tail )
+		#02 ;edit/dirty LDA ORA ;edit/dirty STA
+		!&wheel
 	&tap-tag
 		( rule 8: tag tap — focus the tag in insert mode for typing;
 		  the caret column already moved on down )
 		#01 ;edit/focus STA
 		#01 ;edit/mode STA
-		#02 ;edit/dirty LDA ORA ;edit/dirty STA
-		!&wheel
-	&tap-body
-		( rule 9: a Normal-mode tap over a link token plumbs it — the
-		  caret already moved on down, so the scan runs at the caret;
-		  otherwise the tap just hands the focus to the body )
-		#00 ;edit/focus STA
-		;edit/mode LDA #00 EQU ?&tap-scan
-		#02 ;edit/dirty LDA ORA ;edit/dirty STA
-		!&wheel
-		&tap-scan
-			( either outcome repaints: the plumb toasts, a miss keeps
-			  the caret the down placed )
-			#00 ;plumb #0013 ADD2 STA
-			plumb-set-gap
-			gap-cur plumb-scan POP
-			#02 ;edit/dirty LDA ORA ;edit/dirty STA
-			!&wheel
+		!&tap-scan
 	&held
+		( chord edges: a middle or right tap while the left button is
+		  down cuts or pastes the active selection, rules 1-2 — the
+		  tap fires once on the state edge, the lock eats repeats )
+		;ptr/prev LDA #01 EQU
+		;tmp/g LDA #03 EQU AND ?chord-cut
+		;ptr/prev LDA #01 EQU
+		;tmp/g LDA #05 EQU AND ?chord-paste
+		( the chord lock eats motion until the release )
+		;ptr/gesture LDA #03 EQU #00 EQU ?&held-drag
+		POP
+		!&wheel
+	&held-drag
 		( motion with the button held: the head follows the pointer,
 		  the anchor stays — Left's sel/<set-b>. The view never follows
 		  mid-drag, so the pointer-to-cell mapping stays stable under a
 		  stationary finger. Placement is skipped outside the body )
 		.Mouse/x DEI2 .Mouse/y DEI2
-		DUP2 render-tag-h LTH2 ?&held-skip
-		( past the body's last row ? the menubar zone — skip )
-		DUP2 render-tag-h render-rows render-cell-h MUL2 ADD2 LTH2 #00 EQU ?&held-skip
+		( the point outside the body rows ends the drag: above the tag
+		  bar or at or past the last body row — the two flags OR into
+		  one test, the f1 rides the return stack )
+		DUP2 DUP2 render-tag-h LTH2 STH
+		DUP2 render-tag-h render-rows render-cell-h MUL2 ADD2 LTH2 #00 EQU
+		STHr ORA ?&held-skip
 		!&held-body
 		&held-skip
 			POP2 POP2
@@ -426,22 +479,17 @@ BRK
 	  buffer — mid-line tops are fine, the render walk derives (line,
 	  sub-row) from the offset )
 	.Mouse/scrolly DEI2 #8000 LTH2 ?&downward
-	( up )
+	( up — clamped at the buffer start by the sign-mask trick )
 		view-cols #0003 MUL2 ;view/top LDA2 SWP2 SUB2
-		DUP2 #8000 AND2 POP ?&cap-zero
+		DUP2 #8000 AND2 #0f SFT2 #0001 SUB2 AND2
 		;view/top STA2
 		!&redraw
-		&cap-zero
-			POP2 #0000 ;view/top STA2
-			!&redraw
 	&downward
+		( the sum clamps at the buffer end: x - max(0, x - len) is
+		  len when x overflows, x otherwise — no branch )
 		view-cols #0003 MUL2 ;view/top LDA2 ADD2
-		gap-len GTH2 ?&cap-end
+		DUP2 gap-len SUB2 DUP2 #8000 AND2 #0f SFT2 #0001 SUB2 AND2 SUB2
 		;view/top STA2
-		!&redraw
-		&cap-end
-			( the sum was consumed by the GTH2 — nothing to pop )
-			gap-len ;view/top STA2
 	&redraw
 		#02 ;edit/dirty LDA ORA ;edit/dirty STA
 	&done
