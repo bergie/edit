@@ -60,6 +60,7 @@ check:
 	@mkdir -p build
 	@$(call ASSEMBLE_TO,build/edit.check.rom)
 	@cmp -s build/edit.check.rom $(ROM) && echo "ROM up to date" || { echo "$(ROM) out of date — run make rom and commit"; exit 1; }
+	@node scripts/prevars-check.mjs rom/edit.rom.sym
 
 # Assemble and run every TAP test rom via the pi-uxn dev tooling.
 test:

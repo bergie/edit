@@ -542,7 +542,6 @@ BRK
 ~lib/mem.tal
 ~lib/layout.tal
 ~lib/wrap.tal
-~lib/appicon.tal
 ~lib/modal.tal
 ~lib/visual.tal
 ~lib/normal.tal
@@ -550,6 +549,7 @@ BRK
 ~../vendor/volvelle-lib/manifest.tal
 ~../vendor/volvelle-lib/menubar.tal
 ~vars.tal
+~lib/appicon.tal
 ~lib/font-atlas.tal
 ~lib/font-atlas-zoom.tal
 ( the Large atlas and the overflow libs both live in the 0x4400+
