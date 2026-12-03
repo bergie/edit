@@ -1,3 +1,6 @@
 tmp/
 .snarf
 edit.state
+build/
+rom/build/
+toolchain/

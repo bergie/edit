@@ -1,22 +1,22 @@
 # edit.rom — Volvelle text editor (SPEC.md, version 100K)
 #
-# Assembles rom/main.tal into rom/edit.rom. Prefers the reference `uxnasm`
-# binary when installed; falls back to the JS assembler from the pi-uxn dev
-# tooling (dev machine only — the committed .rom is the shipped artifact).
+# Assembles rom/main.tal into rom/edit.rom with the patched drifblim
+# assembler ROM on uxn2. The vendored drifblim treats ~includes as a
+# terminal descent, so scripts/drif-flatten.mjs resolves the include tree
+# into one file first; the assembler's pending-reference table and token
+# dictionary are widened in scripts/drifblim/ (the upstream tables overflow
+# on this tree). The JS assembler from the pi-uxn dev tooling runs the
+# test suites only.
 
-UXNASM ?= $(shell command -v uxnasm 2>/dev/null)
+UXN2   ?= $(HOME)/Projects/uxn2/bin/uxn2
+DRIF   := toolchain/drifblim.rom
+FLAT   := rom/build/edit-flat.tal
 PIUXN  ?= $(HOME)/.pi/agent/npm/node_modules/@meri-imperiumi/pi-uxn/src/runner.js
 PIUXNASM ?= $(HOME)/.pi/agent/npm/node_modules/@meri-imperiumi/pi-uxn/src/assembler.js
 export PIUXN PIUXNASM
 
-TALS := $(wildcard rom/*.tal) $(wildcard rom/lib/*.tal)
+TALS := $(wildcard rom/*.tal) $(wildcard rom/lib/*.tal) scripts/drifblim/core.tal
 ROM  := rom/edit.rom
-
-ifeq ($(UXNASM),)
-ASSEMBLE_TO = node --input-type=module -e 'const {assemble} = await import(process.env.PIUXNASM); const r = await assemble("rom/main.tal", {outPath: process.argv[1]}); if (!r.ok) { for (const e of r.errors) console.error(e.file + ":" + e.line + " " + e.message); process.exit(1); }' $(1)
-else
-ASSEMBLE_TO = $(UXNASM) rom/main.tal $(1)
-endif
 
 all: rom
 
@@ -52,13 +52,28 @@ rom/lib/font-atlas-zoom.tal: vendor/volvelle-lib/atkinson-mono-8x8.tal
 	@{ echo '( generated from vendor/volvelle-lib - do not edit )'; \
 	python3 -c "import re; lines=[l for l in open('vendor/volvelle-lib/atkinson-mono-8x8.tal') if re.match(r'^[0-9a-f ]+$$', l)]; b=[int(x,16) for l in lines for x in re.findall(r'[0-9a-f]{2}', l)]; out=[]; [out.extend(b[g*8:(g+1)*8]) for g in range(len(b)//8)]; print('|3850'); print('@font-atlas-mono-8'); print(' '.join(f'{v:02x}' for v in out))"; } > $@
 
-$(ROM): $(TALS) rom/lib/font-atlas.tal rom/lib/font-atlas-zoom.tal rom/lib/font-atlas-large.tal
-	$(call ASSEMBLE_TO,$@)
+# The patched assembler is bootstrapped by the vendored stock drifblim ROM.
+# Its include paths resolve against the working directory, so the rule runs
+# from the project root.
+VENDOR_DRIF := vendor/drifblim.rom
+
+$(DRIF): scripts/drifblim/drifblim.tal scripts/drifblim/core.tal $(VENDOR_DRIF)
+	@mkdir -p toolchain
+	@$(UXN2) $(VENDOR_DRIF) scripts/drifblim/drifblim.tal $(DRIF)
+
+$(FLAT): $(TALS) rom/lib/font-atlas.tal rom/lib/font-atlas-zoom.tal rom/lib/font-atlas-large.tal
+	@mkdir -p rom/build
+	@node scripts/drif-flatten.mjs
+
+$(ROM): $(FLAT) $(DRIF)
+	@$(UXN2) $(DRIF) $(FLAT) $@ > /dev/null
+	@node scripts/prevars-check.mjs rom/edit.rom.sym
+	@echo "ROM assembled: $(ROM)"
 
 # Re-assemble and compare against the committed ROM.
-check:
+check: $(FLAT) $(DRIF)
 	@mkdir -p build
-	@$(call ASSEMBLE_TO,build/edit.check.rom)
+	@$(UXN2) $(DRIF) $(FLAT) build/edit.check.rom > /dev/null
 	@cmp -s build/edit.check.rom $(ROM) && echo "ROM up to date" || { echo "$(ROM) out of date — run make rom and commit"; exit 1; }
 	@node scripts/prevars-check.mjs rom/edit.rom.sym
 

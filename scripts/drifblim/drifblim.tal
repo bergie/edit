@@ -1,0 +1,230 @@
+( 54K . Drifblim
+| Has no control over its flight )
+
+|00 @System/vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|10 @Console/vector $2 &read $1 &pad $4 &type $1 &write $1 &error $1
+|a0 @File/vector $2 &success $1 &success-lb $1 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|b0 @File2/vector $2 &success $1 &success-lb $1 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|0050 @Varvara/version
+
+|000
+
+	@src/buf $3f &bufend $1
+	@dst/buf $3f &bufend $1
+	@scope/buf $3f &bufend $1
+	@token/buf $3f &bufend $1
+
+|100
+
+@on-reset ( -> )
+	;meta #06 DEO2
+	rom/validate-support ?{ ;dict/unsupported-bank info/<print>
+		error/<set> }
+	project/load ?{
+		;project/on-console .Console/vector DEO2
+		.Console/type DEI ?{ ;meta/usage info/<print> } }
+	BRK
+
+@meta $1
+	( name ) "Drifblim 0a
+	( desc ) "Uxntal(54K) 20 "Assembler 0a
+	( auth ) "By 20 "Devine 20 "Lu 20 "Linvega 0a
+	( date ) "9 20 "Nov 20 "2026 0a0a
+	&usage "Usage: 20 "in.tal 20 "out.rom 0a 00
+	( . ) 01
+	( - ) 56 =Varvara/version
+
+(
+@|Project )
+
+@project/on-console ( -> )
+	.Console/read DEI /<read-char>
+	[ LIT2 04 -Console/type ] DEI NEQ ?{
+		error/get ?{
+			[ LIT2 80 -System/state ] DEO } }
+	BRK
+
+@project/<read-char> ( c -- )
+	DUP #21 LTH ?{ ,&dst LDR ?dst/<push>
+		!src/<push> }
+	POP [ LIT2 00 &dst $1 ] EQU DUP ,&dst STR
+	?dst/<reset>
+	assembly/<start> !src/<reset>
+
+@project/load ( -- succ )
+	;&path .File2/name DEO2
+	#0001 .File2/length DEO2
+	LITr 00
+	&>w
+		;&c .File2/read DEO2
+		.File2/success-lb DEI ?{ STHr JMP2r }
+		[ LIT &c $1 ] /<read-char>
+		INCr !/>w
+
+	&path ".drifblim 00
+
+@src/<reset> ( -- )
+	[ LIT2 -&buf _&ptr ] STR
+	[ LIT2 00 -&buf ] STZ
+	JMP2r
+
+@src/<set> ( str* -- )
+	/<reset>
+	;&<push> !for-each
+
+@src/<push> ( c -- )
+	[ LIT2 00 &ptr -&buf ] INCk ,&ptr STR
+	DUP .&bufend LTH ?{
+		POP .&buf
+		( ! ) info/<error-path> }
+	STZ2
+	JMP2r
+
+@dst/<reset> ( -- )
+	[ LIT2 -&buf _&ptr ] STR
+	[ LIT2 00 -&buf ] STZ
+	JMP2r
+
+@dst/<push> ( c -- )
+	[ LIT2 00 &ptr -&buf ] INCk ,&ptr STR
+	DUP .&bufend LTH ?{
+		POP .&buf
+		( ! ) info/<error-path> }
+	STZ2
+	JMP2r
+
+@dst/<push-str> ( str* -- )
+	;&<push> !for-each
+
+(
+@|Fills )
+
+@lambda/<reset> ( -- )
+	;&mem ;&+ptr STA2
+	#0000 ;&+count STA2
+	JMP2r
+
+@macros/<reset> ( -- )
+	;&mem ;&+ptr STA2
+	#0000 ;&mem STA2
+	JMP2r
+
+@refs/<reset> ( -- )
+	;&mem ;&+ptr STA2
+	#0000 ;&mem STA2
+	JMP2r
+
+@syms/<reset> ( -- )
+	;&mem ;&ptr STA2
+	#0000 ;&mem STA2
+	JMP2r
+
+@assembly/<start> ( -- )
+	rom/<reset>
+	refs/<reset>
+	syms/<reset>
+	lambda/<reset>
+	macros/<reset>
+	standard/<bind>
+	/<init>
+	;src/buf token/<stream>
+	error/get ?/<fail>
+	/<resolve>
+	error/get ?/<fail>
+	JMP2r
+
+@assembly/<fail> ( -- )
+	[ LIT2 01 -System/state ] DEO
+	JMP2r
+
+@rom/<reset> ( -- )
+	;&mmu-wipe .System/expansion DEO2
+	#00ff ;&boundary STA2
+	#0100 !/<set-head>
+
+	&mmu-wipe [ 00 ff00 0002 0000 00 ]
+
+@rom/get ( addr* -- byte )
+	,&src STR2
+	;&mmu-get .System/expansion DEO2
+	[ LIT &buf $1 ] JMP2r
+
+	&mmu-put [ 00 0001 0002 &dst $2 &v $1 ]
+	&mmu-get [ 01 0001 0002 &src $2 0000 =&buf ]
+
+@rom/validate-support ( -- t )
+	#d6 DUP #dead STH2k /<put>
+	( check ) STH2kr /get EQU
+	( restore ) #00 STH2r
+	( >> )
+
+@rom/<put> ( byte addr* -- )
+	,&dst STR2
+	,&v STR
+	;&mmu-put .System/expansion DEO2
+	JMP2r
+
+@rom/<emit> ( -- )
+	;dict/assembled info/<print-ws>
+	;dst/buf info/<print>
+	;dict/in info/<print>
+	;&boundary LDA2 DUP2 #00ff SUB2 info/<pdec>
+	INC2 ;dict/bytes info/<print>
+	( | emit rom )
+	;dst/buf .File/name DEO2
+	#0001 .File/length DEO2
+	#00ff
+	&>ler
+		INC2 DUP2 ,&src STR2
+		;&mmu-get .System/expansion DEO2
+		;&buf .File/write DEO2
+		NEQ2k ?/>ler
+	POP2 POP2
+	( | emit sym )
+	;dict/sym-ext dst/<push-str>
+	;dst/buf .File/name DEO2
+	;syms/ptr LDA2 ;syms/mem
+	&>les
+		#0002 .File/length DEO2
+		DUP2 .File/write DEO2
+		#0004 ADD2 LDA2k str/len #00 SWP INC2 .File/length DEO2
+		.File/write DEO2
+		INC2 INC2 GTH2k ?/>les
+	POP2 POP2 JMP2r
+
+@runes/concat INC2
+	( >> )
+
+@token/<stream> ( f* -- )
+	DUP2 ;src/buf EQU2 ?{ DUP2 src/<set> }
+	.File/name DEO2
+	#0001 DUP2 .File/length DEO2
+	;&line STA2
+	;&stat .File/stat DEO2
+	[ LIT2 "! &stat $1 ] NEQ ?{
+		( ! ) info/<error-path> }
+	/<new>
+	&>s
+		error/get ?{
+			;&c .File/read DEO2
+			.File/success-lb DEI ?{ #0a !/<push-byte> }
+			[ LIT &c $1 ] /<push-byte> !/>s }
+	JMP2r
+
+@info/<error-path> ( -- )
+	error/<set>
+	;dict/path /<print>
+	;dict/invalid /<print>
+	#0a
+	( >> )
+
+@info/<emit> ( c -- )
+	#19 DEO
+	JMP2r
+
+@dict/path "Path 20 00
+	&sym-ext ".sym 00
+	&unsupported-bank "ERROR: 20 "bank 20 "1 20 "unsupported 0a 00
+
+~scripts/drifblim/core.tal
+

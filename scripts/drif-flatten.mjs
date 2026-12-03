@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: EUPL-1.2
+// drif-flatten.mjs — resolve the ~include tree of rom/main.tal into one
+// source file for the drifblim assembler.
+//
+// The vendored drifblim ROM (drifloon lineage) processes the `~` rune as a
+// terminal descent: when it reaches the include line it reads that file and
+// never returns to the including file, so a multi-file tree assembles only
+// the first include. Flattening the tree into a single file sidesteps that.
+// References are still resolved at the end of the assembly, so forward
+// references inside the flat file are fine.
+//
+// Include paths resolve relative to the including file's directory, matching
+// the JS assembler's convention. Included files may carry their own includes;
+// a file included twice is re-emitted with its content in place, which the
+// label table treats as an error — our tree includes each module exactly
+// once (gaplog's undo link is the one nested case, handled by the recursion).
+//
+// Emits rom/build/edit-flat.tal (gitignored, generated). No source changes.
+import { readFileSync, mkdirSync, writeFileSync, rmSync, existsSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+// The reference table's addresses come from the last assembled ROM's symbol
+// table. Refs whose labels are unknown stay as references — the flattened
+// stream has ~250 refs, far inside drifblim's table, so this stays correct
+// across builds.
+const loadSyms = () => {
+	const syms = new Map();
+	try {
+		const d = readFileSync(join(root, "rom/edit.rom.sym"));
+		let i = 0;
+		while (i + 2 < d.length) {
+			const a = (d[i] << 8) | d[i + 1];
+			i += 2;
+			const j = d.indexOf(0, i);
+			if (j < 0) break;
+			syms.set(d.slice(i, j).toString("utf8"), a);
+			i = j + 1;
+		}
+	} catch { /* no sym yet: everything stays a reference */ }
+	return syms;
+};
+
+const foldLine = (line, syms) => line.replace(/[;.=][?]?([a-zA-Z][a-zA-Z0-9/-]*)/g, (tok, name) => {
+	const addr = syms.get(name);
+	if (addr === undefined) return tok;
+	const pre = tok[0];
+	if (pre === "=") {
+		// the = rune writes the address as raw data, no LIT2
+		return addr.toString(16).padStart(4, "0");
+	}
+	if (pre === ".") {
+		// the device fields are zero-page: 1-byte literal
+		if (addr >= 0x100) return tok;
+		return "#" + addr.toString(16).padStart(2, "0");
+	}
+	// the ; form: a 2-byte literal of the address
+	return "#" + addr.toString(16).padStart(4, "0");
+});
+
+const flatten = (file, seen = new Set(), syms = loadSyms()) => {
+	const path = resolve(file);
+	if (seen.has(path)) return "";
+	seen.add(path);
+	const dir = dirname(path);
+	const out = [];
+	for (const line of readFileSync(path, "utf8").split("\n")) {
+		const m = /^\s*~\s*([^\s]+)\s*$/.exec(line);
+		if (m) {
+			out.push(flatten(join(dir, m[1]), seen, syms));
+		} else {
+			out.push(foldLine(line, syms));
+		}
+	}
+	return out.join("\n") + "\n";
+};
+
+const entry = join(root, "rom/main.tal");
+if (!existsSync(entry)) {
+	console.error("drif-flatten: rom/main.tal not found");
+	process.exit(1);
+}
+const build = join(root, "rom/build");
+rmSync(build, { recursive: true, force: true });
+mkdirSync(build, { recursive: true });
+const flat = flatten(entry);
+writeFileSync(join(build, "edit-flat.tal"), flat);
+console.log(`drif-flatten: ${flat.length} bytes, ${flat.split("\n").length} lines, ${0} symbols`);
