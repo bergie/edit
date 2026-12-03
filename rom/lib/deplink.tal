@@ -20,18 +20,18 @@
 	  reach the split with an empty stack )
 	#0000 ;tmp/b STA2
 	&scan
+		( the split: the path = everything up to the first `+` or space,
+		  or the whole path when it ends; both exits leave the stack
+		  clean — the byte rides in tmp/h, the token walk re-reads it )
 		;tmp/b LDA2 ;path-len LDA2 EQU2 ?&split
-		;PATH-BUF LDA2 ;tmp/b LDA2 ADD2 LDA
-		DUP #2b EQU ?&split-pop
-		DUP #20 EQU ?&split-pop
-		POP
+		#7300 ;tmp/b LDA2 ADD2 LDA ;tmp/h STA
+		;tmp/h LDA #2b EQU ?&split
+		;tmp/h LDA #20 EQU ?&split
 		;tmp/b LDA2 INC2 ;tmp/b STA2
 		!&scan
-	&split-pop
-		POP
 	&split
 	( the tokens start at the split point — the tmp/e = the walk cursor )
-	;PATH-BUF LDA2 ;tmp/b LDA2 ADD2
+	#7300 ;tmp/b LDA2 ADD2
 	;tmp/e STA2
 	( the path length = the split point )
 	;tmp/b LDA2 ;path-len STA2

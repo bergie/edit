@@ -20,9 +20,9 @@
 	( the line end first — lines-end clobbers tmp/a with its argument ;
 	  then the row's first byte — line-cp-off also touches tmp/a, so
 	  the p drain lands after both calls )
-	;tmp/l LDA2 lines-end ;GAP-BASE LDA2 ADD2 ;tmp/b STA2
+	;tmp/l LDA2 lines-end #9000 ADD2 ;tmp/b STA2
 	;tmp/l LDA2 ;tmp/h LDA #00 SWP line-cp-off
-	;GAP-BASE LDA2 ADD2 ;tmp/a STA2
+	#9000 ADD2 ;tmp/a STA2
 	&adv
 		;tmp/i LDA #00 EQU ?&done
 		( p past the line end ? done — LTH2 pushes (p < end), so the
@@ -33,7 +33,7 @@
 		;tmp/i LDA #01 SUB ;tmp/i STA
 		!&adv
 	&done
-	;tmp/a LDA2 ;GAP-BASE LDA2 SUB2
+	;tmp/a LDA2 #9000 SUB2
 	JMP2r
 
 ( n* -- : move the caret n wrapped rows down (n > 0) or up (n < 0) —
@@ -47,8 +47,8 @@
 	;tmp/m STA2
 	( the caret's line and codepoint column )
 	gap-cur lines-line-of ;tmp/l STA2
-	gap-cur ;GAP-BASE LDA2 ADD2
-	;tmp/l LDA2 lines-start ;GAP-BASE LDA2 ADD2
+	gap-cur #9000 ADD2
+	;tmp/l LDA2 lines-start #9000 ADD2
 	render-visual-col
 	;tmp/j STA2
 	( the column within the caret's wrapped row — for the line-end

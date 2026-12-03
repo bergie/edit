@@ -33,13 +33,13 @@
 	( the top line and its sub-row, in rows — computed before the
 	  caret's column: lines-line-of clobbers tmp/e )
 	render-top-line ;tmp/l STA2
-	;view/top LDA2 ;GAP-BASE LDA2 ADD2
-	;tmp/l LDA2 lines-start ;GAP-BASE LDA2 ADD2
+	;view/top LDA2 #9000 ADD2
+	;tmp/l LDA2 lines-start #9000 ADD2
 	render-visual-col
 	view-cols DIV2 NIP ;tmp/i STA
 	( the caret's codepoint column )
-	gap-cur ;GAP-BASE LDA2 ADD2
-	;tmp/m LDA2 lines-start ;GAP-BASE LDA2 ADD2
+	gap-cur #9000 ADD2
+	;tmp/m LDA2 lines-start #9000 ADD2
 	render-visual-col
 	;tmp/e STA2
 	( acc = the wrapped rows between the top line and the caret line )

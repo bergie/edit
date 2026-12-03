@@ -90,7 +90,7 @@ BRK
 			;tmp/b LDA #05 EQU ?&win-done
 			#0012 ;tmp/b LDA ADD DEI
 			DUP #00 EQU ?&win-zero
-			;PATH-BUF LDA2 ;tmp/a LDA2 ADD2 STA
+			#7300 ;tmp/a LDA2 ADD2 STA
 			;tmp/a LDA2 INC2 ;tmp/a STA2
 			;tmp/b LDA INC ;tmp/b STA
 			!&win
@@ -105,8 +105,13 @@ BRK
 		  accumulated items before the load so the File device never sees
 		  a token in the path name )
 		link-parse
+		( the host's open file, app.md §7.6: the request's keys apply
+		  after the argv's — the path replaces it when named, the
+		  cursor/line/col land in the same lnk/* registers, and the
+		  consumed file is deleted )
+		open-poll
 		( terminate the path and load it once )
-		#00 ;PATH-BUF LDA2 ;path-len LDA2 ADD2 STA
+		#00 #7300 ;path-len LDA2 ADD2 STA
 		file-load
 		lines-rebuild
 		( recovery: a journal for this same path restores the caret and
@@ -128,7 +133,7 @@ BRK
 		&no-temp
 		( the tag bar shows the file path — context only, the verbs
 		  live in the bottom menubar, docs/hig.md section 7 item 8 )
-		;PATH-BUF LDA2 ;path-len LDA2 tag-set-str
+		#7300 ;path-len LDA2 tag-set-str
 		#02 ;edit/dirty LDA ORA ;edit/dirty STA
 BRK
 	&done
@@ -279,7 +284,7 @@ BRK
 		!&zoom-paint
 	&zoom-compact
 		POP
-		;FONT-ALT LDA2 ;font-ptr STA2
+		#3850 ;font-ptr STA2
 	&zoom-paint
 		( the menubar's own scale vocabulary differs: its step 0 is the
 	  8x8 bar cut, step 1 the 8x16 standard, step 2 the 16x24 large —
@@ -509,6 +514,7 @@ BRK
 ~lib/journal-io.tal
 ~lib/deplink.tal
 ~lib/render-cell.tal
+~lib/open.tal
 ~lib/font-atlas-large.tal
 ( the render/gfx band code outgrew the code regions: gfx, render and
   layout park in the free 0x7600-0x8fff zone between the journal

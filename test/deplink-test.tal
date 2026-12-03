@@ -8,13 +8,13 @@
 
 |0100
 	tap-init
-	#0008 tap-plan
+	#0014 tap-plan
 
 	( the path split: "notes/todo.md+618" -> the path = notes/todo.md,
 	  the cursor request 618 )
 	gap-init ;s-text #0014 gap-load POP
 	lines-rebuild
-	;s-arg1 ;PATH-BUF LDA2 copy-str-raw
+	;s-arg1 #7300 copy-str-raw
 	;s-arg1 str-len ;path-len STA2
 	link-parse
 	;path-len LDA2 #000d ;mt-path tap-is
@@ -29,7 +29,7 @@
 	( +<L>:<C> line/col: "+3:2" lands on line 3 col 2 = offset 10 )
 	gap-init ;s-text #0014 gap-load POP
 	lines-rebuild
-	;s-arg2 ;PATH-BUF LDA2 copy-str-raw
+	;s-arg2 #7300 copy-str-raw
 	;s-arg2 str-len ;path-len STA2
 	link-parse
 	;lnk/line LDA2 #0003 ;mt-l3 tap-is
@@ -40,16 +40,74 @@
 	( key=value: cursor=end parks at the buffer length )
 	gap-init ;s-text #0014 gap-load POP
 	lines-rebuild
-	;s-arg3 ;PATH-BUF LDA2 copy-str-raw
+	;s-arg3 #7300 copy-str-raw
 	;s-arg3 str-len ;path-len STA2
 	link-parse
 	link-apply
 	gap-cur #0014 ;mt-end tap-is
 
+	( malformed keys (page, mode) skip silently — the argv path stands )
+	gap-init ;s-text #0014 gap-load POP
+	lines-rebuild
+	;s-arg4 #7300 copy-str-raw
+	;s-arg4 str-len ;path-len STA2
+	link-parse
+	#00 ;edit/flags STA
+	;s-open2 ;s-open2 str-len t-open-write
+	open-poll
+	;path-len LDA2 #000d ;op-mal-path tap-is
+	;lnk/cur LDA2 #ffff ;op-mal-cur tap-is
+	;edit/flags LDA #00 EQU #00 SWP #0001 ;op-mal-flags tap-is
+	#0001 .File1/length DEO2
+	#7400 .File1/read DEO2
+	.File1/success DEI2 #0000 EQU2 #00 SWP #0001 ;op-mal-gone tap-is
+
+	( the host's open file, app.md §7.6 — path + cursor replace the
+	  argv; the request wins, the file is consumed )
+	gap-init ;s-text #0014 gap-load POP
+	lines-rebuild
+	;s-arg4 #7300 copy-str-raw
+	;s-arg4 str-len ;path-len STA2
+	link-parse
+	;s-open1 ;s-open1 str-len t-open-write
+	open-poll
+;path-len LDA2 #000d ;op-path tap-is
+	;lnk/cur LDA2 #0014 ;op-cur tap-is
+	link-apply
+	gap-cur #0014 ;op-applied tap-is
+	( consumed: the file is gone — a 1-byte read hits zero )
+	#0001 .File1/length DEO2
+	#7400 .File1/read DEO2
+	.File1/success DEI2 #0000 EQU2 #00 SWP #0001 ;op-gone tap-is
+
+	( line/col keys reach lnk/* — line 2 col 3 lands on the o of two )
+	gap-init ;s-text #0014 gap-load POP
+	lines-rebuild
+	;s-arg4 #7300 copy-str-raw
+	;s-arg4 str-len ;path-len STA2
+	link-parse
+	;s-open3 ;s-open3 str-len t-open-write
+	open-poll
+	;lnk/line LDA2 #0002 ;op-line tap-is
+	;lnk/col LDA2 #0003 ;op-col tap-is
+	link-apply
+	gap-cur #0006 ;op-lc tap-is
+
+	( the cursor's end value parks at the append position )
+	gap-init ;s-text #0014 gap-load POP
+	lines-rebuild
+	;s-arg4 #7300 copy-str-raw
+	;s-arg4 str-len ;path-len STA2
+	link-parse
+	;s-open4 ;s-open4 str-len t-open-write
+	open-poll
+	link-apply
+	gap-cur #0014 ;op-end tap-is
+
 	( the plain path: no tokens, the request absent )
 	gap-init ;s-text #0014 gap-load POP
 	lines-rebuild
-	;s-arg4 ;PATH-BUF LDA2 copy-str-raw
+	;s-arg4 #7300 copy-str-raw
 	;s-arg4 str-len ;path-len STA2
 	link-parse
 	;lnk/cur LDA2 #ffff ;mt-none tap-is
@@ -61,6 +119,22 @@ BRK
 @s-arg2 "notes/todo.md+3:2 00
 @s-arg3 6e 6f 74 65 73 2f 74 6f 64 6f 2e 6d 64 20 63 75 72 73 6f 72 3d 65 6e 64 00
 @s-arg4 "notes/todo.md 00
+@s-open1 "path: 20 "notes/todo.md 0a "cursor: 20 32 30 0a 00
+@s-open2 "page: 20 32 0a 00
+@s-open3 "path: 20 "notes/todo.md 0a "line: 20 32 0a "col: 20 33 0a 00
+@s-open4 "path: 20 "notes/todo.md 0a "cursor: 20 "end 0a 00
+@op-path "op-path 00
+@op-cur "op-cur 00
+@op-applied "op-applied 00
+@op-gone "op-gone 00
+@op-mal-path "op-mal-path 00
+@op-mal-cur "op-mal-cur 00
+@op-mal-flags "op-mal-flags 00
+@op-mal-gone "op-mal-gone 00
+@op-line "op-line 00
+@op-col "op-col 00
+@op-lc "op-lc 00
+@op-end "op-end 00
 @mt-path "path 00
 @mt-cur "cur 00
 @mt-noline "noline 00
@@ -71,6 +145,21 @@ BRK
 @mt-end "end 00
 @mt-none "none 00
 @mt-p4 "p4 00
+
+( b^ -- : print both hex nibbles. )
+@t-byte ( b^ -- )
+	DUP #04 SFT #0f AND t-nib
+	#0f AND t-nib
+	JMP2r
+
+@t-nib ( n^ -- )
+	DUP #0a LTH ?&digit
+	( hex letter a-f )
+	#37 ADD #18 DEO
+	JMP2r
+	&digit
+	#30 ADD #18 DEO
+	JMP2r
 
 ( dst* src* -- : copy a NUL-terminated string without the NUL.
   Slots: c = dst, b = src. )
@@ -89,6 +178,16 @@ BRK
 		!&loop
 	&nul
 		#00 ;tmp/c LDA2 STA
+	JMP2r
+
+( src* len* -- : write the request file named `open` into the
+  working root so the poll consumes it. )
+@t-open-write ( src* len* -- )
+	;s-op .File1/name DEO2
+	;tmp/e STA2
+	;tmp/d STA2
+	;tmp/e LDA2 .File1/length DEO2
+	;tmp/d LDA2 .File1/write DEO2
 	JMP2r
 
 ( str* -- n* : byte length up to the NUL. Slots: d = count, e = src. )
@@ -118,3 +217,4 @@ BRK
 ~../rom/lib/layout.tal
 ~../rom/lib/wrap.tal
 ~../rom/lib/deplink.tal
+~../rom/lib/open.tal

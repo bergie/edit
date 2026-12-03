@@ -136,7 +136,7 @@ BRK
 	&cp
 		;tmp/f LDA2 ;tmp/e LDA2 EQU2 ?&done
 		;tmp/d LDA2 ;tmp/f LDA2 ADD2 LDA
-		;PATH-BUF LDA2 ;tmp/f LDA2 ADD2 STA
+		#7300 ;tmp/f LDA2 ADD2 STA
 		;tmp/f LDA2 INC2 ;tmp/f STA2
 		!&cp
 	&done

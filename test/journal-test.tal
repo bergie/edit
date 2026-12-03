@@ -14,7 +14,7 @@
 	  mid-document and the scroll at a row start )
 	gap-init ;s-text #0014 gap-load POP
 	lines-rebuild
-	;PATH-BUF LDA2 ;p-test copy-str-raw
+	#7300 ;p-test copy-str-raw
 	#000a ;path-len STA2
 	#000c gap-goto
 	#000c ;line/cur STA2
@@ -23,7 +23,7 @@
 	( the journal file now exists — verify the raw content )
 	;t-jnl-name .File1/name DEO2
 	#0100 .File1/length DEO2
-	;JNL-BUF LDA2 .File1/read DEO2
+	#7500 .File1/read DEO2
 	.File1/success DEI2 #0020 ;mt-saved tap-is
 
 	( fresh session: same content, same path, caret back at the top )
@@ -40,7 +40,7 @@
 	( a foreign path in the journal keeps first-launch defaults )
 	gap-init ;s-text #0014 gap-load POP
 	lines-rebuild
-	;PATH-BUF LDA2 ;p-other copy-str-raw
+	#7300 ;p-other copy-str-raw
 	#0006 ;path-len STA2
 	#0000 gap-goto
 	#0000 ;view/top STA2

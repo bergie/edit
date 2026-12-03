@@ -20,7 +20,7 @@
 	gap-peek
 	JMP2r
 @plumb-acc-tag ( off* -- b^ )
-	;TAG-BUF LDA2 ADD2 LDA
+	#7200 ADD2 LDA
 	JMP2r
 
 ( off* -- b^ : one routed read through the configured accessor. )

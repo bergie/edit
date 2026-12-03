@@ -147,18 +147,9 @@
   tmp/b for scratch; neither is live at the call sites. )
 @render-num ( x* n* -- )
 	;tmp/b STA2
-	( the digit pitch: 8 at the 8-tall zooms, 16 at Large — a Large
-	  digit is a 16x24 cell, drawn as three bands x two columns like
-	  render-cell's Large path. The pitch rides in tmp/q, the drawn
-	  digit's left edge in tmp/n, the band counter in tmp/i — all dead
-	  in render-num's context (render-body's cell column tmp/i is set
-	  after the gutter draw) )
-	;sys/zoom LDA #02 EQU ?&p16
-	#08 ;tmp/q STA
-	!&p-go
-	&p16
-		#10 ;tmp/q STA
-	&p-go
+	( the digit pitch: 8 at the 8-tall zooms, 16 at Large — a flag-mask
+	  select, no branch: f&0x18^0x08 gives 0x10 at Large, 0x08 else )
+	;sys/zoom LDA #02 EQU #18 AND #08 EOR ;tmp/q STA
 	&loop
 		;tmp/b LDA2 DUP2 #0000 EQU2 ?&done
 		( q = n / 10 becomes the next n ; d = n - q * 10 as a byte )
@@ -169,14 +160,12 @@
 		( slide left by the digit pitch, park the digit's left edge )
 		;tmp/q LDA #00 SWP SUB2 DUP2 ;tmp/n STA2
 		;tmp/e LDA2 .Screen/y DEO2
-		( the slot address: the 8-tall zooms stride 16, Large 48 )
+		( the slot address: the 8-tall zooms stride 16, Large 48 — the
+		  flag-mask select gives stride 3 at Large, 1 else; the MUL2 is
+		  the identity at stride 1 )
 		;tmp/a LDA #20 SUB #00 SWP
-		;sys/zoom LDA #02 EQU ?&s48
-		#40 SFT2 ;font-ptr LDA2 ADD2
-		!&s-addr
-		&s48
-			#0003 MUL2 #40 SFT2 ;font-ptr LDA2 ADD2
-		&s-addr
+		;sys/zoom LDA #02 EQU #00 SWP #02 AND #01 EOR
+		MUL2 #40 SFT2 ;font-ptr LDA2 ADD2
 		;tmp/p STA2
 		;sys/zoom LDA #02 EQU ?&n-lg
 		( 8-tall: one DEO — two stacked tiles at Standard, one at Compact )

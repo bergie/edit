@@ -4,7 +4,7 @@
 	;s-tag-temp ;s-tag-temp str-len tag-set-str
 	#000c ;tag/cur STA2
 	tag-segment
-	SWP2 ;TAG-BUF LDA2 SUB2 #000a ;m-off tap-is
+	SWP2 #7200 SUB2 #000a ;m-off tap-is
 	#000d ;m-len tap-is
 	tap-done
 	BRK

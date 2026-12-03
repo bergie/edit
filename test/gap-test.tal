@@ -70,7 +70,7 @@
 
 	( capacity: a tiny arena rejects inserts when full )
 	gap-init
-	;GAP-BASE LDA2 #0008 ADD2 DUP2
+	#9000 #0008 ADD2 DUP2
 	;buf/end STA2
 	;buf/gap-e STA2
 	;s-eight #0008 gap-load #00 SWP #0001 ;g-load-8 tap-is

@@ -24,9 +24,9 @@
 	&oversize
 	#00ff ;tag/len STA2
 	&copy
-	;TAG-BUF LDA2 ;tmp/d LDA2 ;tmp/e LDA2 mem-cpy
+	#7200 ;tmp/d LDA2 ;tmp/e LDA2 mem-cpy
 	( NUL-terminate so stale tails beyond the new length never read )
-	#00 ;TAG-BUF LDA2 ;tag/len LDA2 ADD2 STA
+	#00 #7200 ;tag/len LDA2 ADD2 STA
 	;tag/len LDA2 ;tag/cur STA2
 	JMP2r
 
@@ -43,7 +43,7 @@
 	;tmp/e LDA2 #0000 EQU2 ?&done
 	( len += n, then copy n bytes at the old tail )
 	;tag/len LDA2 ;tmp/e LDA2 ADD2 ;tag/len STA2
-	;TAG-BUF LDA2 ;tag/len LDA2 ;tmp/e LDA2 SUB2 ADD2
+	#7200 ;tag/len LDA2 ;tmp/e LDA2 SUB2 ADD2
 	;tmp/d LDA2
 	;tmp/e LDA2
 	mem-cpy
@@ -59,13 +59,13 @@
 		( done when i == cur )
 		;tmp/e LDA2 ;tag/cur LDA2 EQU2 ?&shift-done
 		( mem[i] = mem[i-1], i = tmp/e, then i-1 )
-		;tmp/e LDA2 #0001 SUB2 ;TAG-BUF LDA2 ADD2 LDA
-		;tmp/e LDA2 ;TAG-BUF LDA2 ADD2
+		;tmp/e LDA2 #0001 SUB2 #7200 ADD2 LDA
+		;tmp/e LDA2 #7200 ADD2
 		STA
 		;tmp/e LDA2 #0001 SUB2 ;tmp/e STA2
 		!&shift
 	&shift-done
-	;tmp/g LDA ;TAG-BUF LDA2 ;tag/cur LDA2 ADD2 STA
+	;tmp/g LDA #7200 ;tag/cur LDA2 ADD2 STA
 	;tag/len LDA2 INC2 ;tag/len STA2
 	;tag/cur LDA2 INC2 ;tag/cur STA2
 	#01 JMP2r
@@ -77,12 +77,12 @@
 	( cur == 0 ? fail )
 	;tag/cur LDA2 #0000 EQU2 ?&fail
 	( n = utf8-back at the absolute cursor position )
-	;TAG-BUF LDA2 ;tag/cur LDA2 ADD2 ;TAG-BUF LDA2 utf8-back
+	#7200 ;tag/cur LDA2 ADD2 #7200 utf8-back
 	;tmp/g STA
 	( shift the tail left over the deleted bytes )
 	;tag/len LDA2 ;tag/cur LDA2 SUB2 NIP ;tmp/h STA
-	;TAG-BUF LDA2 ;tag/cur LDA2 ;tmp/g LDA #00 SWP SUB2 ADD2
-	;TAG-BUF LDA2 ;tag/cur LDA2 ADD2
+	#7200 ;tag/cur LDA2 ;tmp/g LDA #00 SWP SUB2 ADD2
+	#7200 ;tag/cur LDA2 ADD2
 	;tmp/h LDA #00 SWP
 	mem-cpy
 	( len -= n, cur -= n )
@@ -96,11 +96,11 @@
 @tag-del ( -- ok^ )
 	( cur == len ? fail )
 	;tag/cur LDA2 ;tag/len LDA2 EQU2 ?&fail
-	;TAG-BUF LDA2 ;tag/cur LDA2 ADD2 ;TAG-BUF LDA2 ;tag/len LDA2 ADD2 utf8-fwd
+	#7200 ;tag/cur LDA2 ADD2 #7200 ;tag/len LDA2 ADD2 utf8-fwd
 	;tmp/g STA
 	( shift the tail left over the deleted bytes )
 	;tag/len LDA2 ;tag/cur LDA2 SUB2 ;tmp/g LDA #00 SWP SUB2 NIP ;tmp/h STA
-	;TAG-BUF LDA2 ;tag/cur LDA2 ADD2
+	#7200 ;tag/cur LDA2 ADD2
 	DUP2 ;tmp/g LDA #00 SWP ADD2
 	;tmp/h LDA #00 SWP
 	mem-cpy
@@ -113,7 +113,7 @@
 ( -- : move tag/cur left / right by one codepoint. )
 @tag-left ( -- )
 	;tag/cur LDA2 #0000 EQU2 ?&ret
-	;TAG-BUF LDA2 ;tag/cur LDA2 ADD2 ;TAG-BUF LDA2 utf8-back
+	#7200 ;tag/cur LDA2 ADD2 #7200 utf8-back
 	#00 SWP
 	;tag/cur LDA2 SWP2 SUB2
 	;tag/cur STA2
@@ -121,7 +121,7 @@
 
 @tag-right ( -- )
 	;tag/cur LDA2 ;tag/len LDA2 EQU2 ?&ret
-	;TAG-BUF LDA2 ;tag/cur LDA2 ADD2 ;TAG-BUF LDA2 ;tag/len LDA2 ADD2 utf8-fwd
+	#7200 ;tag/cur LDA2 ADD2 #7200 ;tag/len LDA2 ADD2 utf8-fwd
 	#00 SWP
 	;tag/cur LDA2 ADD2
 	;tag/cur STA2
@@ -133,7 +133,7 @@
 @tag-summon-ex ( -- )
 	;tag/len LDA2 ;tag/cur STA2
 	( scan the whole bar for an existing colon )
-	;TAG-BUF LDA2 ;tmp/d STA2
+	#7200 ;tmp/d STA2
 	;tag/len LDA2 ;tmp/e STA2
 	&scan
 		;tmp/e LDA2 #0000 EQU2 ?&summon
@@ -151,33 +151,28 @@
 ( -- s* len* : the command segment around tag/cur, pipe-bounded. )
 @tag-segment ( -- s* len* )
 	;tag/cur LDA2 ;tmp/a STA2
+	( left: the byte after the last pipe before cur — a forward scan
+	  from 0; pipes move the bound past themselves, cur stops it )
 	#0000 ;tmp/b STA2
-	&scan-l
-		( left < cur ? check : done )
-		;tmp/b LDA2 ;tmp/a LDA2 LTH2 ?&check-l
-		!&left-done
-		&check-l
-			( pipe at left ? skip past it : advance )
-			;tmp/b LDA2 ;TAG-BUF LDA2 ADD2 LDA #7c EQU ?&pipe
+	&left
+		;tmp/b LDA2 ;tmp/a LDA2 LTH2 #00 EQU ?&have-l
+		;tmp/b LDA2 #7200 ADD2 LDA #7c EQU ?&past-pipe
+		;tmp/b LDA2 INC2 ;tmp/b STA2
+		!&left
+		&past-pipe
 			;tmp/b LDA2 INC2 ;tmp/b STA2
-			!&scan-l
-			&pipe
-				;tmp/b LDA2 INC2 ;tmp/b STA2
-				!&left-done
-	&left-done
+			!&have-l
+	&have-l
+	( right: the first pipe at/after cur, else the bar length )
 	;tmp/a LDA2 ;tmp/d STA2
-	&scan-r
-		( right < len ? check : done )
-		;tmp/d LDA2 ;tag/len LDA2 LTH2 ?&check-r
-		!&right-done
-		&check-r
-			( pipe at right ? stop here : advance )
-			;tmp/d LDA2 ;TAG-BUF LDA2 ADD2 LDA #7c EQU ?&right-done
-			;tmp/d LDA2 INC2 ;tmp/d STA2
-			!&scan-r
-	&right-done
+	&right
+		;tmp/d LDA2 ;tag/len LDA2 LTH2 #00 EQU ?&seg-done
+		;tmp/d LDA2 #7200 ADD2 LDA #7c EQU ?&seg-done
+		;tmp/d LDA2 INC2 ;tmp/d STA2
+		!&right
+	&seg-done
 	( return s = TAG-BUF + left, len = right - left )
-	;tmp/b LDA2 ;TAG-BUF LDA2 ADD2
+	;tmp/b LDA2 #7200 ADD2
 	;tmp/d LDA2 ;tmp/b LDA2 SUB2
 	JMP2r
 
@@ -189,7 +184,7 @@
 		( left == 0 ? done )
 		;tmp/b LDA2 #0000 EQU2 ?&back-done
 		( separator at left-1 ? done : left-- )
-		;tmp/b LDA2 #0001 SUB2 ;TAG-BUF LDA2 ADD2 LDA
+		;tmp/b LDA2 #0001 SUB2 #7200 ADD2 LDA
 		DUP #20 EQU SWP #7c EQU ORA ?&back-done
 		;tmp/b LDA2 #0001 SUB2 ;tmp/b STA2
 		!&back
@@ -201,13 +196,13 @@
 		!&fwd-done
 		&check-r
 			( separator at right ? stop : advance )
-			;tmp/d LDA2 ;TAG-BUF LDA2 ADD2 LDA
+			;tmp/d LDA2 #7200 ADD2 LDA
 			DUP #20 EQU SWP #7c EQU ORA ?&fwd-done
 			;tmp/d LDA2 INC2 ;tmp/d STA2
 			!&fwd
 	&fwd-done
 	( return s = TAG-BUF + left, len = right - left )
-	;tmp/b LDA2 ;TAG-BUF LDA2 ADD2
+	;tmp/b LDA2 #7200 ADD2
 	;tmp/d LDA2 ;tmp/b LDA2 SUB2
 	JMP2r
 

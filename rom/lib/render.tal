@@ -23,7 +23,7 @@
 @render-tag-bar ( -- )
 	( the tag bar draws at y = 0: the host status strip composites as a
 	  separate window above this one, docs/hig.md section 2.2 )
-	;TAG-BUF LDA2 ;tag/len LDA2 #0000 render-tag-y
+	#7200 ;tag/len LDA2 #0000 render-tag-y
 	;COLOR-INK LDA
 	;sys/w LDA2 #03 SFT2 NIP
 	;font-ptr LDA2 gfx-text-len
@@ -68,8 +68,8 @@
 		( the tag caret: p and base as addresses into the tag buffer —
 		  render-visual-col scans physical bytes, so a logical offset and
 		  a zero base would read the device page and drift )
-		;TAG-BUF LDA2 ;tag/cur LDA2 ADD2
-		;TAG-BUF LDA2
+		#7200 ;tag/cur LDA2 ADD2
+		#7200
 		render-visual-col
 		render-cell-w MUL2 ;tmp/f STA2
 		;tmp/f LDA2 render-tag-y ;COLOR-INK LDA gfx-cell
@@ -80,7 +80,7 @@
 		JMP2r
 		&tag-glyph
 			;font-ptr LDA2
-			;TAG-BUF LDA2 ;tag/cur LDA2 ADD2 LDA
+			#7200 ;tag/cur LDA2 ADD2 LDA
 			gfx-glyph-inv
 		JMP2r
 
@@ -94,8 +94,8 @@
 	( the caret's sub-row within its line, for the gutter's accent
 	  number: render-visual-col clobbers tmp/a-d, so it runs FIRST,
 	  before the walk state (tmp/c-d) is established )
-	gap-cur ;GAP-BASE LDA2 ADD2
-	;line/cur LDA2 lines-start ;GAP-BASE LDA2 ADD2
+	gap-cur #9000 ADD2
+	;line/cur LDA2 lines-start #9000 ADD2
 	render-visual-col
 	view-cols DIV2 NIP
 	;view/col STA

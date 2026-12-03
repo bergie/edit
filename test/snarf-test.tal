@@ -16,15 +16,15 @@
 
 	( write/read round-trip )
 	;s-hello #000b snarf-write #00 SWP #0001 ;sf-write-ok tap-is
-	;IO-BUF LDA2 #0400 snarf-read #000b ;sf-read-len tap-is
+	#7400 #0400 snarf-read #000b ;sf-read-len tap-is
 	( the bytes came back )
-	;IO-BUF LDA2 gap-peek #00 SWP #0068 ;sf-read-h tap-is
+	#7400 gap-peek #00 SWP #0068 ;sf-read-h tap-is
 	( a shorter write replaces the file: no stale tail )
 	;s-xy #0002 snarf-write #00 SWP #0001 ;sf-replace-ok tap-is
-	;IO-BUF LDA2 #0400 snarf-read #0002 ;sf-replace-len tap-is
+	#7400 #0400 snarf-read #0002 ;sf-replace-len tap-is
 	( the cap: a 5000-byte write clamps to 4096 )
-	;IO-BUF LDA2 #1388 snarf-write #00 SWP #0001 ;sf-cap-ok tap-is
-	;IO-BUF LDA2 #1000 snarf-read #1000 ;sf-cap-len tap-is
+	#7400 #1388 snarf-write #00 SWP #0001 ;sf-cap-ok tap-is
+	#7400 #1000 snarf-read #1000 ;sf-cap-len tap-is
 
 	( copy: the caret's line, newline excluded — view-follow needs the
 	  display geometry registers initialized like m-reset does )
@@ -33,7 +33,7 @@
 	gap-init ;s-body #0009 gap-load POP lines-rebuild
 	#0005 gap-goto #0002 ;line/cur STA2
 	act-snarf-copy
-	;IO-BUF LDA2 #0400 snarf-read #0005 ;sf-copy-len tap-is
+	#7400 #0400 snarf-read #0005 ;sf-copy-len tap-is
 	( cut: copy then delete the line with its newline )
 	act-snarf-cut
 	gap-len #00 SWP #0003 ;sf-cut-len tap-is
@@ -53,7 +53,7 @@
 	gap-len #00 SWP #0009 ;sf-paste-undo tap-is
 
 	( paste with no .snarf content: writing zero bytes empties it )
-	;IO-BUF LDA2 #0000 snarf-write POP
+	#7400 #0000 snarf-write POP
 	act-snarf-paste #0000 ;sf-paste-empty tap-is
 
 	tap-done

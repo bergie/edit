@@ -22,13 +22,13 @@
   the next mutation retries. )
 @journal-save ( -- )
 	;path-len LDA2 #0000 EQU2 ?&done
-	;JNL-BUF LDA2 ;tmp/a STA2
+	#7500 ;tmp/a STA2
 	( path <path>\n — the path clamps to 200 bytes so the staging stays
 	  inside the page with room for the two number lines )
 	;tmp/a LDA2 ;s-jnl-path #0005 mem-app ;tmp/a STA2
 	( the clamp: the copy count = min(path-len, 200) — the LTH keeps
 	  the stack's path-len when it is already under the cap )
-	;tmp/a LDA2 ;PATH-BUF LDA2 ;path-len LDA2
+	;tmp/a LDA2 #7300 ;path-len LDA2
 	DUP2 #00c8 LTH2 ?&have
 	POP2 #00c8
 	&have
@@ -37,17 +37,17 @@
 	;tmp/a LDA2 INC2 ;tmp/a STA2
 	( cursor <dec>\n )
 	;tmp/a LDA2 ;s-jnl-cur #0007 mem-app ;tmp/a STA2
-	;tmp/a LDA2 gap-cur ;JNL-BUF LDA2 #00f0 ADD2 mem-dec ;tmp/a STA2
+	;tmp/a LDA2 gap-cur #7500 #00f0 ADD2 mem-dec ;tmp/a STA2
 	#0a ;tmp/a LDA2 STA
 	;tmp/a LDA2 INC2 ;tmp/a STA2
 	( top <dec>\n )
 	;tmp/a LDA2 ;s-jnl-top #0004 mem-app ;tmp/a STA2
-	;tmp/a LDA2 ;view/top LDA2 ;JNL-BUF LDA2 #00f0 ADD2 mem-dec ;tmp/a STA2
+	;tmp/a LDA2 ;view/top LDA2 #7500 #00f0 ADD2 mem-dec ;tmp/a STA2
 	#0a ;tmp/a LDA2 STA
 	;tmp/a LDA2 INC2 ;tmp/a STA2
 	( the first write replaces: no append flag )
 	;s-jnl-name .File1/name DEO2
-	;tmp/a LDA2 ;JNL-BUF LDA2 SUB2 .File1/length DEO2
-	;JNL-BUF LDA2 .File1/write DEO2
+	;tmp/a LDA2 #7500 SUB2 .File1/length DEO2
+	#7500 .File1/write DEO2
 	&done
 	JMP2r

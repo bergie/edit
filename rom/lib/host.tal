@@ -57,7 +57,7 @@
 @file-save ( -- ok^ )
 	( no path ? fail )
 	;path-len LDA2 #0000 EQU2 ?&fail
-	;PATH-BUF LDA2 .File1/name DEO2
+	#7300 .File1/name DEO2
 	#0000 ;tmp/c STA2
 	&chunk
 		( chunk = min(0x200, len - off) )
@@ -72,14 +72,14 @@
 		&fill
 			;tmp/d LDA2 ;tmp/e LDA2 EQU2 ?&filled
 			;tmp/c LDA2 ;tmp/d LDA2 ADD2 gap-peek
-			;IO-BUF LDA2 ;tmp/d LDA2 ADD2 STA
+			#7400 ;tmp/d LDA2 ADD2 STA
 			;tmp/d LDA2 INC2 ;tmp/d STA2
 			!&fill
 		&filled
 		( the first write replaces the file; later chunks append )
 		;tmp/c LDA2 #0000 EQU2 #01 SWP SUB .File1/append DEO
 		;tmp/e LDA2 .File1/length DEO2
-		;IO-BUF LDA2 .File1/write DEO2
+		#7400 .File1/write DEO2
 		.File1/success DEI2 ;tmp/e LDA2 EQU2 #00 EQU ?&fail
 		;tmp/c LDA2 ;tmp/e LDA2 ADD2 ;tmp/c STA2
 		!&chunk
@@ -94,7 +94,7 @@
   textarea/<put-file> pattern — then gs advances by the byte count.
   Files larger than the arena truncate at the capacity. )
 @file-load ( -> )
-	;PATH-BUF LDA2 .File1/name DEO2
+	#7300 .File1/name DEO2
 	;buf/gap-e LDA2 ;buf/gap-s LDA2 SUB2 .File1/length DEO2
 	;buf/gap-s LDA2 .File1/read DEO2
 	.File1/success DEI2 ;buf/gap-s LDA2 ADD2 ;buf/gap-s STA2
@@ -103,11 +103,11 @@
 ( -- ok^ : does PATH-BUF name a $VISUAL temp file, spec §7.1.2?
   /tmp/, /var/tmp/, /dev/shm/ prefixes or a COMMIT_EDITMSG suffix. )
 @path-is-temp ( -- ok^ )
-	;PATH-BUF LDA2 ;s-tmp1 #0005 pfx-eq ?&yes
-	;PATH-BUF LDA2 ;s-tmp2 #0009 pfx-eq ?&yes
-	;PATH-BUF LDA2 ;s-tmp3 #0009 pfx-eq ?&yes
+	#7300 ;s-tmp1 #0005 pfx-eq ?&yes
+	#7300 ;s-tmp2 #0009 pfx-eq ?&yes
+	#7300 ;s-tmp3 #0009 pfx-eq ?&yes
 	;path-len LDA2 #000e LTH2 ?&no
-	;PATH-BUF LDA2 ;path-len LDA2 ADD2 #000e SUB2
+	#7300 ;path-len LDA2 ADD2 #000e SUB2
 	;s-commit #000e pfx-eq
 	JMP2r
 	&yes

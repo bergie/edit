@@ -20,7 +20,7 @@
 	tag-bs
 	#00 SWP #0001 ;m-bs1-ok tap-is
 	;tag/len LDA2 #0003 ;m-bs1-len tap-is
-	;TAG-BUF LDA2 ;s-x-ae #0003 mem-eq
+	#7200 ;s-x-ae #0003 mem-eq
 	#00 SWP #0001 ;m-bs1-eq tap-is
 	tag-bs
 	POP
@@ -37,7 +37,7 @@
 	tag-del
 	POP
 	;tag/len LDA2 #0003 ;m-del1-len tap-is
-	;TAG-BUF LDA2 ;s-ae-y #0003 mem-eq
+	#7200 ;s-ae-y #0003 mem-eq
 	#00 SWP #0001 ;m-del1-eq tap-is
 	tag-del
 	POP
@@ -62,12 +62,12 @@
 	( cursor inside "Abort" at position 12 )
 	#000c ;tag/cur STA2
 	tag-segment
-	SWP2 ;TAG-BUF LDA2 SUB2 #000a ;m-seg-off tap-is
+	SWP2 #7200 SUB2 #000a ;m-seg-off tap-is
 	#0007 ;m-seg-len tap-is
 
 	( the token under the cursor )
 	tag-word
-	SWP2 ;TAG-BUF LDA2 SUB2 #000b ;m-w-off tap-is
+	SWP2 #7200 SUB2 #000b ;m-w-off tap-is
 	#0005 ;m-w-len tap-is
 
 	( status text set and cleared )

@@ -23,13 +23,13 @@
 @plumb-probe ( -- )
 	;plumb #0001 ADD2 LDA2 .File1/name DEO2
 	#0040 .File1/length DEO2
-	;IO-BUF LDA2 .File1/stat DEO2
+	#7400 .File1/stat DEO2
 	( the wiki detail-char table: a missing file's stat fills the
 	  buffer with ! — any other first byte says the sink is there.
 	  On bare uxn a failed stat keeps the stale zero content, which
 	  also reads present; the write-failure re-check then catches
 	  the real absence on the first dispatch )
-	;IO-BUF LDA2 LDA #21 EQU #00 EQU
+	#7400 LDA #21 EQU #00 EQU
 	#00 SWP ;plumb STA
 	JMP2r
 
@@ -87,7 +87,7 @@
 @plumb-build ( -- ok^ )
 	( absent sink: toast and continue standalone — nothing queues )
 	;plumb LDA #00 EQU ?&absent
-	;IO-BUF LDA2 ;plumb #0014 ADD2 STA2
+	#7400 ;plumb #0014 ADD2 STA2
 	( to: )
 	;s-pmb-hdr plumb-app
 	;plumb #001c ADD2 plumb-app
@@ -95,7 +95,7 @@
 	( path: the open file's path, - when unnamed; clamped to 200 )
 	;s-pmb-hdr #0005 ADD2 plumb-app
 	;path-len LDA2 #0000 EQU2 ?&dash
-		;plumb #0014 ADD2 LDA2 ;PATH-BUF LDA2 ;path-len LDA2
+		;plumb #0014 ADD2 LDA2 #7300 ;path-len LDA2
 		DUP2 #00c8 LTH2 ?&phave
 		POP2 #00c8
 		&phave
@@ -117,7 +117,7 @@
 	( the blank line between the header and the body )
 	;s-pmb-hdr #001b ADD2 plumb-app
 	( the body: cap = 511 minus the staged header )
-	;plumb #0014 ADD2 LDA2 ;IO-BUF LDA2 SUB2 #01ff SWP2 SUB2 ;tmp/f STA2
+	;plumb #0014 ADD2 LDA2 #7400 SUB2 #01ff SWP2 SUB2 ;tmp/f STA2
 	;plumb #0011 ADD2 LDA2 ;plumb #000f ADD2 LDA2 SUB2
 	;tmp/f LDA2 LTH2 ?&bhave
 		( span exceeds the cap: tt = tf + cap )
@@ -126,8 +126,8 @@
 	;plumb #000f ADD2 LDA2 ;plumb #0011 ADD2 LDA2 plumb-app-off
 	( one write: success must equal the staged length )
 	;plumb #0001 ADD2 LDA2 .File1/name DEO2
-	;plumb #0014 ADD2 LDA2 ;IO-BUF LDA2 SUB2 .File1/length DEO2
-	;IO-BUF LDA2 .File1/write DEO2
+	;plumb #0014 ADD2 LDA2 #7400 SUB2 .File1/length DEO2
+	#7400 .File1/write DEO2
 	.File1/success DEI2 .File1/length DEI2 EQU2 ?&sent
 	( write failed: the sink vanished — re-check on failure,
 	  app.md section 7.5 )

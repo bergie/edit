@@ -38,7 +38,7 @@
 		&head-ok
 		&fill
 			;undo/head LDA2 #0800 EQU2 ?&fill-done
-			#00 ;UNDO-RING LDA2 ;undo/head LDA2 ADD2 STA
+			#00 #6200 ;undo/head LDA2 ADD2 STA
 			;undo/head LDA2 INC2 ;undo/head STA2
 			!&fill
 		&fill-done
@@ -57,7 +57,7 @@
 		!&coll
 	&coll-done
 	( write the record at r0 = RING + head )
-	;UNDO-RING LDA2 ;undo/head LDA2 ADD2 ;rec/start STA2
+	#6200 ;undo/head LDA2 ADD2 ;rec/start STA2
 	;rec/type LDA ;rec/start LDA2 STA
 	;rec/off LDA2 ;rec/start LDA2 INC2 STA2
 	;rec/len LDA2 ;rec/start LDA2 #0003 ADD2 STA2
@@ -100,12 +100,12 @@
 	( extend: the new bytes overwrite the old trailing frame and continue )
 	;rec/len LDA2 STH2
 	;tmp/f LDA2 ;rec/len STA2
-	;UNDO-RING LDA2 ;undo/head LDA2 #0002 SUB2 ADD2 ;tmp/a LDA2 undo-copy-payload
+	#6200 ;undo/head LDA2 #0002 SUB2 ADD2 ;tmp/a LDA2 undo-copy-payload
 	STH2r ;tmp/f LDA2 ADD2 ;rec/len STA2
 	( trailing frame at RING + head + n - 2 )
-	;rec/len LDA2 ;UNDO-RING LDA2 ;undo/head LDA2 ;tmp/f LDA2 ADD2 #0002 SUB2 ADD2 STA2
+	;rec/len LDA2 #6200 ;undo/head LDA2 ;tmp/f LDA2 ADD2 #0002 SUB2 ADD2 STA2
 	( leading len frame at RING + rec/start + 3 )
-	;rec/len LDA2 ;UNDO-RING LDA2 ;rec/start LDA2 #0003 ADD2 ADD2 STA2
+	;rec/len LDA2 #6200 ;rec/start LDA2 #0003 ADD2 ADD2 STA2
 	( head += n )
 	;undo/head LDA2 ;tmp/f LDA2 ADD2 ;undo/head STA2
 	#01 JMP2r
@@ -130,12 +130,12 @@
 	( skip wrap fillers backward; prev == 0 means all filler )
 	&skip
 		;tmp/d LDA2 #0000 EQU2 ?&fail
-		;UNDO-RING LDA2 ;tmp/d LDA2 #0001 SUB2 ADD2 LDA ?&skip-done
+		#6200 ;tmp/d LDA2 #0001 SUB2 ADD2 LDA ?&skip-done
 		;tmp/d LDA2 #0001 SUB2 ;tmp/d STA2
 		!&skip
 	&skip-done
 	( trailing length frame at [prev-2, prev) )
-	;UNDO-RING LDA2 ;tmp/d LDA2 #0002 SUB2 ADD2 LDA2
+	#6200 ;tmp/d LDA2 #0002 SUB2 ADD2 LDA2
 	( len must be below 0x100 so the low frame byte is nonzero )
 	DUP2 #0100 LTH2 ?&len-ok
 	POP2
@@ -146,17 +146,17 @@
 	DUP2 #0000 LTH2 ?&start-corrupt
 	;rec/start STA2
 	( type must be INS or DEL )
-	;UNDO-RING LDA2 ;rec/start LDA2 ADD2 LDA
+	#6200 ;rec/start LDA2 ADD2 LDA
 	DUP #01 EQU SWP #02 EQU ORA ?&type-ok
 	!&reset
 	&type-ok
-	;UNDO-RING LDA2 ;rec/start LDA2 ADD2 LDA ;rec/type STA
+	#6200 ;rec/start LDA2 ADD2 LDA ;rec/type STA
 	( off = mem[RING + start + 1] )
-	;UNDO-RING LDA2 ;rec/start LDA2 INC2 ADD2 LDA2 ;rec/off STA2
+	#6200 ;rec/start LDA2 INC2 ADD2 LDA2 ;rec/off STA2
 	( len = mem[RING + start + 3] )
-	;UNDO-RING LDA2 ;rec/start LDA2 INC2 INC2 INC2 ADD2 LDA2 ;rec/len STA2
+	#6200 ;rec/start LDA2 INC2 INC2 INC2 ADD2 LDA2 ;rec/len STA2
 	( src = RING + start + 5 )
-	;UNDO-RING LDA2 ;rec/start LDA2 #0005 ADD2 ADD2 ;rec/src STA2
+	#6200 ;rec/start LDA2 #0005 ADD2 ADD2 ;rec/src STA2
 	#01 JMP2r
 	&start-corrupt
 	POP2
@@ -171,12 +171,12 @@
 
 ( -- : advance the tail past the record (or filler) it sits on. )
 @undo-advance-tail ( -- )
-	;UNDO-RING LDA2 ;undo/tail LDA2 ADD2 LDA ?&real
+	#6200 ;undo/tail LDA2 ADD2 LDA ?&real
 	#0000 ;undo/tail STA2
 	!&ret
 	&real
 	( size = 7 + len )
-	;UNDO-RING LDA2 ;undo/tail LDA2 ADD2 INC2 INC2 INC2 LDA2
+	#6200 ;undo/tail LDA2 ADD2 INC2 INC2 INC2 LDA2
 	#0007 ADD2 ;undo/tail LDA2 ADD2
 	DUP2 #0800 EQU2 ?&norm
 	;undo/tail STA2

@@ -1,0 +1,104 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( open.tal — inbound open requests, app.md section 7.6 / SPEC section
+  7.4: the host writes a flat `key: value` request into `open` in the
+  ROM's working root, atomically; the ROM consumes it at the boot
+  finalize, applies the keys the editor understands, and deletes the
+  file. Unknown keys (page, mode) and malformed lines skip silently —
+  normal launch. The path replaces the argv path when named; the
+  cursor/line/col values land in the same lnk/* registers the argv
+  deep links use, so link-apply stays the one handler. The cursor's
+  `end` value parks at fffe, which link-apply clamps to the append
+  position. Values are decimal per jnl-num. Scratch: tmp/d, tmp/h,
+  tmp/j — the jnl-pfx/jnl-num helpers own tmp/b..tmp/f, so the walk
+  cursor must stay out of those.
+
+  Wake note: this poll is boot-time only; hosts without the
+  file-change wake (launcher.md section 3.3) are the common case, and
+  the consume-on-wake pass (section 7.4) lands with the console
+  decoder slice, which owns the wake byte. The walk bounds itself by
+  NUL, so a wake re-use must clear IO-BUF (or bound by the read
+  success) before polling again — stale plumb staging otherwise
+  leaks into the parse. )
+
+( the key strings share one block with offset addressing — open +0
+  (5), path: +5 (7), cursor: +12 (9), line: +21 (7), col: +28 (6),
+  end +34 (4) )
+@s-op "open 00 "path: 20 00 "cursor: 20 00 "line: 20 00 "col: 20 00 "end 00
+
+( -- : read and apply the host's open file, then delete it. The
+  read's success gates everything: zero on a missing file means
+  normal launch, no delete. )
+@open-poll ( -- )
+	;s-op .File1/name DEO2
+	#0200 .File1/length DEO2
+	#7400 .File1/read DEO2
+	.File1/success DEI2 #0000 EQU2 ?&done
+	#7400 ;tmp/j STA2
+	( the walk: NUL ends, LF steps past, otherwise the key tests in
+	  jnl-pfx's drain-and-test shape. The byte drains to tmp/h first
+	  so every branch starts with a clean stack. )
+	&walk
+		;tmp/j LDA2 LDA ;tmp/h STA
+		;tmp/h LDA #00 EQU ?&done
+		;tmp/h LDA #0a EQU ?&skip
+		( path: <value> — the open path replaces the argv path )
+		;tmp/j LDA2 ;s-op #0005 ADD2 #06 jnl-pfx ?&do-path
+		( cursor: <dec|end> — the value starts after the 8-byte prefix )
+		;tmp/j LDA2 ;s-op #000c ADD2 #08 jnl-pfx #00 EQU ?&do-line
+		;tmp/j LDA2 #0008 ADD2 LDA #65 EQU ?&cend
+		;tmp/j LDA2 #0008 ADD2 jnl-num
+		;lnk/cur STA2
+		POP2
+		!&val-done
+		&cend
+			#fffe ;lnk/cur STA2
+			!&val-done
+	&do-line
+		( line: <dec> )
+		;tmp/j LDA2 ;s-op #0015 ADD2 #06 jnl-pfx #00 EQU ?&do-col
+		;tmp/j LDA2 #0006 ADD2 jnl-num
+		;lnk/line STA2
+		POP2
+		!&val-done
+	&do-col
+		( col: <dec> — page/mode/unknown keys fall through here )
+		;tmp/j LDA2 ;s-op #001c ADD2 #05 jnl-pfx #00 EQU ?&skip
+		;tmp/j LDA2 #0005 ADD2 jnl-num
+		;lnk/col STA2
+		POP2
+		!&val-done
+	&val-done
+		( a consumed value or a whole line ends here: step past the
+		  line end and walk on — the NUL case walks once more into the
+		  zero tail, where the walk's done test catches it )
+		;tmp/j LDA2 INC2 ;tmp/j STA2
+		!&walk
+	&skip
+		( no key matched: advance first, then the tests — NUL ends the
+		  request, LF returns to the walk for the next line )
+		;tmp/j LDA2 LDA ;tmp/h STA
+		;tmp/j LDA2 INC2 ;tmp/j STA2
+		;tmp/h LDA #00 EQU ?&done
+		;tmp/h LDA #0a EQU ?&walk
+		!&skip
+	&do-path
+		( copy the value into PATH-BUF, counting to the line end;
+		  the copy advances tmp/j past the value so the exit sees LF )
+		#0000 ;tmp/d STA2
+		&pcp
+			;tmp/j LDA2 #0006 ADD2 LDA
+			DUP #0a EQU ?&pdone
+			DUP #00 EQU ?&pdone
+			#7300 ;tmp/d LDA2 ADD2 STA
+			;tmp/d LDA2 INC2 ;tmp/d STA2
+			;tmp/j LDA2 INC2 ;tmp/j STA2
+			!&pcp
+		&pdone
+			POP
+			;tmp/d LDA2 ;path-len STA2
+			!&val-done
+	&done
+		( consume = delete; harmless when the file never existed )
+		;s-op .File1/name DEO2
+		#01 .File1/delete DEO
+		JMP2r

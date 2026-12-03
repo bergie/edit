@@ -24,7 +24,7 @@
 			( stop indexing after 1024 entries )
 			#0400 ;line/cnt LDA2 GTH2 #00 EQU ?&next
 			( entry addr = LINE-IDX + cnt*2, value = p )
-			;tmp/b LDA2 ;line/cnt LDA2 #10 SFT2 ;LINE-IDX LDA2 ADD2 STA2
+			;tmp/b LDA2 ;line/cnt LDA2 #10 SFT2 #6a00 ADD2 STA2
 			;line/cnt LDA2 INC2 ;line/cnt STA2
 			!&next
 		&next
@@ -52,7 +52,7 @@
 	;line/cnt LDA2 #0001 SUB2 ;tmp/b STA2
 	&e-ok
 	( entry read: p = line-idx entry + 1 )
-	;tmp/b LDA2 #10 SFT2 ;LINE-IDX LDA2 ADD2 LDA2 INC2
+	;tmp/b LDA2 #10 SFT2 #6a00 ADD2 LDA2 INC2
 	JMP2r
 
 ( L* -- p* : offset one past the last byte of the 1-based line L; the
@@ -62,7 +62,7 @@
 	( L > cnt ? end of buffer : entry L-1 )
 	;tmp/a LDA2 ;line/cnt LDA2 GTH2 ?&last
 	( entry addr = LINE-IDX + (L-1)*2 )
-	;tmp/a LDA2 #0001 SUB2 #10 SFT2 ;LINE-IDX LDA2 ADD2 LDA2
+	;tmp/a LDA2 #0001 SUB2 #10 SFT2 #6a00 ADD2 LDA2
 	JMP2r
 	&last
 	gap-len
@@ -116,7 +116,7 @@
 		!&done
 		&entry
 			( p > entry ? advance : done )
-			;tmp/b LDA2 #10 SFT2 ;LINE-IDX LDA2 ADD2 LDA2
+			;tmp/b LDA2 #10 SFT2 #6a00 ADD2 LDA2
 			;tmp/e LDA2 LTH2 ?&advance
 			!&done
 			&advance

@@ -163,7 +163,7 @@
 		&fill
 			;tmp/b LDA2 ;tmp/j LDA2 EQU2 ?&filled
 			;tmp/c LDA2 ;tmp/b LDA2 ADD2 gap-peek
-			;IO-BUF LDA2 ;tmp/b LDA2 ADD2 STA
+			#7400 ;tmp/b LDA2 ADD2 STA
 			;tmp/b LDA2 INC2 ;tmp/b STA2
 			!&fill
 		&filled
@@ -171,7 +171,7 @@
 		;tmp/c LDA2 ;tmp/d LDA2 EQU2 #01 SWP SUB .File1/append DEO
 		;s-snarf .File1/name DEO2
 		;tmp/j LDA2 .File1/length DEO2
-		;IO-BUF LDA2 .File1/write DEO2
+		#7400 .File1/write DEO2
 		.File1/success DEI2 ;tmp/j LDA2 EQU2 #00 EQU ?&fail
 		;tmp/c LDA2 ;tmp/j LDA2 ADD2 ;tmp/c STA2
 		!&slice
