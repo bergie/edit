@@ -11,7 +11,7 @@
 
 |0100
 	tap-init
-	#001d tap-plan
+	#002d tap-plan
 
 	( ESC clears focus/mode/count from anywhere )
 	m-reset #01 ;edit/focus STA #01 ;edit/mode STA
@@ -80,6 +80,82 @@
 	m-reset #69 modal-key #0d modal-key lines-rebuild
 		;line/cnt LDA2 #0003 ;mo-cr-cnt tap-is
 
+	( the : ex line, rule 7 — the summon appends ` :` when the bar
+  has no colon, parks the cursor at the end, hands focus to the bar )
+	m-reset tag-init
+	#00 .System/state DEO
+	#3a #00 normal-key
+	;edit/focus LDA #00 SWP #0001 ;ex-focus tap-is
+	;edit/mode LDA #00 SWP #0001 ;ex-mode tap-is
+	;tag/len LDA2 #0002 ;ex-sum-len tap-is
+	;TAG-BUF LDA2 ;s-ex-sc #0002 mem-eq
+	#00 SWP #0001 ;ex-sum-txt tap-is
+	;tag/cur LDA2 ;tag/len LDA2 ;ex-sum-cur tap-is
+	( a second summon adds no second colon )
+	#3a #00 normal-key
+	;tag/len LDA2 #0002 ;ex-sum2-len tap-is
+
+	( :q exits clean — state 0x80, back to body Normal )
+	m-reset tag-init #00 ;edit/dirty STA
+	#00 .System/state DEO
+	#3a modal-key
+	#71 modal-key
+	#0d modal-key
+	.System/state DEI #80 EQU #00 SWP #0001 ;ex-q-state tap-is
+	;edit/focus LDA #00 SWP #0000 ;ex-q-focus tap-is
+
+	( :q with unsaved edits refuses with the status line )
+	m-reset tag-init
+	#41 gap-ins POP
+	#00 .System/state DEO
+	#3a modal-key
+	#71 modal-key
+	#0d modal-key
+	.System/state DEI #00 EQU #00 SWP #0001 ;ex-qd-state tap-is
+	;status ;s-unsaved ;s-unsaved str-len mem-eq
+	#00 SWP #0001 ;ex-qd-status tap-is
+
+	( :q! aborts even when unsaved — exit status 1 )
+	m-reset tag-init
+	#41 gap-ins POP
+	#00 .System/state DEO
+	#3a modal-key
+	#71 modal-key
+	#21 modal-key
+	#0d modal-key
+	.System/state DEI #01 EQU #00 SWP #0001 ;ex-qb-state tap-is
+
+	( :w with no path shows the file status and stays alive )
+	m-reset tag-init #00 ;edit/dirty STA
+	#00 .System/state DEO
+	#3a modal-key
+	#77 modal-key
+	#0d modal-key
+	.System/state DEI #00 EQU #00 SWP #0001 ;ex-w-state tap-is
+	;status ;s-no-file ;s-no-file str-len mem-eq
+	#00 SWP #0001 ;ex-w-status tap-is
+
+	( :wq saves the real file and exits clean, spec §8 )
+	m-reset tag-init
+	;s-f-ex ;s-f-ex str-len set-path
+	#41 gap-ins POP
+	#00 .System/state DEO
+	#3a modal-key
+	#77 modal-key
+	#71 modal-key
+	#0d modal-key
+	.System/state DEI #80 EQU #00 SWP #0001 ;ex-wq-state tap-is
+
+	( bare w / q tokens (the `: wq` style) reach the same verbs )
+	m-reset tag-init
+	;s-ex-w ;s-ex-w str-len tag-set-str
+	#00 .System/state DEO
+	tag-word tag-command
+	.System/state DEI #00 EQU #00 SWP #0001 ;ex-bw-state tap-is
+	;s-ex-q ;s-ex-q str-len tag-set-str
+	tag-word tag-command
+	.System/state DEI #80 EQU #00 SWP #0001 ;ex-bq-state tap-is
+
 	tap-done
 BRK
 
@@ -94,6 +170,26 @@ BRK
 	JMP2r
 
 @s-buf "h c3 a4 0a "x "y 0a
+@s-ex-sc " 20 ": 00
+@s-f-ex "tmp/ex.tmp 00
+@s-ex-w "w 00
+@s-ex-q "q 00
+@ex-focus "ex-focus 00
+@ex-mode "ex-mode 00
+@ex-sum-len "ex-sum-len 00
+@ex-sum-txt "ex-sum-txt 00
+@ex-sum-cur "ex-sum-cur 00
+@ex-sum2-len "ex-sum2-len 00
+@ex-q-state "ex-q-state 00
+@ex-q-focus "ex-q-focus 00
+@ex-qd-state "ex-qd-state 00
+@ex-qd-status "ex-qd-status 00
+@ex-qb-state "ex-qb-state 00
+@ex-w-state "ex-w-state 00
+@ex-w-status "ex-w-status 00
+@ex-wq-state "ex-wq-state 00
+@ex-bw-state "ex-bw-state 00
+@ex-bq-state "ex-bq-state 00
 @s-lines "l1 0a "l2 0a "l3 0a "l4 0a "l5 0a "l6 0a "l7 0a "l8 0a "l9 0a "l10 0a "l11 0a "l12 0a "l13 0a "l14 0a "l15 0a "l16 0a
 @mo-esc-mode "esc-mode 00
 @mo-esc-focus "esc-focus 00
@@ -138,11 +234,11 @@ BRK
 ~../vendor/tap/tap.tal
 ~../rom/lib/normal.tal
 ~../rom/lib/host.tal
+~../rom/vars.tal
+~../rom/lib/font-atlas.tal
 ~../vendor/volvelle-lib/theme.tal
 ~../rom/lib/layout.tal
 ~../rom/lib/wrap.tal
-~../rom/vars.tal
-~../rom/lib/font-atlas.tal
 ~../rom/lib/markdown.tal
 ~../rom/lib/pointer.tal
 ~../rom/lib/wrapmove.tal
@@ -150,3 +246,18 @@ BRK
 ~../rom/lib/plumb.tal
 ~../rom/lib/plumb-scan.tal
 ~../rom/lib/plumb-word.tal
+
+( s* len* -- : copy s into PATH-BUF and set path-len. )
+@set-path ( s* len* -- )
+	;tmp/e STA2
+	;tmp/d STA2
+	#0000 ;tmp/f STA2
+	&cp
+		;tmp/f LDA2 ;tmp/e LDA2 EQU2 ?&done
+		;tmp/d LDA2 ;tmp/f LDA2 ADD2 LDA
+		;PATH-BUF LDA2 ;tmp/f LDA2 ADD2 STA
+		;tmp/f LDA2 INC2 ;tmp/f STA2
+		!&cp
+	&done
+	;tmp/e LDA2 ;path-len STA2
+	JMP2r

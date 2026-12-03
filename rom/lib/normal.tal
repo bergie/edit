@@ -44,8 +44,16 @@
 	DUP #58 EQU ?&n-X
 	DUP #78 EQU ?&n-x
 	DUP #75 EQU ?&n-u
+	DUP #3a EQU ?&n-colon
 	&n-v POP visual-enter JMP2r
 	&n-V POP visual-line-enter JMP2r
+	&n-colon
+		POP
+		tag-summon-ex
+		#01 ;edit/focus STA
+		#01 ;edit/mode STA
+		#02 ;edit/dirty LDA ORA ;edit/dirty STA
+		JMP2r
 	( unmapped Normal keys fall through )
 	POP
 	JMP2r

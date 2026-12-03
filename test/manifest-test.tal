@@ -59,13 +59,13 @@ BRK
 ~../vendor/tap/tap.tal
 ~../rom/lib/normal.tal
 ~../rom/lib/host.tal
-~../rom/lib/layout.tal
-~../rom/lib/wrap.tal
 ~../rom/lib/appicon.tal
 ~../vendor/volvelle-lib/manifest.tal
 ~../rom/vars.tal
-~../vendor/volvelle-lib/theme.tal
 ~../rom/lib/font-atlas.tal
+~../vendor/volvelle-lib/theme.tal
+~../rom/lib/layout.tal
+~../rom/lib/wrap.tal
 ~../rom/lib/markdown.tal
 ~../rom/lib/pointer.tal
 ~../rom/lib/wrapmove.tal

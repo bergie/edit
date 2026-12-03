@@ -115,8 +115,37 @@
 	&no
 	#00 JMP2r
 
-( s* len* -- : execute the Acme tag command segment. )
+( s* len* -- : execute the Acme tag command segment. The ex line
+  (§6.3 rule 7) shares this dispatcher: lowercase [:]w [:]wq [:]q [:]q!
+  tokens, colon stripped, Acme verbs stay capitalized. )
 @tag-command ( s* len* -- )
+	;tmp/e STA2
+	;tmp/b STA2
+	;tmp/e LDA2 #0000 EQU2 ?&verbs
+	;tmp/b LDA2 LDA #3a EQU #00 EQU ?&verbs
+	;tmp/b LDA2 INC2 ;tmp/b STA2
+	;tmp/e LDA2 #0001 SUB2 ;tmp/e STA2
+	( only one- and two-byte verbs are ex )
+	;tmp/e LDA2 #0001 SUB2 DUP2 #0001 GTH2 SWP2 POP2 ?&verbs
+	;tmp/b LDA2 LDA DUP #77 EQU ?&exw
+	#71 EQU ?&exq
+	!&verbs
+	&exw
+		POP
+		( w saves; wq saves then exits clean )
+		;tmp/e LDA2 #0001 EQU2 ?act-put
+		;tmp/e LDA2 #0002 EQU2 #00 EQU ?&verbs
+		;tmp/b LDA2 INC2 LDA #71 EQU #00 EQU ?&verbs
+		act-put
+		!act-exit
+	&exq
+		( q exits clean, refusing when unsaved; q! aborts )
+		;tmp/e LDA2 #0001 EQU2 ?act-exit
+		;tmp/e LDA2 #0002 EQU2 #00 EQU ?&verbs
+		;tmp/b LDA2 INC2 LDA #21 EQU #00 EQU ?&verbs
+		!act-abort
+	&verbs
+	;tmp/b LDA2 ;tmp/e LDA2
 	;s-cmd-undo cmd-is ?act-undo
 	;s-cmd-put cmd-is ?act-put
 	;s-cmd-abort cmd-is ?act-abort

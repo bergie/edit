@@ -127,6 +127,27 @@
 	;tag/cur STA2
 	&ret JMP2r
 
+( -- : summon the ex line, rule 7 — park the cursor at the end,
+  append ` :` when the bar has no colon yet. tag-ins advances the
+  cursor, so the summons lands with the cursor parked after it. )
+@tag-summon-ex ( -- )
+	;tag/len LDA2 ;tag/cur STA2
+	( scan the whole bar for an existing colon )
+	;TAG-BUF LDA2 ;tmp/d STA2
+	;tag/len LDA2 ;tmp/e STA2
+	&scan
+		;tmp/e LDA2 #0000 EQU2 ?&summon
+		;tmp/d LDA2 LDA #3a EQU #00 EQU ?&adv
+			JMP2r
+		&adv
+		;tmp/d LDA2 INC2 ;tmp/d STA2
+		;tmp/e LDA2 #0001 SUB2 ;tmp/e STA2
+		!&scan
+	&summon
+		#20 tag-ins POP
+		#3a tag-ins POP
+		JMP2r
+
 ( -- s* len* : the command segment around tag/cur, pipe-bounded. )
 @tag-segment ( -- s* len* )
 	;tag/cur LDA2 ;tmp/a STA2
