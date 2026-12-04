@@ -38,7 +38,9 @@
 		#02 ;edit/dirty LDA ORA ;edit/dirty STA
 		JMP2r
 		&t-enter POP tag-word tag-command
-			( priority 2: execute the segment, then back to body Normal )
+			( priority 2: execute the segment, lift an ex command back
+			  out of the bar, then back to body Normal )
+			tag-drop-ex
 			#00 ;edit/focus STA
 			#00 ;edit/mode STA
 			#02 ;edit/dirty LDA ORA ;edit/dirty STA
@@ -64,3 +66,36 @@
 		!modal-touch
 		&i-del POP gap-log-del POP
 		!modal-touch
+
+( -- : the executed ex command lifts out of the bar — a `:`-leading
+  segment plus the summon's space — restoring the bare path so the
+  next `:` starts clean; Acme verbs (no colon) stay put. A refused
+  command keeps its status toast while the stale text clears. )
+@tag-drop-ex ( -- )
+	tag-word
+	( empty or not ex ? the bar keeps its text )
+	DUP2 #0000 EQU2 ?&keep
+	OVR2 LDA #3a EQU #00 EQU ?&keep
+	( left = s - TAG-BUF, right = s + len - TAG-BUF )
+	;tmp/n STA2
+	#7200 SUB2 ;tmp/a STA2
+	;tmp/a LDA2 ;tmp/n LDA2 ADD2 ;tmp/b STA2
+	( the summon's space joins the drop when it backs the segment )
+	;tmp/a LDA2 #0000 EQU2 ?&drop
+	;tmp/a LDA2 #0001 SUB2 #7200 ADD2 LDA #20 EQU #00 EQU ?&drop
+	;tmp/a LDA2 #0001 SUB2 ;tmp/a STA2
+	&drop
+	( the tail shifts left over [left, right) )
+	;tag/len LDA2 ;tmp/b LDA2 SUB2 ;tmp/c STA2
+	#7200 ;tmp/a LDA2 ADD2
+	#7200 ;tmp/b LDA2 ADD2
+	;tmp/c LDA2
+	mem-cpy
+	( len -= right-left, the cursor parks at the path's end )
+	;tag/len LDA2 ;tmp/b LDA2 ;tmp/a LDA2 SUB2 SUB2 ;tag/len STA2
+	;tmp/a LDA2 ;tag/cur STA2
+	JMP2r
+	&keep
+		POP2
+		POP2
+	JMP2r
