@@ -84,8 +84,11 @@
 		POP
 		!&draw
 	&plain
+		( the ink cells reset to the default attribute and DRAW —
+		  falling into &reverse painted every plain cell inverted )
 		POP
 		#00 ;tmp/q STA
+		!&draw
 	&reverse
 		#01 ;tmp/q STA
 	&draw

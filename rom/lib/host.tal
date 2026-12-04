@@ -125,8 +125,10 @@
 	;tmp/b LDA2 LDA #3a EQU #00 EQU ?&verbs
 	;tmp/b LDA2 INC2 ;tmp/b STA2
 	;tmp/e LDA2 #0001 SUB2 ;tmp/e STA2
-	( only one- and two-byte verbs are ex )
-	;tmp/e LDA2 #0001 SUB2 DUP2 #0001 GTH2 SWP2 POP2 ?&verbs
+	( only one- and two-byte verbs are ex — GTH2 answers one byte,
+	  so the DUP2/SWP2/POP2 dance here ran SWP2 on an odd stack and
+	  the comparison read garbage; the plain short compare suffices )
+	;tmp/e LDA2 #0001 SUB2 #0001 GTH2 ?&verbs
 	;tmp/b LDA2 LDA DUP #77 EQU ?&exw
 	#71 EQU ?&exq
 	!&verbs

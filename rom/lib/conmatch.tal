@@ -39,6 +39,9 @@
 	DUP #1b EQU ?&esc
 	DUP #08 EQU ?&bs
 	DUP #7f EQU ?&bs
+	( both CR and LF are Enter: real terminals send CR for return
+	  and the argv finalize stream may carry LF, §9.3 )
+	DUP #0d EQU ?&enter
 	DUP #0a EQU ?&enter
 	DUP #09 EQU ?&tab
 	DUP #1d EQU ?&plumb

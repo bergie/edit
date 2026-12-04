@@ -97,12 +97,16 @@
 ( c^ -- : emit the style change when it differs from con/gc. Codes:
   0 default, 1 reverse, 2 faint, 3 bold. )
 @con-style ( c^ -- )
+	( the JCI drains each test's bool, so the color byte is all
+	  that rides into the emit — every path drains it and exits
+	  with the caller's stack intact, the §9.7 attribute map )
 	DUP ;con/gc LDA EQU ?&same
 	DUP ;con/gc STA
 	DUP #00 EQU ?&s0
 	DUP #01 EQU ?&s1
 	DUP #02 EQU ?&s2
 	POP
+	( the remaining code 3 = bold )
 	#01 con-sgr
 	JMP2r
 	&s0 POP
@@ -113,9 +117,10 @@
 	JMP2r
 	&s2 POP
 	#02 con-sgr
-	&same
-	POP
 	JMP2r
+	&same
+		POP
+		JMP2r
 
 ( r* c* -- : position the terminal's hardware cursor, 1-based. )
 @con-csr ( r* c* -- )
