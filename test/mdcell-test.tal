@@ -1,0 +1,252 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( mdcell-test.tal — unit tests for rom/lib/markdown.tal's md-cell:
+  every dispatch branch runs in isolation with tap-mark/tap-check,
+  so a stack leak on any path fails loudly. md-cell re-reads the
+  cell byte from md/x, so the fixture points md/x at ROM strings
+  and pins buf/base=0, gap-s high to make gap-peek(p) = RAM[p]. )
+
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+
+|0100
+	tap-init
+	#003e tap-plan
+
+	( the peek fixture: base 0, cursor above every string address —
+	  gap-peek's left branch reads base + p = RAM[p] )
+	#0000 ;buf/base STA2
+	#8000 ;buf/gap-s STA2
+
+	( 1: span 0 plain text — the leak repro )
+	md-init ;s-line ;md/x STA2
+	tap-mark md-cell
+	#00 SWP #0001 ;m-plain tap-is
+	#00 tap-check
+
+	( 2: span 0 bracket with a non-bracket prev — the o-wl lookahead )
+	md-init #78 ;md/prev STA ;s-wl1 ;md/x STA2
+		tap-mark md-cell
+	#00 SWP #0002 ;m-wl-look tap-is
+	#00 tap-check
+
+	( 3: span 0 bracket with prev bracket — the w2-open path )
+	md-init #5b ;md/prev STA ;s-wl2 ;md/x STA2
+		tap-mark md-cell
+	#00 SWP #0002 ;m-wl-open tap-is
+	;md/span LDA #00 SWP #0001 ;m-wl-span tap-is
+	#00 tap-check
+
+	( 4: span 0 ] with a paren following — the md-link opener )
+	md-init ;s-clos1 ;md/x STA2
+		tap-mark md-cell
+	#00 SWP #0002 ;m-clos-md tap-is
+	;md/span LDA #00 SWP #0002 ;m-clos-md-span tap-is
+	#00 tap-check
+
+	( 5: span 0 ] without a paren — the bare mute )
+	md-init ;s-clos2 ;md/x STA2
+		tap-mark md-cell
+	#00 SWP #0002 ;m-clos-bare tap-is
+	;md/span LDA #00 SWP #0000 ;m-clos-bare-span tap-is
+	#00 tap-check
+
+	( 6: span 0 open-paren — the stray paren mute )
+	md-init ;s-par ;md/x STA2
+		tap-mark md-cell
+	#00 SWP #0002 ;m-par tap-is
+	#00 tap-check
+
+	( 7: span 0 asterisk at a boundary — the emphasis opener )
+	md-init #20 ;md/prev STA ;s-em ;md/x STA2
+		tap-mark md-cell
+	#00 SWP #0002 ;m-em-open tap-is
+	;md/span LDA #00 SWP #0004 ;m-em-span tap-is
+	;md/em LDA #00 SWP #002a ;m-em-delim tap-is
+	#00 tap-check
+
+	( 8: span 0 asterisk mid-word — plain text )
+	md-init #78 ;md/prev STA ;s-em ;md/x STA2
+		tap-mark md-cell
+	#00 SWP #0001 ;m-em-mid tap-is
+	#00 tap-check
+
+	( 9: span 0 h after a boundary — the url lookahead hit )
+	md-init #20 ;md/prev STA ;s-url ;md/x STA2
+		tap-mark md-cell
+	#00 SWP #0003 ;m-url-hit tap-is
+	;md/span LDA #00 SWP #0003 ;m-url-span tap-is
+	#00 tap-check
+
+	( 10: span 0 h mid-word — plain text )
+	md-init #78 ;md/prev STA ;s-url ;md/x STA2
+		tap-mark md-cell
+	#00 SWP #0001 ;m-url-mid tap-is
+	#00 tap-check
+
+	( 11: span 1 target text )
+	md-init #01 ;md/span STA ;s-abc ;md/x STA2
+		tap-mark md-cell
+	#00 SWP #0003 ;m-wl-text tap-is
+	#00 tap-check
+
+	( 12: span 1 close on a close-bracket )
+	md-init #01 ;md/span STA ;s-rbrk ;md/x STA2
+		tap-mark md-cell
+	#00 SWP #0002 ;m-wl-close tap-is
+	;md/span LDA #00 SWP #0000 ;m-wl-close-span tap-is
+	#00 tap-check
+
+	( 13: span 2 target text )
+	md-init #02 ;md/span STA ;s-abc ;md/x STA2
+		tap-mark md-cell
+	#00 SWP #0003 ;m-md-text tap-is
+	#00 tap-check
+
+	( 14: span 2 close on a close-paren )
+	md-init #02 ;md/span STA ;s-rpar ;md/x STA2
+		tap-mark md-cell
+	#00 SWP #0002 ;m-md-close tap-is
+	;md/span LDA #00 SWP #0000 ;m-md-close-span tap-is
+	#00 tap-check
+
+	( 15: span 3 url text )
+	md-init #03 ;md/span STA ;s-abc ;md/x STA2
+		tap-mark md-cell
+	#00 SWP #0003 ;m-url-text tap-is
+	#00 tap-check
+
+	( 16: span 3 close on a boundary )
+	md-init #03 ;md/span STA ;s-sp ;md/x STA2
+		tap-mark md-cell
+	#00 SWP #0002 ;m-url-close tap-is
+	;md/span LDA #00 SWP #0000 ;m-url-close-span tap-is
+	#00 tap-check
+
+	( 17: span 4 emphasis text, delimiter not yet reached )
+	md-init #04 ;md/span STA #2a ;md/em STA ;s-abc ;md/x STA2
+		tap-mark md-cell
+	#00 SWP #0001 ;m-em-text tap-is
+	#00 tap-check
+
+	( 18: span 4 on the matching delimiter — the close )
+	md-init #04 ;md/span STA #2a ;md/em STA ;s-star ;md/x STA2
+		tap-mark md-cell
+	#00 SWP #0002 ;m-em-close tap-is
+	;md/span LDA #00 SWP #0000 ;m-em-close-span tap-is
+	#00 tap-check
+
+	( 19: heading line, the marker muted )
+	md-init #01 ;md/hl STA ;s-hash ;md/x STA2
+		tap-mark md-cell
+	#00 SWP #0002 ;m-hl-mark tap-is
+	#00 tap-check
+
+	( 20: heading line, the text accented )
+	md-init #01 ;md/hl STA ;s-abc ;md/x STA2
+		tap-mark md-cell
+	#00 SWP #0003 ;m-hl-text tap-is
+	#00 tap-check
+
+	( 21: fence line, the backtick muted )
+	md-init #01 ;md/mark STA ;s-tick ;md/x STA2
+		tap-mark md-cell
+	#00 SWP #0002 ;m-fence-mark tap-is
+	#00 tap-check
+
+	( 22: fence line, the rest ink )
+	md-init #01 ;md/mark STA ;s-abc ;md/x STA2
+		tap-mark md-cell
+	#00 SWP #0001 ;m-fence-text tap-is
+	#00 tap-check
+
+	( 23: md-row-sync, ASCII row start — the feed exits with the
+	  caller's stack intact and the state zeroed )
+	md-init
+gap-init ;s-doc #000b gap-load POP
+	lines-rebuild
+	#0001 ;tmp/c STA2
+	#0000 ;tmp/f STA2
+	tap-mark md-row-sync
+	;md/base LDA2 #0000 EQU2 #00 SWP #0001 ;m-sync-base tap-is
+	;md/hl LDA #00 SWP #0000 ;m-sync-hl tap-is
+	#00 tap-check
+
+	( 24: md-row-sync, mid-line row after a UTF-8 pair — the feed
+	  consumes the continuation byte and the state lands on the lead )
+	md-init
+	#0001 ;tmp/c STA2
+	#0003 ;tmp/f STA2
+	tap-mark md-row-sync
+	;md/prev LDA #00 SWP #00c3 ;m-sync-prev tap-is
+	;md/at LDA #00 SWP #0003 ;m-sync-at tap-is
+	#00 tap-check
+
+	( 25: md-row-sync, the heading line — md/hl latches )
+	md-init
+	#0002 ;tmp/c STA2
+	#0005 ;tmp/f STA2
+	tap-mark md-row-sync
+	;md/hl LDA #00 SWP #0001 ;m-sync-hl2 tap-is
+	#00 tap-check
+
+BRK
+
+@s-line "line 00
+@s-wl1 5b 5b 78 00
+@s-wl2 5b 78 00
+@s-clos1 5d 28 00
+@s-clos2 5d 29 00
+@s-par 28 78 00
+@s-em 2a 78 00
+@s-url "http://x 00
+@s-abc "abc 00
+@s-rbrk 5d 00
+@s-rpar 29 00
+@s-sp 20 78 00
+@s-star 2a 00
+@s-hash 23 61 00
+@s-tick 60 61 00
+@s-doc "ab c3 a9 0a 23 20 78 0a 7a 7a 0a 00
+
+@m-plain "plain 00
+@m-wl-look "wl-look 00
+@m-wl-open "wl-open 00
+@m-wl-span "wl-span 00
+@m-clos-md "clos-md 00
+@m-clos-md-span "clos-md-span 00
+@m-clos-bare "clos-bare 00
+@m-clos-bare-span "clos-bare-span 00
+@m-par "par 00
+@m-em-open "em-open 00
+@m-em-span "em-span 00
+@m-em-delim "em-delim 00
+@m-em-mid "em-mid 00
+@m-url-hit "url-hit 00
+@m-url-span "url-span 00
+@m-url-mid "url-mid 00
+@m-wl-text "wl-text 00
+@m-wl-close "wl-close 00
+@m-wl-close-span "wl-close-span 00
+@m-md-text "md-text 00
+@m-md-close "md-close 00
+@m-md-close-span "md-close-span 00
+@m-url-text "url-text 00
+@m-url-close "url-close 00
+@m-url-close-span "url-close-span 00
+@m-em-text "em-text 00
+@m-em-close "em-close 00
+@m-em-close-span "em-close-span 00
+@m-hl-mark "hl-mark 00
+@m-hl-text "hl-text 00
+@m-fence-mark "fence-mark 00
+@m-fence-text "fence-text 00
+@m-sync-base "sync-base 00
+@m-sync-hl "sync-hl 00
+@m-sync-prev "sync-prev 00
+@m-sync-at "sync-at 00
+@m-sync-hl2 "sync-hl2 00
+
+~../vendor/tap/tap.tal
+~../rom/lib/gap.tal
+~../rom/lib/lines.tal
+~../rom/lib/markdown.tal
+~../rom/vars.tal

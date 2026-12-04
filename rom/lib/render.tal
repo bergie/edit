@@ -238,11 +238,15 @@
 				  inside per app.md §4.3's three-step zoom. The §5.1 scanner
 				  runs first and parks its color in tmp/q; the draw args
 				  push x, y, then the byte last — the TOS is the byte )
-				;tmp/f LDA2 gap-peek
-				;tmp/f LDA2 md-cell
-				( the leftover: none — md-cell's STA2 drains the pushed
-				  [byte(1) f(2)] pair; its color lands in tmp/q. The draw
-				  re-reads the byte fresh, pushed last = the TOS )
+				;tmp/f LDA2 ;md/x STA2
+				md-cell
+				( the md-cell answers its color on the stack as well as
+				  parking it in tmp/q — the draw reads tmp/q, so the
+				  answer drops here, otherwise it rides into the next
+				  cell and the walk's stack grows per cell )
+				POP
+				( the leftover: none — the color lands in tmp/q. The
+				  draw re-reads the byte fresh, pushed last = the TOS )
 				;tmp/i LDA #00 SWP render-cell-w MUL2
 				;tmp/k LDA #00 SWP ADD2
 				;tmp/e LDA2

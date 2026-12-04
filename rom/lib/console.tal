@@ -107,13 +107,20 @@
 	( the higher digits recurse first; a zero quotient emits nothing )
 	;tmp/n LDA2 #000a DIV2
 	DUP2 #0000 EQU2 ?&norec
+		( the recursion consumes the quotient and returns clean )
 		con-dec
+		!&digit
 	&norec
 		POP2
-	#30 ADD con-out
+	&digit
+		( this level's digit is the remainder's low byte; the high
+		  byte drops or the caller's stack grows per digit )
+		SWP POP
+		#30 ADD con-out
 	JMP2r
 	&zero
-		POP2 #30 con-out
+		POP2
+		#30 con-out
 		JMP2r
 
 ( src* b^ -- : the codepoint's cell in UTF-8 — control bytes and
@@ -136,7 +143,8 @@
 	POP2
 	JMP2r
 	&space
-		POP2
+		( the call brought src(2) and b: all three drop )
+		POP2 POP
 		#20 con-out
 		JMP2r
 

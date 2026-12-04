@@ -88,25 +88,27 @@
 		POP2
 		JMP2r
 		&feed-go
-			( the iterator survives: the machine consumes only the byte )
-			DUP2 gap-peek DUP
-			( the fall-through past &feed-cont below re-enters the loop )
+			( the pointer feeds itself: md-cell reads its cell from
+			  md/x, which the DUP'd copy parks below the call )
+			DUP2 gap-peek
 			#c0 AND #80 EQU ?&feed-cont
-			OVR2 SWP md-cell
+			DUP2 ;md/x STA2
+			md-cell
 			POP
 			INC2 !&feed
 			&feed-cont
-				POP
 				INC2
 				!&feed
 	&sync-done
 	( consumed by the feed exits above )
 	JMP2r
 
-@md-cell ( b^ p* -- c^ )
-	;md/x STA2
+@md-cell ( -- c^ : the caller parks the cell pointer in md/x; the
+  color lands on the stack and mirrors into tmp/q )
 	;md/hl LDA ?&c-hl
 	;md/mark LDA ?&c-mark
+	( the JCI drains each test's bool; a taken branch inherits the
+	  span byte and pops it, so the chain stays balanced )
 	;md/span LDA
 	DUP #00 EQU ?&c-open
 	DUP #01 EQU ?&c-wl
@@ -114,7 +116,7 @@
 	DUP #03 EQU ?&c-url
 	( span 4: emphasis text — the matching delimiter mutes and closes )
 	POP
-	;md/x LDA2 LDA ;md/em LDA EQU ?&em-close
+	;md/x LDA2 gap-peek ;md/em LDA EQU ?&em-close
 	#01 ;tmp/q STA
 	!&ret
 	&em-close
@@ -122,23 +124,21 @@
 		#02 ;tmp/q STA
 		!&ret
 	&c-hl
-		POP
 		( the heading: the # markers muted, the rest accent —
 		  q = 3 - (byte == #) )
-		;md/x LDA2 LDA #23 EQU #03 SWP SUB
+		;md/x LDA2 gap-peek #23 EQU #03 SWP SUB
 		;tmp/q STA
 		!&ret
 	&c-mark
-		POP
 		( the fence line: the leading backticks muted, the rest ink —
 		  q = 1 + (byte == backtick) )
-		;md/x LDA2 LDA #60 EQU #01 ADD
+		;md/x LDA2 gap-peek #60 EQU #01 ADD
 		;tmp/q STA
 		!&ret
 	&c-wl
 		POP
 		( the wikilink target runs to the first ] )
-		;md/x LDA2 LDA #5d EQU ?&wl-close
+		;md/x LDA2 gap-peek #5d EQU ?&wl-close
 		#03 ;tmp/q STA
 		!&ret
 		&wl-close
@@ -148,44 +148,42 @@
 	&c-md
 		POP
 		( the md-link target runs to the first close-paren )
-		;md/x LDA2 LDA #29 EQU ?&wl-close
+		;md/x LDA2 gap-peek #29 EQU ?&wl-close
 		#03 ;tmp/q STA
 		!&ret
 	&c-url
 		POP
 		( the url runs to the next boundary )
-		;md/x LDA2 LDA md-bound ?&wl-close
+		;md/x LDA2 gap-peek md-bound ?&wl-close
 		#03 ;tmp/q STA
 		!&ret
 	&c-open
 		POP
-		;md/x LDA2 LDA
-		DUP #5b EQU ?&o-wl
-		DUP #5d EQU ?&o-clos
-		DUP #28 EQU ?&o-par
-		DUP #2a EQU ?&o-em
-		DUP #5f EQU ?&o-em
-		DUP #68 EQU ?&o-url
-		POP
+		( each test consumes the byte; the branches re-read what
+		  they need from md/x, so nothing rides the stack )
+		;md/x LDA2 gap-peek #5b EQU ?&o-wl
+		;md/x LDA2 gap-peek #5d EQU ?&o-clos
+		;md/x LDA2 gap-peek #28 EQU ?&o-par
+		;md/x LDA2 gap-peek #2a EQU ?&o-em
+		;md/x LDA2 gap-peek #5f EQU ?&o-em
+		;md/x LDA2 gap-peek #68 EQU ?&o-url
 		#01 ;tmp/q STA
 		!&ret
 	&o-wl
-		POP
 		( the [[ opener: a doubled bracket opens the target span —
 		  the span flag rides the prev test, the accent color ORs
 		  the bracket-in-sight flags into one q = 2, plain = 1 )
 		;md/prev LDA #5b EQU DUP ?&w2-open
-		POP
 		;md/x LDA2 INC2 gap-peek #5b EQU
 		ORA #01 ADD
 		;tmp/q STA
 		!&ret
 		&w2-open
+			POP
 			#01 ;md/span STA
 			#02 ;tmp/q STA
 			!&ret
 	&o-clos
-		POP
 		( a bare ] mutes; when a paren follows it opens the md target —
 		  span = (next == paren) * 2, the muted color is the same
 		  either way, so no branch )
@@ -194,12 +192,10 @@
 		#02 ;tmp/q STA
 		!&ret
 	&o-par
-		POP
 		( a stray open-paren mutes like the delimiters it belongs to )
 		#02 ;tmp/q STA
 		!&ret
 	&o-em
-		POP
 		( the emphasis delimiter mutes and opens only at a word
 		  boundary; a mid-word _ stays plain text )
 		;md/prev LDA md-bound ?&em-open
@@ -207,11 +203,10 @@
 		!&ret
 		&em-open
 			#04 ;md/span STA
-			;md/x LDA2 LDA ;md/em STA
+			;md/x LDA2 gap-peek ;md/em STA
 			#02 ;tmp/q STA
 			!&ret
 	&o-url
-		POP
 		( h after a boundary: the ttp:// / ttps:// lookahead opens the
 		  span; the h cell itself draws accent when it matches )
 		;md/prev LDA md-bound ?&url-open
@@ -230,7 +225,7 @@
 	( the shared epilogue: answer the color, then store the previous
 	  byte and bump the in-line column )
 	;tmp/q LDA
-	;md/x LDA2 LDA md-step
+	;md/x LDA2 gap-peek md-step
 	JMP2r
 
 ( p+1^ -- ok^ : the ttp:// or ttps:// lookahead — the caller has seen
