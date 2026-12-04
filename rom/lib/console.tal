@@ -9,12 +9,16 @@
   byte per call; sequences accumulate in con/seq across calls. )
 
 ( the boot sequences: alternate screen, hidden cursor, SGR mouse
-  tracking, then the size probe — all one packed string )
+  tracking, then the size probe — all one packed string. The probe
+  moves the cursor to the bottom-right corner first: ESC[6n reports
+  the cursor position, so without the corner move the reply is
+  wherever the host shell left it, not the terminal size )
 @con-s-setup
 	1b 5b 3f 31 30 34 39 68
 	1b 5b 3f 32 35 6c
 	1b 5b 3f 31 30 30 30 68
 	1b 5b 3f 31 30 30 36 68
+	1b 5b 39 39 39 39 3b 39 39 39 39 48
 	1b 5b 36 6e
 	00
 ( the teardown: mouse off, cursor restored, alternate screen left )
@@ -67,6 +71,7 @@
 	JMP2r
 
 @con-s-probe
+	1b 5b 39 39 39 39 3b 39 39 39 39 48
 	1b 5b 3f 31 30 30 30 68
 	1b 5b 3f 31 30 30 36 68
 	1b 5b 36 6e
