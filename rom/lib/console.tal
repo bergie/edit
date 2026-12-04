@@ -94,10 +94,17 @@
 	  into path-len at the register file's edge )
 	DUP2 #0000 EQU2 ?&zero
 	;tmp/n STA2
-	;tmp/n LDA2 DUP2 #000a MUL2
-	SWP2 SUB2
-	( q remains: emit the higher digits first )
-	;tmp/n LDA2 #000a DIV2 con-dec
+	( the remainder q = n - 10*(n/10), on the stack under the
+	  higher-digit recursion )
+	;tmp/n LDA2
+	;tmp/n LDA2 #000a DIV2 #000a MUL2
+	SUB2
+	( the higher digits recurse first; a zero quotient emits nothing )
+	;tmp/n LDA2 #000a DIV2
+	DUP2 #0000 EQU2 ?&norec
+		con-dec
+	&norec
+		POP2
 	#30 ADD con-out
 	JMP2r
 	&zero

@@ -3,7 +3,10 @@
   and SGR style tracking: the ported render-body number branches,
   the |a-b| distance helper, the terminal hardware-cursor park for
   Insert mode, and the style-change emission the repaint tracks.
-  Scratch: tmp/b = the number value, tmp/h = the pad width. )
+  Scratch: tmp/b = the number value, tmp/a = the pad width and
+  the digit count — tmp/a-d are free during the walk (the
+  render-visual-col runs before it); tmp/h holds the render-body's
+  live visible-row count and must not be touched. )
 
 ( -- : the gutter number for the row that starts its line. Ported
   from render-body's num branches: muted elsewhere, accent on the
@@ -12,7 +15,9 @@
   relative otherwise, and always absolute on the caret's own row.
   The digits emit right-aligned into the gutter's cells. )
 @con-num ( -- )
-	gutter-w NIP #01 SUB ;tmp/h STA
+	( the gutter-w returns pixels; the pad counts cells — the
+	  gutter cells minus one pad cell, minus the digits at emit time )
+	gutter-w #0008 DIV2 NIP #01 SUB ;tmp/a STA
 	( the absolute value first, muted by default — the branches
 	  below overwrite )
 	;tmp/c LDA2 ;tmp/b STA2
@@ -21,18 +26,18 @@
 	( the caret's line: the caret's own first wrapped row = accent,
 	  absolute; a later wrapped row = relative, muted )
 	;view/row LDA ;view/col LDA EQU ?&emit
-	;tmp/c LDA2 ;line/cur LDA2 SUB2 con-abs
+	;tmp/c LDA2 ;line/cur LDA2 con-abs
 	;tmp/b STA2
 	!&emit
 	&other
 		( Insert keeps absolute; Normal/Visual walk the distance )
 		;edit/mode LDA #01 EQU ?&emit
-		;tmp/c LDA2 ;line/cur LDA2 SUB2 con-abs
+		;tmp/c LDA2 ;line/cur LDA2 con-abs
 		;tmp/b STA2
 	&emit
 	( the pad: the gutter cells minus one pad cell minus the digits )
 	;tmp/b LDA2 con-dec-len
-	;tmp/h LDA SWP SUB
+	;tmp/a LDA SWP SUB
 	&pad
 		DUP #00 EQU ?&pad-done
 		#20 con-out
@@ -51,11 +56,12 @@
   bit adds the +1. )
 @con-abs ( a* b* -- d* )
 	SUB2
-	DUP2 #8000 AND2 #0f SFT2 #0001 SUB2 AND2
-	DUP2 STH2
+	( the mask = 0xffff when d is negative: the sign bit widened )
+	DUP2 #8000 AND2 #0f SFT2
+	#0000 SWP2 SUB2
+	DUP2 #0001 AND2 STH2
 	EOR2
-	STH2r #0001 AND2
-	ADD2
+	STH2r ADD2
 	JMP2r
 
 ( -- : the terminal's cursor park, §9.7 — the tag caret when the tag
@@ -123,13 +129,15 @@
 
 ( n* -- n^ : the decimal digit count of n. )
 @con-dec-len ( n* -- n^ )
-	#00 ;tmp/h STA
+	( the digit count rides the return stack — the caller's pad
+	  width lives in tmp/a and must survive this call )
+	#00 STH
 	&loop
 		DUP2 #0000 EQU2 ?&done
 		#000a DIV2
-		;tmp/h LDA INC ;tmp/h STA
+		STHr INC STH
 		!&loop
 	&done
 	POP2
-	;tmp/h LDA
+	STHr
 	JMP2r

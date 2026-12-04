@@ -107,6 +107,9 @@
 	;tmp/e LDA2 ;s-jnl-top #04 jnl-pfx #00 EQU ?&done
 	;tmp/e LDA2 #0004 ADD2 jnl-num
 	;tmp/f STA2
+	( the line-3 parse is done — the jnl-num's advanced src drops,
+	  otherwise it rides into the paint and breaks the row walk )
+	POP2
 	( validate both against the buffer length, then restore )
 	;tmp/j LDA2 gap-len GTH2 ?&done
 	;tmp/f LDA2 gap-len GTH2 ?&done
