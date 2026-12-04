@@ -1,0 +1,176 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( console.tal — the Console front-end, spec §9: boot detection,
+  terminal setup/teardown, the §9.3 input decoder state machine and
+  the SGR mouse mapping. One binary over one core: which front-end
+  runs is a boot-time property of the host, never a build variant.
+  Events reach the shared core by writing the Controller ports and
+  calling the dispatch body, so every branch — hardware and decoded
+  alike — reads the same ports. The Console vector fires with one
+  byte per call; sequences accumulate in con/seq across calls. )
+
+( the boot sequences: alternate screen, hidden cursor, SGR mouse
+  tracking, then the size probe — all one packed string )
+@con-s-setup
+	1b 5b 3f 31 30 34 39 68
+	1b 5b 3f 32 35 6c
+	1b 5b 3f 31 30 30 30 68
+	1b 5b 3f 31 30 30 36 68
+	1b 5b 36 6e
+	00
+( the teardown: mouse off, cursor restored, alternate screen left )
+@con-s-tear
+	1b 5b 3f 31 30 30 30 6c
+	1b 5b 3f 31 30 30 36 6c
+	1b 5b 3f 32 35 68
+	1b 5b 3f 31 30 34 39 6c
+	00
+
+( -- : console boot, spec §9.1-§9.2. The Screen device reports a
+  zero width; defaults hold until the DSR reply lands. The caller
+  registers the Console vector after this returns. )
+@con-boot ( -- )
+	#01 ;con/mode STA
+	#0018 ;con/rows STA2
+	#0050 ;con/cols STA2
+	( the shared modules' console hooks park their routines: the
+	  render walk's cell, row and gutter paths, and the Ctrl+L verb )
+	;con-cell-draw ;con-fn/cell STA2
+	;con-row-open ;con-fn/open STA2
+	;con-row-tail ;con-fn/row STA2
+	;con-blank-tail ;con-fn/blank STA2
+	;con-num ;con-fn/num STA2
+	;act-ctty-impl ;con-fn/resize STA2
+	;con-s-setup con-out-str
+	con-geom
+	con-paint
+	JMP2r
+
+( -- : derive the cell geometry from the probed terminal size — the
+  same layout functions key off sys/w and sys/h at one cell of 8x16. )
+@con-geom ( -- )
+	;con/cols LDA2 #0008 MUL2 ;sys/w STA2
+	;con/rows LDA2 #0010 MUL2 ;sys/h STA2
+	render-tier
+	( the console owns the full canvas — no menubar row, §9.2.3 )
+	#00 ;mb-h STA
+	JMP2r
+
+( -- : the teardown, §9.2.5 — before every exit path. )
+@con-teardown ( -- )
+	;con-s-tear con-out-str
+	JMP2r
+
+@act-ctty-impl ( -- )
+	( re-probe: mouse tracking and the size query, then repaint )
+	;con-s-probe con-out-str
+	con-paint
+	JMP2r
+
+@con-s-probe
+	1b 5b 3f 31 30 30 30 68
+	1b 5b 3f 31 30 30 36 68
+	1b 5b 36 6e
+	00
+
+( b^ -- : one byte out. )
+@con-out ( b^ -- )
+	.Console/write DEO
+	JMP2r
+
+( s* -- : NUL-terminated string out. )
+@con-out-str ( s* -- )
+	&loop
+		LDAk #00 EQU ?&done
+		LDAk con-out
+		INC2 !&loop
+	&done
+	POP2
+	JMP2r
+
+( n* -- : unsigned decimal, most significant digit first. )
+@con-dec ( n* -- )
+	( 16-bit divide-by-10: the value parks in tmp/n — a two-byte
+	  slot; the render-cell's tmp/q pocket is a byte and would spill
+	  into path-len at the register file's edge )
+	DUP2 #0000 EQU2 ?&zero
+	;tmp/n STA2
+	;tmp/n LDA2 DUP2 #000a MUL2
+	SWP2 SUB2
+	( q remains: emit the higher digits first )
+	;tmp/n LDA2 #000a DIV2 con-dec
+	#30 ADD con-out
+	JMP2r
+	&zero
+		POP2 #30 con-out
+		JMP2r
+
+( src* b^ -- : the codepoint's cell in UTF-8 — control bytes and
+  0x7f render as one blank cell, everything else rides raw with its
+  continuation bytes from src, §9.7. Scratch: tmp/o = the length,
+  tmp/p = the offset. )
+@con-cell ( src* b^ -- )
+	DUP DUP #20 GTH SWP #7f LTH AND #00 EQU ?&space
+	con-out
+	( the continuation bytes ride raw from the source address; the
+	  lead re-reads from src — con-out consumed the b argument )
+	DUP2 LDA utf8-len ;tmp/o STA
+	#01 ;tmp/p STA
+	&cont
+		;tmp/p LDA ;tmp/o LDA LTH #00 EQU ?&done
+		OVR2 ;tmp/p LDA #00 SWP ADD2 LDA con-out
+		;tmp/p LDA INC ;tmp/p STA
+		!&cont
+	&done
+	POP2
+	JMP2r
+	&space
+		POP2
+		#20 con-out
+		JMP2r
+
+( -- : emit one SGR sequence — the §5 palette over ANSI attributes,
+  §9.7: c 0 reset, 1 bold, 2 faint, 7 reverse. )
+@con-sgr ( c^ -- )
+	#1b con-out #5b con-out
+	#30 ADD con-out
+	#6d con-out
+	JMP2r
+
+( c^ -- : one control sequence ESC[<c> — cursor-home, clear-to-EOL. )
+@con-esc1 ( c^ -- )
+	#1b con-out #5b con-out
+	con-out
+	JMP2r
+
+( b^ key^ -- : run one decoded event through the shared funnel by
+  parking it in the Controller ports — hardware and console events
+  take the same path, §9.3. The key rides the top, so the key port
+  writes first. )
+@con-event ( b^ key^ -- )
+	.Controller/key DEO
+	.Controller/button DEO
+	ctrl-dispatch
+	JMP2r
+
+( -- : the funnel refresh tail — console repaints are synchronous,
+  §9.5: the vector that set the dirty bit repaints before returning.
+  The exit paths ran during the dispatch, so the §9.2.5 teardown
+  rides the vector's end too. )
+@con-refresh ( -- )
+	;edit/dirty LDA #02 AND #00 EQU ?&skip
+	journal-save
+	con-paint
+	;edit/dirty LDA #fd AND ;edit/dirty STA
+	&skip
+	( the exit paths set System/state during the dispatch — the
+	  console teardown restores the terminal before the halt )
+	.System/state DEI DUP #00 EQU ?&keep
+	POP
+	con-teardown
+	JMP2r
+	&keep
+		POP
+	JMP2r
+
+( b^ -- : the §9.3 decoder state machine. Ground and accumulation
+  states live across vector calls in con/esc and con/seq. )

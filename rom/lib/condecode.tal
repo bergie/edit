@@ -1,0 +1,165 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( condecode.tal — the §9.3 console input decoder: the ground state
+  table, the escape-sequence accumulation across vector calls and
+  the sequence dispatch — arrows, Home/End, page keys, the SGR
+  mouse and the DSR size reply. Events reach the shared funnel by
+  parking in the Controller ports. Scratch: tmp/h = the sequence
+  walk pointer, tmp/g = the field accumulator, tmp/a-c = the
+  parsed fields. )
+
+@con-decode ( b^ -- )
+	;con/esc LDA
+	DUP #00 EQU ?&ground
+	POP
+	#01 ;con/esc LDA EQU ?&after-esc
+	( state 2: sequence accumulation )
+	!&csi-acc
+	&ground
+		POP
+		!con-ground
+	&after-esc
+		( the byte after ESC: the CSI/SS3 intros, or KEY_ESC and
+		  reprocess from ground, §9.3 )
+		DUP #5b EQU ?&enter-csi
+		DUP #4f EQU ?&enter-csi
+		#00 ;con/esc STA
+		#00 #1b con-event
+		!con-ground
+	&enter-csi
+		#02 ;con/esc STA
+		( the intro byte parks at seq[0]; the params clear — the
+		  previous sequence's leftovers would shift every append )
+		;con/seq STA
+		;con/seq #000f ADD2 ;tmp/h STA2
+		&clr
+			#00 ;tmp/h LDA2 STA
+			( the stop at seq+1: the intro slot stays intact )
+			;tmp/h LDA2 ;con/seq INC2 EQU2 ?&clr-done
+			;tmp/h LDA2 #0001 SUB2 ;tmp/h STA2
+			!&clr
+		&clr-done
+		JMP2r
+	&csi-acc
+		( final byte in 0x40-0x7e ? complete : store and wait )
+		DUP #40 LTH ?&acc-store
+		DUP #7f GTH ?&acc-store
+		!&csi-match
+		&acc-store
+			( append at the first zero slot past the intro )
+			;con/seq ;tmp/h STA2
+			&scan
+				;tmp/h LDA2 LDA #00 EQU ?&append
+				;tmp/h LDA2 INC2 ;tmp/h STA2
+				;tmp/h LDA2 ;con/seq #0010 ADD2 EQU2 ?&overflow
+				!&scan
+			&append
+				;tmp/h LDA2 STA
+				JMP2r
+			&overflow
+				( the sequence outgrew the buffer: reset and discard )
+				POP
+				#00 ;con/esc STA
+				JMP2r
+	&csi-match
+		( the first free slot = the stored count; the final byte is
+		  the stack top, the stored bytes are intro + parameters )
+		;con/seq ;tmp/h STA2
+		&cnt
+			;tmp/h LDA2 LDA #00 EQU ?&cnt-done
+			;tmp/h LDA2 INC2 ;tmp/h STA2
+			!&cnt
+		&cnt-done
+			#00 ;con/esc STA
+			( the arrows: A-D with no parameters — CSI and SS3 alike;
+			  the direction byte maps through a four-entry table, §6.1.5 )
+			DUP #41 LTH ?&no-arr
+			DUP #44 GTH ?&no-arr
+			( the plain form carries no parameters: seq[1] is zero;
+			  a parameterized final in the arrow range is discarded )
+			;con/seq INC2 LDA #00 NEQ ?&no-arr
+			( the final - 'A': 0 up, 1 down, 2 right, 3 left )
+			#41 SUB #00 SWP ;con-arr-tbl ADD2 LDA
+			!&ev-but
+			&no-arr
+				DUP #48 EQU ?&m-home
+				DUP #46 EQU ?&m-end
+				DUP #4d EQU ?&m-sgr
+				DUP #6d EQU ?&m-sgr
+				DUP #52 EQU ?&m-dsr
+				DUP #7e EQU ?&m-tilde
+				( unrecognized: discarded silently, §9.3 )
+				POP
+				JMP2r
+		( the button events park the button, the shared tail dispatches )
+		!&ev-but
+		&m-home POP #08 !&ev-but
+		&m-end POP con-goto-eol JMP2r
+		&m-sgr
+			( the final byte drops; the xterm SGR mouse: the motion
+			  modifier (bit 32) delivers neither press nor release )
+			POP
+			;tmp/h LDA2 con-parse3
+			;tmp/a LDA2 #0020 AND2 #0000 NEQ2 ?&sgr-drop
+			;tmp/a LDA2 #003f GTH2 ?&sgr-wheel
+			;tmp/a LDA2 #0003 LTH2 #00 EQU ?&sgr-drop
+			( the press runs the tap semantics, the release is already
+			  consumed — one work pass per pair, §9.4; the state maps the
+			  button: 1 << b gives left, middle, right )
+			;tmp/b LDA2 ;tmp/c LDA2 con-mouse-place
+			( the button: the field's low byte masked to the three
+			  buttons, one-hot for the state )
+			;tmp/a LDA #03 AND #01 SWP SFT .Mouse/state DEO
+			mouse-dispatch
+			#00 .Mouse/state DEO
+			mouse-dispatch
+			JMP2r
+			&sgr-wheel
+				( 64 = one tick up, 65 = down — ±3 wrapped rows, rule 10;
+				  the EQU2 consumed the field )
+				;tmp/a LDA2 #0041 EQU2 ?&wheel-down
+				#ffff view-scroll3
+				JMP2r
+				&wheel-down
+					#0001 view-scroll3
+				JMP2r
+			&sgr-drop
+				( the modified buttons and the motion events drop — the
+				  checks consumed the field )
+				JMP2r
+		&m-dsr
+			( the size reply: rows;cols — re-derive the geometry and
+			  re-clamp the viewport, §9.2.2 )
+			POP
+			;tmp/h LDA2 con-parse3
+			;tmp/a LDA2 ;con/rows STA2
+			;tmp/b LDA2 ;con/cols STA2
+			con-geom
+			view-follow
+			#02 ;edit/dirty LDA ORA ;edit/dirty STA
+			!con-refresh
+		&m-tilde
+			( the parameter byte rides just before the final: 1 Home,
+			  3 Delete, 4 End, 5 PageUp, 6 PageDown; 2 ignored )
+			;tmp/h LDA2 #0001 SUB2 LDA
+			DUP #31 EQU ?&t-home
+			DUP #33 EQU ?&t-del
+			DUP #34 EQU ?&t-end
+			DUP #35 EQU ?&t-pgup
+			DUP #36 EQU ?&t-pgdn
+			( unrecognized: the final and the param both drop )
+			POP
+			POP
+			JMP2r
+			&t-home POP POP #08 !&ev-but
+			&t-del POP POP #7f !&ev-key
+			&t-end POP POP con-goto-eol JMP2r
+			&t-pgup POP POP #0001 con-page JMP2r
+			&t-pgdn POP POP #ffff con-page JMP2r
+	&ev-but
+		( the button on the stack, key zero )
+		#00 con-event
+		JMP2r
+	&ev-key
+		( the key on the stack, button zero )
+		#00 SWP con-event
+	JMP2r

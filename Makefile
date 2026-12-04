@@ -66,6 +66,11 @@ $(FLAT): $(TALS) rom/lib/font-atlas.tal rom/lib/font-atlas-zoom.tal rom/lib/font
 	@node scripts/drif-flatten.mjs
 
 $(ROM): $(FLAT) $(DRIF)
+	@mkdir -p rom/build
+	@for i in 1 2 3; do \
+	  $(UXN2) $(DRIF) $(FLAT) $@ > /dev/null; \
+	  node scripts/drif-flatten.mjs; \
+	done
 	@$(UXN2) $(DRIF) $(FLAT) $@ > /dev/null
 	@node scripts/prevars-check.mjs rom/edit.rom.sym
 	@echo "ROM assembled: $(ROM)"
@@ -73,9 +78,13 @@ $(ROM): $(FLAT) $(DRIF)
 # Re-assemble and compare against the committed ROM.
 check: $(FLAT) $(DRIF)
 	@mkdir -p build
+	@for i in 1 2 3; do \
+	  $(UXN2) $(DRIF) $(FLAT) build/edit.check.rom > /dev/null; \
+	  node scripts/drif-flatten.mjs; \
+	done
 	@$(UXN2) $(DRIF) $(FLAT) build/edit.check.rom > /dev/null
 	@cmp -s build/edit.check.rom $(ROM) && echo "ROM up to date" || { echo "$(ROM) out of date — run make rom and commit"; exit 1; }
-	@node scripts/prevars-check.mjs rom/edit.rom.sym
+	@node scripts/prevars-check.mjs build/edit.check.rom.sym
 
 # Assemble and run every TAP test rom via the pi-uxn dev tooling.
 test:

@@ -38,15 +38,19 @@
 	.Screen/width DEI2 ;sys/w STA2
 	.Screen/height DEI2 ;sys/h STA2
 	render-tier
+	( the plumb sink: probe sys/plumb once at reset and cache the
+	  verdict, spec section 7.3 with app.md section 7.5 discover-once )
+	;s-pmb-name ;plumb #0001 ADD2 STA2
+	plumb-probe
+	( the front-end: a host without a Screen device reports width zero
+	  and gets the Console front-end, spec §9.1 — the Screen rules and
+	  the frame-driven redraw loop stay inert )
+	.Screen/width DEI2 #0000 EQU2 ?&con-mode
 	menubar/init
 	( the menubar draws on the foreground layer, docs/hig.md section 3:
 	  the default blend #01 targets the background layer )
 	#41 ;menubar/blend STA
 	;sys/w LDA2 ;sys/h LDA2 menubar/resize
-	( the plumb sink: probe sys/plumb once at reset and cache the
-	  verdict, spec section 7.3 with app.md section 7.5 discover-once )
-	;s-pmb-name ;plumb #0001 ADD2 STA2
-	plumb-probe
 	( register vectors; the first paint shows the empty buffer, the file
 	  path arrives later as console argument events )
 	;on-screen .Screen/vector DEO2
@@ -55,6 +59,11 @@
 	;on-mouse .Mouse/vector DEO2
 	#02 ;edit/dirty STA
 	render-redraw
+	BRK
+	&con-mode
+		( the console front-end registers only the Console vector, §9.1 )
+		con-boot
+		;on-console .Console/vector DEO2
 BRK
 
 @meta $1
@@ -73,15 +82,26 @@ BRK
   types (stdin) are ignored in v0.1. )
 ( -- : console vector. Type 2 windows append one five-byte read window
   to the path buffer per call; the arg end (4) or the first spacer (3)
-  triggers the file load once. Other types (stdin) are ignored in v0.1. )
+  triggers the file load once. Type 1 bytes are stdin: the console
+  front-end decodes them through the §9.3 state machine, screen
+  front-ends ignore them. Every branch pops the type byte. )
 @on-console ( -> )
 	.Console/type DEI
 	DUP #02 EQU ?&arg
-	( loaded bit guards against a second finalize pass )
-	;edit/flags LDA #04 AND ?&done
 	DUP #03 EQU ?&finalize
 	DUP #04 EQU ?&finalize
-	JMP2r
+	DUP #01 EQU ?&stdin
+	&drop
+		POP
+		JMP2r
+	&stdin
+		POP
+		.Console/read DEI con-decode
+		( the dirty-gated repaint: no frame vector exists on the console
+		  front-end, the vector that set the dirty bit paints synchronously,
+		  spec §9.5 )
+		con-refresh
+		JMP2r
 	&arg
 		;edit/flags LDA #04 AND ?&done
 		;path-len LDA2 ;tmp/a STA2
@@ -101,6 +121,8 @@ BRK
 		JMP2r
 	&finalize
 		POP
+		( loaded bit guards against a second finalize pass )
+		;edit/flags LDA #04 AND ?&fin-done
 		( the argv deep links, app.md §7.6: split the tokens out of the
 		  accumulated items before the load so the File device never sees
 		  a token in the path name )
@@ -135,8 +157,14 @@ BRK
 		  live in the bottom menubar, docs/hig.md section 7 item 8 )
 		#7300 ;path-len LDA2 tag-set-str
 		#02 ;edit/dirty LDA ORA ;edit/dirty STA
+		( the console front-end paints synchronously — no screen vector
+		  would consume the dirty bit, §9.5 )
+		;con/mode LDA #00 EQU ?&fin-done
+		con-refresh
+	&fin-done
 BRK
 	&done
+POP
 BRK
 
 ( -- : screen vector; detect resizes per app.md §3.3 (the cached
@@ -227,8 +255,15 @@ BRK
 		POP #02 SWP
 		JMP2r
 
-( -- : controller vector; all keys route through the modal machine. )
+( -- : controller vector; all keys route through the modal machine.
+  The funnel reads the Controller ports — the console decoder parks
+  its decoded events there before calling, so hardware and console
+  events take the same path, §9.3. )
 @on-controller ( -> )
+	ctrl-dispatch
+	BRK
+
+@ctrl-dispatch ( -- )
 	( the tag bar moves its cursor with the left/right buttons )
 	;edit/focus LDA #01 EQU ?&tag-btn
 	!&key
@@ -241,11 +276,11 @@ BRK
 			POP
 			tag-left
 			#02 ;edit/dirty LDA ORA ;edit/dirty STA
-			BRK
+			JMP2r
 		&btn-r
 			tag-right
 			#02 ;edit/dirty LDA ORA ;edit/dirty STA
-			BRK
+			JMP2r
 	&key
 	( Alt+T cycles the font zoom before the menubar sees it — the chord
 	  is reserved from the manifest vocabulary, docs/hig.md sections 4.3
@@ -266,7 +301,7 @@ BRK
 	manifest/scan
 	DUP2 #ffff EQU2 ?&plain
 	NIP2 JSR2
-	BRK
+	JMP2r
 	&plain
 	POP2
 	( Button B alone is the Plumb chord, SPEC section 6.3 rules 3 and
@@ -274,20 +309,53 @@ BRK
 	  token under the caret )
 	.Controller/button DEI #02 EQU
 	.Controller/key DEI #00 EQU AND ?&btn-plumb
-	.Controller/key DEI DUP #00 EQU ?&done
+	.Controller/key DEI DUP #00 EQU ?&btn-only
 	modal-key
-	BRK
+	JMP2r
 	&btn-plumb
 		act-plumb
-		BRK
+		JMP2r
+	( the button-only motions: the arrows and Home with an empty key —
+	  the T-Deck's d-pad, §6.1.5, and the console decoder, §9.3, both
+	  deliver this shape. One codepoint per horizontal step, one
+	  wrapped row per vertical; Home homes the caret. Insert keeps its
+	  mode — the motions funnel through the modal primitives )
+	&btn-only
+		POP
+		.Controller/button DEI
+		DUP #08 EQU ?&home
+		DUP #10 EQU ?&up
+		DUP #20 EQU ?&down
+		DUP #40 EQU ?&left
+		#80 EQU ?&right
+		JMP2r
+		&home
+			POP
+			( gg: the buffer start, column preserved, §9.3 )
+			lines-col-of INC2 #0001 SWP2 lines-goto
+			!&moved
+		&up
+			POP #ffff wrap-vmove
+			!&moved
+		&down
+			POP #0001 wrap-vmove
+			!&moved
+		&left
+			POP modal-cp-left
+			!&moved
+		&right
+			POP modal-cp-right
+		&moved
+			modal-moved
+			JMP2r
 	&zoom-toggle
 		( the cycle: 0 Standard -> 1 Compact -> 2 Large -> 0 )
 		;sys/zoom LDA INC #03 DIVk MUL SUB ;sys/zoom STA
 		zoom-apply
-		BRK
+		JMP2r
 	&done
-	POP
-BRK
+		POP
+	JMP2r
 
 ( -- : apply the zoom register — atlas pointer, then a full repaint.
   The body row height flows through render-cell-h; the menubar follows
@@ -332,13 +400,19 @@ BRK
 	JMP2r
 
 ( -- : mouse vector. Wheel scrolls the viewport by three lines without
-  moving the cursor, spec §6.2 rule 10. )
+  moving the cursor, spec §6.2 rule 10. The funnel reads the Mouse
+  ports — the console decoder parks its decoded SGR events there
+  before calling, §9.4. )
 @on-mouse ( -> )
+	mouse-dispatch
+	BRK
+
+@mouse-dispatch ( -- )
 	( pointer model, Left-style — no sticky drag state to get stuck:
 	  a press collapses any selection and places the caret (rule 5);
 	  held motion moves only the head, so the selection exists exactly
-	  while anchor != caret; the release needs no handling and a
-	  missed one cannot latch anything. Keyboard caret motion
+	  while anchor != caret; a plain tap's release carries the tap work,
+	  and a missed one cannot latch anything. Keyboard caret motion
 	  (modal-moved) collapses the selection, Left's set-a. )
 	( p = the previous event's state, read before the update and kept
 	  on the stack — tmp slots survive across vectors, a slot would
@@ -382,13 +456,16 @@ BRK
 			!&wheel
 	&up
 		( chords and long-press consume their own release: the gesture
-		  resets and no tap work runs )
-		;ptr/gesture LDA DUP #00 EQU ?&up-tap
+		  resets and no tap work runs. A pending press, though, is the
+		  tap itself — rules 8 and 9 fire on its release when the pointer
+		  never moved; the tap test below catches that )
+		;ptr/gesture LDA DUP #01 EQU ?&up-tap
 		POP
 		#00 ;ptr/gesture STA
 		!&wheel
 	&up-tap
 		POP
+		#00 ;ptr/gesture STA
 		( a release: the tap work happens on the press that preceded it
 		  — the menubar dispatch is the one exception, needing the tap
 		  (press without motion) to be distinguished from a drag. The
@@ -475,10 +552,16 @@ BRK
 			!&wheel
 	&wheel
 	.Mouse/scrolly DEI2 #0000 EQU2 ?&done
-	( ±3 wrapped rows: view/top moves by 3 * cols bytes, clamped to the
-	  buffer — mid-line tops are fine, the render walk derives (line,
-	  sub-row) from the offset )
-	.Mouse/scrolly DEI2 #8000 LTH2 ?&downward
+	.Mouse/scrolly DEI2 view-scroll3
+	&done
+JMP2r
+
+( n* -- : scroll the viewport n*3 wrapped rows without moving the
+  caret, spec §6.2 rule 10 — the Screen wheel and the console SGR
+  wheel share the tail. Mid-line tops are fine, the render walk
+  derives (line, sub-row) from the offset. )
+@view-scroll3 ( n* -- )
+	DUP2 #8000 LTH2 ?&downward
 	( up — clamped at the buffer start by the sign-mask trick )
 		view-cols #0003 MUL2 ;view/top LDA2 SWP2 SUB2
 		DUP2 #8000 AND2 #0f SFT2 #0001 SUB2 AND2
@@ -492,8 +575,7 @@ BRK
 		;view/top STA2
 	&redraw
 		#02 ;edit/dirty LDA ORA ;edit/dirty STA
-	&done
-BRK
+	JMP2r
 
 ( x* -- p* : the body offset of a pixel column at the down point's row,
   for the drag anchor. Reuses the pointer mapping with the down y. )
@@ -542,7 +624,6 @@ BRK
 ~lib/mem.tal
 ~lib/layout.tal
 ~lib/wrap.tal
-~lib/modal.tal
 ~lib/visual.tal
 ~lib/normal.tal
 ~lib/host.tal
@@ -562,7 +643,15 @@ BRK
 ~lib/journal-io.tal
 ~lib/deplink.tal
 ~lib/render-cell.tal
+( the caret module parks here too — the render/gfx band is the same
+  overflow that moved the modal machine )
+~lib/render-caret.tal
 ~lib/open.tal
+( the modal dispatch lives here instead of the core region — the
+  pre-vars code grew past the register page when the console funnel
+  landed, so the modal machine parks in the late region's free
+  0x4831+ space alongside render-cell and open )
+~lib/modal.tal
 ~lib/font-atlas-large.tal
 ( the render/gfx band code outgrew the code regions: gfx, render and
   layout park in the free 0x7600-0x8fff zone between the journal
@@ -575,10 +664,17 @@ BRK
 ~lib/plumb-word.tal
 ~lib/gfx.tal
 ~lib/render.tal
-~lib/render-caret.tal
 ( the §5.1 single-pass line scanner: headings and links accent, the
   punctuation and fence markers muted — the four-color body styling )
 ~lib/markdown.tal
+( the console front-end, spec §9: boot detection, terminal
+  setup/teardown, the §9.3 decoder and the SGR mouse; the repaint
+  walks the same structures the Screen renderer draws )
+~lib/console.tal
+~lib/condecode.tal
+~lib/conmatch.tal
+~lib/conpaint.tal
+~lib/connum.tal
 ( the shared theme module, app.md §5.2: the user .theme serves its
   own polarity side, the HIG §3 built-ins the other, Alt+I flips )
 ~../vendor/volvelle-lib/theme.tal

@@ -34,17 +34,33 @@
   the request wins over the recovery journal at the finalize )
 @lnk $2 &cur $2 &line $2 &col $2
 
+( the console front-end, spec §9: front-end mode, the decoder's
+  state, the probed terminal size, mouse flag, escape-sequence
+  accumulation and the caret cell the repaint tracks. The spec's
+  §2.1 offsets 0x7a-0x90 overlap its own xrec range; this register
+  file lays the group after lnk instead — file-relative addresses
+  are symbolic, the deviation is documented in CHANGELOG. )
+@con &mode $1 &esc $1 &rows $2 &cols $2 &flags $1 &seq $10 &cr $1 &cc $1 &gc $1
+( the console's entry points into the shared modules: the render
+  walk's cell, row-tail, blank-tail and gutter-number hooks and the
+  Ctrl+L resize verb park their routines here at console boot —
+  zero on the Screen front-end, so the shared modules carry no
+  console references and the test suites assemble unchanged )
+@con-fn &cell $2 &open $2 &row $2 &blank $2 &num $2 &resize $2
+
 ( -- constants -- )
 
-@GAP-BASE 90 00
+@GAP-BASE 98 00
 ( the 8x8 zoom atlas base — the Alt+T cycle target, docs/hig.md
   section 4.3. sys/zoom semantics: 0 = Standard 8x16 (default, zero
   keeps every existing layout), 1 = Compact 8x8. The Large 16x24
   atlas lives at RAM 0x4d00 (its glyphs are 48 bytes per glyph); the
-  data regions below move above it, and the gap starts at 0x9000 —
-  28,670 bytes of document arena, gfx and render parking in the free
+  data regions below move above it, and the gap starts at 0x9800 —
+  26,623 bytes of document arena, gfx and render parking in the free
   0x7600-0x8fff zone. The zoom-must-not-break rule trades a little
-  document size for the third zoom step. )
+  document size for the third zoom step, and the console front-end's
+  shared walk trades another 0x800 of arena for its code, a
+  documented deviation from the spec §3.1 map's 44 KB. )
 @FONT-ALT 38 50
 @GAP-END ff fe
 @UNDO-RING 62 00

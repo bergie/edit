@@ -20,9 +20,9 @@
   line-rows keep their own view-cols result underneath. )
 @line-cp-len ( L* -- n* )
 	DUP2 STH2
-	lines-end #9000 ADD2
+	lines-end ;GAP-BASE LDA2 ADD2
 	STH2r
-	lines-start #9000 ADD2
+	lines-start ;GAP-BASE LDA2 ADD2
 	render-visual-col
 	JMP2r
 
@@ -52,8 +52,8 @@
 	  stack where neither call can reach it, and the end is written
 	  after lines-end has done its own scratch work )
 	DUP2
-	lines-start #9000 ADD2 STH2
-	lines-end #9000 ADD2 ;tmp/b STA2
+	lines-start ;GAP-BASE LDA2 ADD2 STH2
+	lines-end ;GAP-BASE LDA2 ADD2 ;tmp/b STA2
 	STH2r ;tmp/a STA2
 	#0000 ;tmp/g STA2
 	&loop
@@ -75,7 +75,7 @@
 	;tmp/b LDA2 ;tmp/a STA2
 	&in-bounds
 	( back to a logical offset for the caller )
-	;tmp/a LDA2 #9000 SUB2
+	;tmp/a LDA2 ;GAP-BASE LDA2 SUB2
 	JMP2r
 
 ( -- : scroll view/top so the caret's wrapped row stays inside the
@@ -91,8 +91,8 @@
 	( the caret's line and sub-row — the sub-row seeds the accumulator:
 	  render-visual-col clobbers tmp/c-d, so no sub-row rides in them )
 	gap-cur lines-line-of ;tmp/m STA2
-	gap-cur #9000 ADD2
-	;tmp/m LDA2 lines-start #9000 ADD2
+	gap-cur ;GAP-BASE LDA2 ADD2
+	;tmp/m LDA2 lines-start ;GAP-BASE LDA2 ADD2
 	render-visual-col
 	view-cols DIV2
 	DUP2
@@ -100,8 +100,8 @@
 	( the caret's sub-row also parks in tmp/j for the down branch —
 	  the walk's render-visual-col calls clobber tmp/c-d )
 	;tmp/j STA2
-	;view/top LDA2 #9000 ADD2
-	;tmp/l LDA2 lines-start #9000 ADD2
+	;view/top LDA2 ;GAP-BASE LDA2 ADD2
+	;tmp/l LDA2 lines-start ;GAP-BASE LDA2 ADD2
 	render-visual-col
 	view-cols DIV2
 	;tmp/f LDA2 SWP2 SUB2 ;tmp/f STA2
@@ -159,8 +159,8 @@
 		  are not filled when the caret is above the top line. The line
 		  rides in tmp/e: render-visual-col clobbers tmp/b )
 		gap-cur lines-line-of ;tmp/e STA2
-		gap-cur #9000 ADD2
-		;tmp/e LDA2 lines-start #9000 ADD2
+		gap-cur ;GAP-BASE LDA2 ADD2
+		;tmp/e LDA2 lines-start ;GAP-BASE LDA2 ADD2
 		render-visual-col
 		view-cols DIV2 NIP
 		;tmp/a STA

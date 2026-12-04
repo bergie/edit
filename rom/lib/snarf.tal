@@ -49,7 +49,7 @@
 		;tmp/j LDA2 #0001 SUB2 ;tmp/j STA2
 	&have
 	( the File device reads RAM: the logical start needs the buffer base )
-	;tmp/m LDA2 #9000 ADD2
+	;tmp/m LDA2 ;GAP-BASE LDA2 ADD2
 	;tmp/j LDA2 ;tmp/m LDA2 SUB2
 	snarf-write
 	JMP2r

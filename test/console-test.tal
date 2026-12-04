@@ -1,0 +1,278 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( console-test.tal — TAP tests for the console front-end: the §9.3
+  decoder's ground table, the escape accumulation across vector calls
+  and the sequence dispatch — arrows, Home, Delete, the DSR size
+  reply and the SGR mouse. The funnel stubs record the decoded
+  events; the pointer dispatch mirrors the Screen front-end's ports.
+  Scratch: ev-n = the record count, the tables at ev-*. )
+
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|10 @Console &vector $2 &read $5 &type $1 &write $1 &error $1
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|a0 @File &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|80 @Controller &vector $2 &button $1 &key $1
+|20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
+|90 @Mouse &vector $2 &x $2 &y $2 &state $1 &pad $3 &scrollx $2 &scrolly $2
+
+|0100
+	tap-init
+	#0015 tap-plan
+
+	( the ground table: one byte, one event, §9.3 )
+	#61 con-decode
+	#0000 ev-at #0061 ;m-01 tap-is
+	#0001 con-decode
+	#0001 ev-at #0161 ;m-02 tap-is
+	#0a con-decode
+	#0002 ev-at #000d ;m-03 tap-is
+	#09 con-decode
+	#0003 ev-at #0009 ;m-04 tap-is
+	#1d con-decode
+	#0004 ev-at #0200 ;m-05 tap-is
+	( the esc: a lone ESC key, then the next byte reprocessed )
+	#1b con-decode
+	#61 con-decode
+	#0005 ev-at #001b ;m-06 tap-is
+	#0006 ev-at #0061 ;m-07 tap-is
+	( a lone ESC followed by a second ESC: two events, both ESC )
+	#1b con-decode
+	#1b con-decode
+	#0007 ev-at #001b ;m-08 tap-is
+	( the reprocess of the second ESC enters the esc state silently )
+	( the CSI arrows: the plain form only, the direction table )
+	#1b con-decode
+	#5b con-decode
+	#41 con-decode
+	#0009 ev-at #1000 ;m-10 tap-is
+	#1b con-decode
+	#4f con-decode
+	#44 con-decode
+	#000a ev-at #4000 ;m-11 tap-is
+	( Home, Delete, the ignored form )
+	#1b con-decode
+	#5b con-decode
+	#48 con-decode
+	#000b ev-at #0800 ;m-12 tap-is
+	#1b con-decode
+	#5b con-decode
+	#33 con-decode
+	#7e con-decode
+	#000c ev-at #007f ;m-13 tap-is
+	#1b con-decode
+	#5b con-decode
+	#32 con-decode
+	#7e con-decode
+	( the DSR size reply: rows;cols parked, no event )
+	#1b con-decode
+	#5b con-decode
+	#32 con-decode
+	#34 con-decode
+	#3b con-decode
+	#38 con-decode
+	#30 con-decode
+	#52 con-decode
+	#0018 ;con/rows LDA2 ;m-16 tap-is
+	#0050 ;con/cols LDA2 ;m-17 tap-is
+	( the SGR mouse: the press dispatches the pair, the motion drops )
+	#1b con-decode
+	#5b con-decode
+	#3c con-decode
+	#30 con-decode
+	#3b con-decode
+	#31 con-decode
+	#30 con-decode
+	#3b con-decode
+	#32 con-decode
+	#4d con-decode
+	#000d ev-at #0100 ;m-18 tap-is
+	( the x cell = (10-1)*8 = 72, the y cell = (2-1)*16 = 16 )
+	#000d ev-x-at #0048 ;m-19 tap-is
+	#000d ev-y-at #0010 ;m-20 tap-is
+	#000e ev-at #0000 ;m-21 tap-is
+	( the motion modifier: no event )
+	#1b con-decode
+	#5b con-decode
+	#3c con-decode
+	#32 con-decode
+	#30 con-decode
+	#3b con-decode
+	#35 con-decode
+	#3b con-decode
+	#35 con-decode
+	#4d con-decode
+	( the wheel: one tick up parks the scroll call )
+	#1b con-decode
+	#5b con-decode
+	#3c con-decode
+	#36 con-decode
+	#34 con-decode
+	#4d con-decode
+	#000f ev-at #7700 ;m-23 tap-is
+	( the End key: the tag caret runs to the tag length )
+	#0005 ;tag/len STA2
+	#0000 ;tag/cur STA2
+	#01 ;edit/focus STA
+	#1b con-decode
+	#5b con-decode
+	#46 con-decode
+	;tag/cur LDA2 #0005 ;m-24 tap-is
+	( the sequence overflow: 16 bytes reset the state and discard )
+	#1b con-decode
+	#5b con-decode
+	#31 con-decode
+	#2c con-decode
+	#32 con-decode
+	#3b con-decode
+	#33 con-decode
+	#3b con-decode
+	#34 con-decode
+	#3b con-decode
+	#35 con-decode
+	#3b con-decode
+	#36 con-decode
+	#3b con-decode
+	#37 con-decode
+	#3b con-decode
+	#38 con-decode
+	( the buffer is full: intro + 15 params; one more byte must
+	  reset the state and discard, Â§9.3 )
+	#31 con-decode
+	;con/esc LDA #00 SWP #0000 ;m-26 tap-is
+	#00 tap-done
+
+( i* -- 2* : the parked event pair at slot i, but in the high byte. )
+@ev-at ( i* -- pair* )
+	( the but byte parked as the pair's high byte, the key low )
+	;ev-t STA2
+	;ev-but ;ev-t LDA2 ADD2 LDA
+	#00 SWP #80 SFT2 STH2
+	;ev-key ;ev-t LDA2 ADD2 LDA
+	#00 SWP STH2r ADD2
+	JMP2r
+
+( i* -- x* : the parked mouse x at slot i. )
+@ev-x-at ( i* -- x* )
+	#10 SFT2 ;ev-mx ADD2 LDA2
+	JMP2r
+
+( i* -- y* : the parked mouse y at slot i. )
+@ev-y-at ( i* -- y* )
+	#10 SFT2 ;ev-my ADD2 LDA2
+	JMP2r
+
+( -- count* : the parked event count. )
+@ev-at-count ( -- n* )
+	;ev-n LDA #00 SWP
+	JMP2r
+
+( the funnel stubs: the decoded events park in the tables — but in
+  the low byte, key above it; mouse events park the ports )
+
+@ctrl-dispatch ( -- )
+	( the funnel reads the Controller ports the hardware vector parked )
+	.Controller/button DEI ;ev-but ;ev-n LDA #00 SWP ADD2 STA
+	.Controller/key DEI ;ev-key ;ev-n LDA #00 SWP ADD2 STA
+	;ev-n LDA INC ;ev-x STA
+	;ev-x LDA ;ev-n STA
+	JMP2r
+
+@mouse-dispatch ( -- )
+	( the mouse ports park with the ctrl pair zeroed, one slot )
+	.Mouse/state DEI ;ev-but ;ev-n LDA #00 SWP ADD2 STA
+	#00 ;ev-key ;ev-n LDA #00 SWP ADD2 STA
+	.Mouse/state DEI ;ev-ms ;ev-n LDA #00 SWP ADD2 STA
+	.Mouse/x DEI2 ;ev-mx ;ev-n LDA #00 SWP #10 SFT2 ADD2 STA2
+	.Mouse/y DEI2 ;ev-my ;ev-n LDA #00 SWP #10 SFT2 ADD2 STA2
+	;ev-n LDA INC ;ev-x STA
+	;ev-x LDA ;ev-n STA
+	JMP2r
+
+@view-scroll3 ( n* -- )
+	POP2
+	#77 ;ev-but ;ev-n LDA #00 SWP ADD2 STA
+	#00 ;ev-key ;ev-n LDA #00 SWP ADD2 STA
+	;ev-n LDA INC ;ev-x STA
+	;ev-x LDA ;ev-n STA
+	JMP2r
+
+@ev-n $1
+@ev-but $20
+@ev-key $20
+@ev-ms $20
+@ev-mx $40
+@ev-my $40
+@ev-t $2
+@ev-x $1
+@ev-y $1
+
+@modal-cp-left ( -- )
+	JMP2r
+
+@modal-moved ( -- )
+	JMP2r
+
+@con-paint ( -- )
+	JMP2r
+
+@con-cell-draw ( -- )
+	JMP2r
+
+@con-row-open ( -- )
+	JMP2r
+
+@con-row-tail ( -- )
+	JMP2r
+
+@con-blank-tail ( -- )
+	JMP2r
+
+@con-num ( -- )
+	JMP2r
+
+@open-poll ( -- )
+	JMP2r
+
+|2000
+~../vendor/tap/tap.tal
+~../rom/vars.tal
+~../rom/lib/lines.tal
+~../rom/lib/gap.tal
+~../rom/lib/gaplog.tal
+~../rom/lib/utf8.tal
+~../rom/lib/tag.tal
+~../rom/lib/mem.tal
+~../rom/lib/layout.tal
+~../rom/lib/markdown.tal
+~../rom/lib/wrap.tal
+~../rom/lib/wrapmove.tal
+~../rom/lib/journal.tal
+~../rom/lib/console.tal
+~../rom/lib/condecode.tal
+~../rom/lib/conmatch.tal
+( the assertion labels )
+@m-01 "a01 00
+@m-02 "a02 00
+@m-03 "a03 00
+@m-04 "a04 00
+@m-05 "a05 00
+@m-06 "a06 00
+@m-07 "a07 00
+@m-08 "a08 00
+@m-09 "a09 00
+@m-10 "a10 00
+@m-11 "a11 00
+@m-12 "a12 00
+@m-13 "a13 00
+@m-14 "a14 00
+@m-15 "a15 00
+@m-16 "a16 00
+@m-17 "a17 00
+@m-18 "a18 00
+@m-19 "a19 00
+@m-20 "a20 00
+@m-21 "a21 00
+@m-22 "a22 00
+@m-23 "a23 00
+@m-24 "a24 00
+@m-25 "a25 00
+@m-26 "a26 00

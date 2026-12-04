@@ -94,8 +94,8 @@
 	( the caret's sub-row within its line, for the gutter's accent
 	  number: render-visual-col clobbers tmp/a-d, so it runs FIRST,
 	  before the walk state (tmp/c-d) is established )
-	gap-cur #9000 ADD2
-	;line/cur LDA2 lines-start #9000 ADD2
+	gap-cur ;GAP-BASE LDA2 ADD2
+	;line/cur LDA2 lines-start ;GAP-BASE LDA2 ADD2
 	render-visual-col
 	view-cols DIV2 NIP
 	;view/col STA
@@ -147,10 +147,26 @@
 			( y = tag-h + r * cell-h, in tmp/e )
 			;tmp/g LDA #00 SWP render-cell-h MUL2 render-tag-h ADD2
 			;tmp/e STA2
+			( the console front-end separates the rows with CR LF and
+			  clears them to EOL — the fn pointer parks at console boot
+			  and reads zero on the Screen front-end, §9.5; row zero's
+			  separation came from the tag row's tail )
+			;con-fn/open LDA2 ORA #00 EQU ?&row-open
+			;tmp/g LDA #00 EQU ?&row-open
+			;con-fn/open LDA2 JSR2
+			!&row-go
+		&row-open
+		&row-go
 			( blank when beyond the phantom line )
 			;tmp/c LDA2 ;line/cnt LDA2 INC2 GTH2 ?&blank-row
 			( the gutter number when this row starts the line )
 			;tmp/f LDA2 ;tmp/c LDA2 lines-start EQU2 #00 EQU ?&draw-row
+			( the console front-end writes the same number as text —
+			  the fn pointer parks at console boot, §9.7 )
+			;con-fn/num LDA2 ORA #00 EQU ?&num-scr
+			;con-fn/num LDA2 JSR2
+			!&draw-row
+			&num-scr
 			( the gutter number, SPEC §6.1.3: absolute in Insert, the
 			  vim-style line distance in Normal/Visual, always absolute
 			  on the caret's own row; the color: muted (2) elsewhere,
@@ -199,6 +215,9 @@
 			;tmp/f LDA2 ;tmp/d LDA2 EQU2 ?&empty-mark
 			!&cells
 			&empty-mark
+				( the console's caret record reads tmp/i as the column —
+				  the ~ marker sits at cell zero, §5.1 )
+				#00 ;tmp/i STA
 				#02 ;tmp/q STA
 				;tmp/k LDA #00 SWP
 				;tmp/e LDA2
@@ -234,6 +253,11 @@
 				;tmp/f LDA2 INC2 ;tmp/f STA2
 				!&char
 			&row-done
+			( the console front-end closes the row: the end-of-line caret,
+			  the style reset and clear-to-EOL, §9.5 )
+			;con-fn/row LDA2 ORA #00 EQU ?&tail-done
+			;con-fn/row LDA2 JSR2
+		&tail-done
 			( the line's text exhausted ? the end-of-line position fit
 			  this row (i < cols) ? next line : an empty EOL row first )
 			;tmp/f LDA2 ;tmp/d LDA2 EQU2 #00 EQU ?&next-row
@@ -244,6 +268,10 @@
 			;tmp/c LDA2 lines-start ;tmp/f STA2
 			!&next-row
 			&blank-row
+				( the console front-end still closes the blank row, §9.5 )
+				;con-fn/blank LDA2 ORA #00 EQU ?&blank-go
+				;con-fn/blank LDA2 JSR2
+			&blank-go
 				( no drawing; the walk state stays parked )
 				;tmp/g LDA INC ;tmp/g STA
 				!&row

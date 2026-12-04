@@ -22,8 +22,8 @@
 	  tmp/c-d and line-rows does too, so C is recomputed from x inside
 	  &found instead of living in a slot across the walk )
 	render-top-line ;tmp/l STA2
-	;view/top LDA2 #9000 ADD2
-	;tmp/l LDA2 lines-start #9000 ADD2
+	;view/top LDA2 ;GAP-BASE LDA2 ADD2
+	;tmp/l LDA2 lines-start ;GAP-BASE LDA2 ADD2
 	render-visual-col
 	view-cols DIV2 NIP
 	;tmp/i STA
@@ -66,8 +66,8 @@
 	  both drains land after their calls )
 	;tmp/l LDA2 ;tmp/c LDA2 line-cp-off
 	;tmp/l LDA2 lines-end
-	#9000 ADD2 ;tmp/b STA2
-	#9000 ADD2 ;tmp/a STA2
+	;GAP-BASE LDA2 ADD2 ;tmp/b STA2
+	;GAP-BASE LDA2 ADD2 ;tmp/a STA2
 	&adv
 		;tmp/j LDA2 #0000 EQU2 ?&adv-done
 		;tmp/a LDA2 ;tmp/b LDA2 LTH2 #00 EQU ?&adv-done
@@ -76,7 +76,7 @@
 		;tmp/j LDA2 #0001 SUB2 ;tmp/j STA2
 		!&adv
 	&adv-done
-	;tmp/a LDA2 #9000 SUB2
+	;tmp/a LDA2 ;GAP-BASE LDA2 SUB2
 	JMP2r
 	&buf-end
 	gap-len

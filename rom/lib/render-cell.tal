@@ -13,6 +13,12 @@
 	;tmp/p STA
 	;tmp/o STA2
 	;tmp/n STA2
+	( the console front-end draws the same cell through Console/write
+	  — the shared walk feeds both, §9.5; the fn pointer parks at
+	  console boot and reads zero on the Screen front-end )
+	;con-fn/cell LDA2 ORA #00 EQU ?&screen
+	;con-fn/cell LDA2 JMP2
+	&screen
 	( inside the selection ? video inversion — the solid cell in ink
 	  on the background layer, then the glyph's ink pixels erased on
 	  the foreground layer so the paper shows through: the SPEC §5

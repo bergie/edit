@@ -1,0 +1,135 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( connum.tal — the console front-end's gutter numbers, cursor park
+  and SGR style tracking: the ported render-body number branches,
+  the |a-b| distance helper, the terminal hardware-cursor park for
+  Insert mode, and the style-change emission the repaint tracks.
+  Scratch: tmp/b = the number value, tmp/h = the pad width. )
+
+( -- : the gutter number for the row that starts its line. Ported
+  from render-body's num branches: muted elsewhere, accent on the
+  caret's own first wrapped row (view/row reads zero in this build,
+  so the test is the caret's sub-row == zero), absolute in Insert,
+  relative otherwise, and always absolute on the caret's own row.
+  The digits emit right-aligned into the gutter's cells. )
+@con-num ( -- )
+	gutter-w NIP #01 SUB ;tmp/h STA
+	( the absolute value first, muted by default — the branches
+	  below overwrite )
+	;tmp/c LDA2 ;tmp/b STA2
+	#02 ;tmp/q STA
+	;tmp/c LDA2 ;line/cur LDA2 EQU2 #00 EQU ?&other
+	( the caret's line: the caret's own first wrapped row = accent,
+	  absolute; a later wrapped row = relative, muted )
+	;view/row LDA ;view/col LDA EQU ?&emit
+	;tmp/c LDA2 ;line/cur LDA2 SUB2 con-abs
+	;tmp/b STA2
+	!&emit
+	&other
+		( Insert keeps absolute; Normal/Visual walk the distance )
+		;edit/mode LDA #01 EQU ?&emit
+		;tmp/c LDA2 ;line/cur LDA2 SUB2 con-abs
+		;tmp/b STA2
+	&emit
+	( the pad: the gutter cells minus one pad cell minus the digits )
+	;tmp/b LDA2 con-dec-len
+	;tmp/h LDA SWP SUB
+	&pad
+		DUP #00 EQU ?&pad-done
+		#20 con-out
+		#01 SUB
+		!&pad
+	&pad-done
+		POP
+		( the color, then the digits, then the reset )
+		;tmp/q LDA con-sgr
+		;tmp/b LDA2 con-dec
+		#00 con-sgr
+	JMP2r
+
+( a* b* -- d* : |a-b| — the two's complement through the sign mask,
+  branchless: XOR the mask complements when negative, the mask's low
+  bit adds the +1. )
+@con-abs ( a* b* -- d* )
+	SUB2
+	DUP2 #8000 AND2 #0f SFT2 #0001 SUB2 AND2
+	DUP2 STH2
+	EOR2
+	STH2r #0001 AND2
+	ADD2
+	JMP2r
+
+( -- : the terminal's cursor park, §9.7 — the tag caret when the tag
+  has focus, the caret's cell in body Insert mode; Normal mode and
+  Visual leave the hardware cursor wherever the last row ended. )
+@con-cursor ( -- )
+	;edit/focus LDA DUP #01 EQU ?&tag-caret
+	POP
+	;edit/mode LDA DUP #01 EQU ?&body-caret
+	POP
+	JMP2r
+	&tag-caret
+		POP
+		( the terminal cursor parks on the tag caret cell )
+		#0001
+		;con/cc LDA #00 SWP INC2
+		con-csr
+		JMP2r
+	&body-caret
+		( the caret cell ff = the walk never saw it = off-viewport )
+		POP
+		;con/cr LDA DUP #ff EQU ?&none
+		POP
+		( the row = the walk's + 2 below the tag, the col 1-based )
+		;con/cr LDA #00 SWP #0002 ADD2
+		;con/cc LDA #00 SWP INC2
+		con-csr
+		JMP2r
+		&none
+			POP
+		JMP2r
+
+( c^ -- : emit the style change when it differs from con/gc. Codes:
+  0 default, 1 reverse, 2 faint, 3 bold. )
+@con-style ( c^ -- )
+	DUP ;con/gc LDA EQU ?&same
+	DUP ;con/gc STA
+	DUP #00 EQU ?&s0
+	DUP #01 EQU ?&s1
+	DUP #02 EQU ?&s2
+	POP
+	#01 con-sgr
+	JMP2r
+	&s0 POP
+	#00 con-sgr
+	JMP2r
+	&s1 POP
+	#07 con-sgr
+	JMP2r
+	&s2 POP
+	#02 con-sgr
+	&same
+	POP
+	JMP2r
+
+( r* c* -- : position the terminal's hardware cursor, 1-based. )
+@con-csr ( r* c* -- )
+	#1b con-out
+	#5b con-out
+	con-dec
+	#3b con-out
+	con-dec
+	#48 con-out
+	JMP2r
+
+( n* -- n^ : the decimal digit count of n. )
+@con-dec-len ( n* -- n^ )
+	#00 ;tmp/h STA
+	&loop
+		DUP2 #0000 EQU2 ?&done
+		#000a DIV2
+		;tmp/h LDA INC ;tmp/h STA
+		!&loop
+	&done
+	POP2
+	;tmp/h LDA
+	JMP2r

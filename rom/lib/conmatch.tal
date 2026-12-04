@@ -1,0 +1,138 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( conmatch.tal — the console decoder's completed-sequence dispatch:
+  arrows, Home/End, the page keys, the SGR mouse and the DSR size
+  reply, plus the field parser they share. Label scope: the match
+  branches belong to con-decode's parent label, assembled right
+  after it. )
+
+@con-arr-tbl
+	10 20 80 40
+
+( n* -- : page the caret one viewport minus one line, §9.3. )
+@con-page ( n* -- )
+	( the row count comes from render-rows; a negative step runs
+	  wrap-vmove with the sign carried )
+	render-rows NIP #0001 SUB2
+	SWP2 SUB2
+	wrap-vmove
+	modal-moved
+	JMP2r
+
+( -- : the End key — caret to line end, §9.3. The tag end is its
+  buffer length; the body runs the $ sequence. )
+@con-goto-eol ( -- )
+	;edit/focus LDA #01 EQU ?&tag
+	;line/cur LDA2
+	DUP2 lines-len INC2 lines-goto
+	modal-cp-left
+	modal-moved
+	JMP2r
+	&tag
+		;tag/len LDA2 ;tag/cur STA2
+		#02 ;edit/dirty LDA ORA ;edit/dirty STA
+		JMP2r
+
+( -- : ground state of the decoder, §9.3's table. The byte on the
+  stack becomes one event; the tail returns to the caller's refresh. )
+@con-ground ( b^ -- )
+	DUP #00 EQU ?&wake
+	DUP #1b EQU ?&esc
+	DUP #08 EQU ?&bs
+	DUP #7f EQU ?&bs
+	DUP #0a EQU ?&enter
+	DUP #09 EQU ?&tab
+	DUP #1d EQU ?&plumb
+	DUP #20 LTH ?&ctrl
+	( printable and UTF-8 lead bytes: key with button 0 )
+	#00 SWP con-event
+	JMP2r
+	&wake
+		POP
+		( the NUL wake: consume-on-wake pass, no key event, §9.6 )
+		open-poll
+		JMP2r
+	&esc
+		POP #01 ;con/esc STA
+		JMP2r
+	&bs
+		POP #00 #08 con-event
+		JMP2r
+	&enter
+		POP #00 #0d con-event
+		JMP2r
+	&tab
+		POP #00 #09 con-event
+		JMP2r
+	&plumb
+		POP #02 #00 con-event
+		JMP2r
+	&ctrl
+		( the Ctrl chord: button = 1, key = byte + 0x60, §9.3 )
+		#60 ADD #01 SWP con-event
+		JMP2r
+
+( x* y* -- : park a decoded cell into the Mouse ports as pixel
+  coordinates — one cell of 8x16 at the console tier. )
+@con-mouse-place ( x* y* -- )
+	( x rides the bottom: stash y, run x, then restore )
+	STH2
+	#0001 SUB2 #0008 MUL2 .Mouse/x DEO2
+	STH2r #0001 SUB2 #0010 MUL2 .Mouse/y DEO2
+	JMP2r
+
+( slot* -- a* b* c* : parse the semicolon-separated fields of an
+  accumulated sequence up to (not including) the final byte — the
+  SGR mouse and the DSR size reply share the shape. A leading '<'
+  param marker is stepped past; fields park in tmp/a-c. )
+@con-parse3 ( slot* -- )
+	( the semicolon-separated fields of an accumulated sequence, up to
+	  (not including) the final byte — the SGR mouse and the DSR size
+	  reply share the shape. A leading '<' param marker is stepped
+	  past; the fields park in tmp/a-c, zero when absent.
+	  Scratch: tmp/f = the slot limit, tmp/g = the walk pointer,
+	  tmp/h = the state, tmp/j = the field accumulator, tmp/k = the
+	  digit, tmp/m-n = the digit and the field*10 shorts. )
+	;tmp/f STA2
+	( the walk from seq+1 )
+	;con/seq INC2 ;tmp/g STA2
+	;tmp/g LDA2 LDA #3c EQU ?&skip-lt
+	( not a '<': the stepped byte leaves the stack )
+	POP
+	!&fields
+	&skip-lt
+		;tmp/g LDA2 INC2 ;tmp/g STA2
+	&fields
+	#00 ;tmp/h STA
+	#0000 ;tmp/j STA2
+	&walk
+		( past the final's slot ? done )
+		;tmp/g LDA2 ;tmp/f LDA2 LTH2 #00 EQU ?&walk-done
+		;tmp/g LDA2 LDA
+		DUP #3b EQU ?&semi
+		( the digit: the tmp/k = the byte - 0x30 )
+		#30 SUB ;tmp/k STA
+		( the field = the field * 10 + the digit — the tmp/m = the
+		  digit short, the tmp/n = the field*10, both parked before
+		  the add so no value rides the stack across the calls )
+		;tmp/k LDA #00 SWP ;tmp/m STA2
+		;tmp/j LDA2 #000a MUL2 ;tmp/n STA2
+		;tmp/n LDA2 ;tmp/m LDA2 ADD2 ;tmp/j STA2
+		;tmp/g LDA2 INC2 ;tmp/g STA2
+		!&walk
+		&semi
+			( the semicolon byte drops )
+			POP
+			( the field lands per the state via the tmp/a-c table )
+			;tmp/j LDA2
+			;tmp/a ;tmp/h LDA #00 SWP #10 SFT2 ADD2
+			STA2
+			#0000 ;tmp/j STA2
+			;tmp/h LDA INC ;tmp/h STA
+			;tmp/g LDA2 INC2 ;tmp/g STA2
+			!&walk
+		&walk-done
+			( the final field parks the same way )
+			;tmp/j LDA2
+			;tmp/a ;tmp/h LDA #00 SWP #10 SFT2 ADD2
+			STA2
+			JMP2r

@@ -30,7 +30,7 @@
 	  also reads present; the write-failure re-check then catches
 	  the real absence on the first dispatch )
 	#7400 LDA #21 EQU #00 EQU
-	#00 SWP ;plumb STA
+	;plumb STA
 	JMP2r
 
 ( f* t* -- : copy the [f,t) offset range into the 12-byte plumb/dest
@@ -194,7 +194,7 @@
 	( the selection's span is the command text; it collapses and
 	  the mode returns to Normal after the run )
 	visual-span-any
-	#9000 SWP2 ADD2 SWP2
+	;GAP-BASE LDA2 SWP2 ADD2 SWP2
 	OVR2 SUB2
 	tag-command
 	#ffff ;sel/anchor STA2
@@ -213,7 +213,7 @@
 		JMP2r
 	&exec-run
 		( the staged span [tf, tt) read from the gap buffer )
-		#9000 ;plumb #000f ADD2 LDA2 ADD2
+		;GAP-BASE LDA2 ;plumb #000f ADD2 LDA2 ADD2
 		;plumb #0011 ADD2 LDA2 ;plumb #000f ADD2 LDA2 SUB2
 		tag-command
 		JMP2r

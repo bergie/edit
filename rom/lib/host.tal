@@ -169,6 +169,16 @@
 @act-redraw ( -> )
 	#02 ;edit/dirty LDA ORA ;edit/dirty STA
 	JMP2r
+( -- : Ctrl+L re-probes the terminal size and re-applies mouse
+  tracking, §9.2.4 — the only resize path a console has. The verb
+  dispatches through the fn pointer parked at console boot; the
+  Screen front-end reads zero and does nothing. )
+@act-ctty ( -- )
+	;con-fn/resize LDA2 ORA #00 EQU ?&screen
+	;con-fn/resize LDA2 JSR2
+	&screen
+		JMP2r
+
 @act-abort ( -> )
 	#01 .System/state DEO
 	JMP2r
@@ -199,6 +209,7 @@
 	01 63 =act-snarf-copy =dict-copy
 	01 78 =act-snarf-cut =dict-cut
 	01 76 =act-snarf-paste =dict-paste
+	01 0c =act-ctty =dict-ctty
 	02 69 =theme/flip =dict-invert
 	02 70 =act-plumb =dict-plumb
 	}
@@ -215,6 +226,7 @@
 @dict-invert "Invert 00
 @dict-plumb "Plumb 00
 @dict-paste "Paste 00
+@dict-ctty "Screen 00
 
 ( the packed blocks: offsets are 0 Put / 4 Exit / 9 Abort / f Undo
   and 0 commit / f unsaved / 2a no-file — sizes: Put 4, Exit 5,

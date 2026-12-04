@@ -9,7 +9,7 @@
 
 ( -- )
 @gap-init ( -- )
-	#9000 DUP2 ;buf/base STA2
+	;GAP-BASE LDA2 DUP2 ;buf/base STA2
 	;buf/gap-s STA2
 	( the gap spans the whole free arena; gs == ge means empty content )
 	#fffe DUP2

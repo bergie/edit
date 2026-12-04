@@ -1,0 +1,151 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( conpaint.tal — the Console front-end's repaint, spec §9.5/§9.7.
+  The body walk is render.tal's: render-cell dispatches to
+  con-cell-draw when the console front-end is live, so both
+  front-ends draw the same cell stream. The console maps the §5
+  palette to SGR attributes — ink = default, muted = faint,
+  accent = bold; the Normal-mode cursor and the Visual selection =
+  reverse video; the Insert-mode caret parks the terminal's hardware
+  cursor on the cell. Rows separate with CR LF and clear to EOL. )
+
+@con-s-clear 1b 5b 32 4a 1b 5b 48 00
+
+( -- : full repaint — clear, tag bar, gutter, body rows, cursor. )
+@con-paint ( -- )
+	;con-s-clear con-out-str
+	#00 ;con/gc STA
+	( the caret cell: parked off-viewport until the walk sees it )
+	#ff ;con/cr STA
+	con-tag-row
+	render-body
+	con-cursor
+	JMP2r
+
+( -- : the tag bar row — terminal row 1: the tag text, the
+  right-aligned status overwriting the tail when they meet (the
+  Screen renderer's draw order), then CR LF. )
+@con-tag-row ( -- )
+	;con/cols LDA2 ;tmp/m STA2
+	#0000 ;tmp/l STA2
+	;status str-len ;tmp/n STA2
+	( the tag caret's cell parks for con-cursor when focused )
+	;edit/focus LDA DUP #01 EQU ?&focus-tag
+	POP
+	!&cell
+	&focus-tag
+		POP
+		#00 ;con/cr STA
+		#7200 ;tag/cur LDA2 ADD2 #7200 render-visual-col
+		;con/cc STA
+	&cell
+		;tmp/l LDA2 ;tmp/m LDA2 LTH2 #00 EQU ?&row-done
+		( the status window: col >= cols - statuslen ? the status byte )
+		;tmp/m LDA2 ;tmp/n LDA2 SUB2 ;tmp/l LDA2 LTH2 ?&status-cell
+		( the tag byte when within the tag, else blank )
+		;tmp/l LDA2 ;tag/len LDA2 LTH2 #00 EQU ?&blank
+		;tmp/l LDA2 #7200 ADD2 DUP2 LDA con-cell
+		!&next
+		&status-cell
+			( the status byte at the offset within the window )
+			;tmp/l LDA2 ;tmp/m LDA2 ;tmp/n LDA2 SUB2 SUB2
+			#00 SWP #00 SWP ADD2 ;status ADD2 DUP2 LDA con-cell
+			!&next
+		&blank
+			#20 con-out
+		&next
+			;tmp/l LDA2 INC2 ;tmp/l STA2
+			!&cell
+	&row-done
+		( the tag row spans the full width and the default style )
+		#0d con-out
+		#0a con-out
+		JMP2r
+
+( x* y* byte^ -- : the console front-end's cell — the walk's pointer
+  decides the caret and selection styles, the §5.1 color maps to the
+  SGR attribute, the codepoint emits as UTF-8, §9.7. Reads the walk
+  state render-body holds live: f = the byte pointer, g = the row,
+  i = the cell column, l-m = the selection bounds, q = the color. )
+@con-cell-draw ( -- )
+	( the caret's cell: reverse, and the park's coordinates ride out )
+	;tmp/f LDA2 gap-cur EQU2 #00 EQU ?&style
+	#01 ;tmp/q STA
+	;tmp/g LDA ;con/cr STA
+	;tmp/i LDA ;con/cc STA
+	!&draw
+	&style
+	( the selection: the pointer inside [tmp/l, tmp/m) = reverse )
+	;tmp/f LDA2 ;tmp/l LDA2 LTH2 ?&color
+	;tmp/f LDA2 ;tmp/m LDA2 LTH2 ?&reverse
+	&color
+		( the §5.1 color to the SGR attribute: 1 = default,
+		  2 = faint, 3 = bold )
+		;tmp/q LDA DUP #01 EQU ?&plain
+		POP
+		!&draw
+	&plain
+		POP
+		#00 ;tmp/q STA
+	&reverse
+		#01 ;tmp/q STA
+	&draw
+		;tmp/q LDA con-style
+		( the cell's codepoint: the lead plus its continuation bytes
+		  ride raw from the walk's pointer, §9.7 )
+		;tmp/f LDA2 ;tmp/p LDA con-cell
+	JMP2r
+
+( -- : the row separation — CR LF between the body rows, the tag
+  row's tail having closed row zero, §9.5. )
+@con-row-open ( -- )
+	;tmp/g LDA DUP #00 EQU ?&plain
+	POP
+	#0d con-out
+	#0a con-out
+	JMP2r
+	&plain
+		POP
+	JMP2r
+
+( -- : the row tail after the cells — the end-of-line caret when the
+  caret rests at the line's end with row room left, then the style
+  reset and clear-to-EOL so short lines leave no stale columns. )
+@con-row-tail ( -- )
+	( the caret at the line's end ? the end-of-line position fills
+	  the row's next cell — the last line's end has no newline cell
+	  to ride, the caret parks there )
+	;tmp/f LDA2 ;tmp/d LDA2 EQU2 #00 EQU ?&no-eol
+	;tmp/f LDA2 gap-cur EQU2 #00 EQU ?&no-eol
+	;tmp/i LDA ;tmp/j LDA EQU ?&no-eol
+	#01 con-style
+	#20 con-out
+	#00 con-style
+	;tmp/g LDA ;con/cr STA
+	;tmp/i LDA ;con/cc STA
+	;tmp/i LDA INC ;tmp/i STA
+	&no-eol
+	( the style resets — ESC[K would paint the clear in the current
+	  attribute otherwise )
+	;con/gc LDA DUP #00 EQU ?&plain
+	POP
+	#00 con-sgr
+	#00 ;con/gc STA
+	!&clear
+	&plain
+		POP
+	&clear
+		#4b con-esc1
+	JMP2r
+
+( -- : the blank row's tail — the style reset and clear-to-EOL. )
+@con-blank-tail ( -- )
+	;con/gc LDA DUP #00 EQU ?&plain
+	POP
+	#00 con-sgr
+	#00 ;con/gc STA
+	!&clear
+	&plain
+		POP
+	&clear
+		#4b con-esc1
+	JMP2r
