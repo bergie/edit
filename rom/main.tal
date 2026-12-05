@@ -70,9 +70,11 @@ BRK
 	"bergie 0a
 	"2026-11-29 0a
 	"Modal 20 "text 20 "editor 00
-	04
+	05
 	56 0050 ( Varvara 80K )
 	57 0064 ( Volvelle platform 100K )
+	58 005a ( utility bundle degree, 90K — SPEC.md; app.md §7.1:
+	  the signed manifest's version= line derives from this field )
 	83 =appicon ( 24x24 icon, docs/hig.md section 8.1 )
 	a0 =manifest/dat ( action vocabulary )
 
