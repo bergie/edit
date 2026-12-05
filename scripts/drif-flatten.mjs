@@ -1,3 +1,4 @@
+// @ts-check
 // SPDX-License-Identifier: EUPL-1.2
 // drif-flatten.mjs — resolve the ~include tree of rom/main.tal into one
 // source file for the drifblim assembler.
@@ -43,6 +44,7 @@ const loadSyms = () => {
 	return syms;
 };
 
+/** @param {string} part @param {Map<string, number>} syms @returns {string} */
 const foldPart = (part, syms) => part.replace(/(^|[\s;.=])([a-zA-Z][a-zA-Z0-9/-]*)/g, (tok, pre, name) => {
 	const addr = syms.get(name);
 	if (addr === undefined) return tok;
@@ -73,8 +75,10 @@ const foldPart = (part, syms) => part.replace(/(^|[\s;.=])([a-zA-Z][a-zA-Z0-9/-]
 // flattener emits the includes verbatim. Inlining literal addresses here
 // was only needed for the drifblim path and was the source of the stale
 // fold and comment/string corruption bugs.
+/** @param {string} line @param {Map<string, number>} syms @returns {string} */
 const foldLine = (line, syms) => line;
 
+/** @param {string} file @param {Set<string>} [seen] @param {Map<string, number>} [syms] @returns {string} */
 const flatten = (file, seen = new Set(), syms = loadSyms()) => {
 	const path = resolve(file);
 	if (seen.has(path)) return "";

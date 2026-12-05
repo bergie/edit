@@ -1,3 +1,4 @@
+// @ts-check
 // SPDX-License-Identifier: EUPL-1.2
 // prevars-check.mjs — guard against the register-page collision: the code
 // included before rom/vars.tal must end below the |2f00 register page, or the
@@ -17,7 +18,7 @@ if (!symPath) {
 // assembled routines and the app breaks in ways the suites cannot see.
 // GAP-BASE reads from vars.tal so the two move together.
 const GAP_BASE = parseInt(
-	readFileSync("rom/vars.tal", "utf8").match(/@GAP-BASE ([0-9a-f]{2}) ([0-9a-f]{2})/)?.splice(1).join(""), 16,
+	/** @type {RegExpMatchArray} */ (readFileSync("rom/vars.tal", "utf8").match(/@GAP-BASE ([0-9a-f]{2}) ([0-9a-f]{2})/)).splice(1).join(""), 16,
 );
 const romPath = symPath.replace(/\.sym$/, "");
 const romEnd = 0x0100 + statSync(romPath).size;
@@ -26,6 +27,7 @@ if (Number.isNaN(GAP_BASE) || romEnd > GAP_BASE) {
 	process.exit(1);
 }
 const d = readFileSync(symPath);
+/** @type {Array<[number, string]>} */
 const syms = [];
 let i = 0;
 while (i + 2 < d.length) {
@@ -36,13 +38,14 @@ while (i + 2 < d.length) {
 	syms.push([a, d.slice(i, j).toString("utf8")]);
 	i = j + 1;
 }
+/** @type {Map<string, Array<[number, string]>>} */
 const byParent = new Map();
 for (const [a, n] of syms) {
 	const s = n.indexOf("/");
 	if (s < 0) continue;
 	const p = n.slice(0, s);
 	if (!byParent.has(p)) byParent.set(p, []);
-	byParent.get(p).push([a, n]);
+	/** @type {Array<[number, string]>} */ (byParent.get(p)).push([a, n]);
 }
 let bad = 0;
 for (const [p, list] of byParent) {

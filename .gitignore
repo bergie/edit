@@ -4,3 +4,5 @@ edit.state
 build/
 rom/build/
 toolchain/
+node_modules/
+.DS_Store

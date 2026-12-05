@@ -68,15 +68,17 @@ $(FLAT): $(TALS) rom/lib/font-atlas.tal rom/lib/font-atlas-zoom.tal rom/lib/font
 
 $(ROM): $(FLAT)
 	@mkdir -p rom/build
-	@PIUXNPKG=$(PIUXNROOT) node scripts/assemble-flat.mjs $(FLAT) $@
-	@node scripts/prevars-check.mjs rom/edit.rom.sym
+	@PIUXNPKG=$(PIUXNROOT) node scripts/assemble.mjs $(ROM)
 
-# Re-assemble and compare against the committed ROM.
+# Re-assemble and compare against the committed ROM (utility.md §6.3:
+# both .tal source and assembled .rom are committed, verified here).
 check: $(FLAT)
 	@mkdir -p build
-	@PIUXNPKG=$(PIUXNROOT) node scripts/assemble-flat.mjs $(FLAT) build/edit.check.rom
+	@PIUXNPKG=$(PIUXNROOT) node scripts/assemble.mjs build/edit.check.rom
 	@cmp -s build/edit.check.rom $(ROM) && echo "ROM up to date" || { echo "$(ROM) out of date — run make rom and commit"; exit 1; }
-	@node scripts/prevars-check.mjs build/edit.check.rom.sym
+
+run: $(ROM)
+	@$(UXN2) $(ROM)
 
 test:
 	@node --input-type=module -e 'const {runTests} = await import(process.env.PIUXN); for (const f of process.argv.slice(1)) { const r = await runTests(f, {maxCycles: 4_000_000}); if (!r.ok) { console.error("FAIL " + f); if (r.lintBlock) console.error(r.lintBlock); if (r.failure) console.error(r.failure); if (r.output) console.error(r.output); process.exitCode = 1; } else { console.log("PASS " + f + " (" + r.assertions + " ok, " + r.cycles + " cycles)"); } }' $(wildcard test/*-test.tal)

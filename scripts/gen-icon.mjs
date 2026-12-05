@@ -1,3 +1,4 @@
+// @ts-check
 // SPDX-License-Identifier: EUPL-1.2
 // Generate edit.rom's 24x24 app icon as Uxntal data in the Varvara chr
 // format (144 bytes, nine 8x8 2bpp tiles in row-major order, channel 1
@@ -11,6 +12,7 @@
 
 function editorIcon() {
 	const set = new Set()
+	/** @param {number} x @param {number} y */
 	const px = (x, y) => set.add(y * 24 + x)
 	// left bracket: vertical bar + top/bottom stubs
 	for (let y = 3; y <= 20; y++) {

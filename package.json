@@ -1,0 +1,22 @@
+{
+  "name": "edit",
+  "version": "90K",
+  "description": "edit.rom — a Volvelle text editor for Uxn/Varvara (SPEC.md, 90K): one binary, Screen and Console front-ends, target LilyGO T-Deck Max",
+  "license": "EUPL-1.2",
+  "type": "module",
+  "scripts": {
+    "rom": "node scripts/assemble.mjs",
+    "check": "tsc --noEmit -p jsconfig.json",
+    "test": "make test",
+    "lint": "make lint",
+    "vendor": "node scripts/vendor.mjs --check",
+    "start": "make run"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.9.2"
+  }
+}
