@@ -723,7 +723,7 @@
 	$6c00 &memend
 
 @syms/mem ( addr*, SymType, len, dict*, ?\0 )
-	$3800 &memend
+	$3f00 &memend
 
 @rom/mem ( zeropage )
 	$100

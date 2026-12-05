@@ -696,3 +696,5 @@ JMP2r
 ( the shared theme module, app.md §5.2: the user .theme serves its
   own polarity side, the HIG §3 built-ins the other, Alt+I flips )
 ~../vendor/volvelle-lib/theme.tal
+
+~vars.tal
