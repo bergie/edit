@@ -17,3 +17,5 @@ The `90K` spec documents the register file at its real placement (§2.1: fixed R
 `USER-GUIDE.md` is a user-facing document — it must be kept up to date with every behavior change. When a change lands that alters what a user sees or how the editor behaves, update the guide in the same round (the CHANGELOG's Unreleased entry signals what needs reflecting); do not let the guide drift.
 
 Build and test with `make` (`make rom`, `make check`, `make test`, `make lint`). No Node/JS build tooling beyond the assembler fallback that `make` invokes.
+
+In this repository coding agents _are_ allowed to make commits. Each commit must be atomic, keep the build green, and the commit message must be a short clear single-liner.
