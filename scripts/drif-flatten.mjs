@@ -64,7 +64,11 @@ const foldPart = (part, syms) => part.replace(/(^|[\s;.=])([a-zA-Z][a-zA-Z0-9/-]
 	return pre + "60 " + addr.toString(16).padStart(4, "0");
 });
 
-// strings and comments are untouched: only code tokens get folded
+// strings and comments are untouched: only code tokens get folded.
+// Text folded inside comments is harmless — the assembler skips "( ... )"
+// contents — but comment depth cannot be tracked here because comment
+// prose contains unbalanced brackets (e.g. "[tmp/l, tmp/m)" ranges),
+// which would stick the depth > 0 and silently disable all folding.
 const foldLine = (line, syms) => line.split(/("[^"\n]*")/).map(part => part.startsWith('"') ? part : foldPart(part, syms)).join("");
 
 const flatten = (file, seen = new Set(), syms = loadSyms()) => {

@@ -142,15 +142,15 @@
 	#00ff ;&boundary STA2
 	#0100 !/<set-head>
 
-	&mmu-wipe [ 00 ff00 0002 0000 00 ]
+	&mmu-wipe [ 00 ff00 0001 0000 00 ]
 
 @rom/get ( addr* -- byte )
 	,&src STR2
 	;&mmu-get .System/expansion DEO2
 	[ LIT &buf $1 ] JMP2r
 
-	&mmu-put [ 00 0001 0002 &dst $2 &v $1 ]
-	&mmu-get [ 01 0001 0002 &src $2 0000 =&buf ]
+	&mmu-put [ 00 0001 0001 &dst $2 &v $1 ]
+	&mmu-get [ 01 0001 0001 &src $2 0000 =&buf ]
 
 @rom/validate-support ( -- t )
 	#d6 DUP #dead STH2k /<put>

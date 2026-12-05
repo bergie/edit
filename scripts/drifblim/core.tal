@@ -356,6 +356,9 @@
 	[ LIT2 &ptr =&mem ] INC2k INC2 ,&ptr STR2
 	DUP2 ;&memend LTH2 ?{
 		POP2 ;&mem
+		( dbg ) ;&mem info/<pdec> #2c .Console/error DEO
+		( dbg ) DUP2 info/<pdec> #2c .Console/error DEO
+		( dbg ) ;&memend info/<pdec> #0a .Console/error DEO
 		( ! ) ;dict/Symbols info/<error-exceeded> }
 	STA2
 	JMP2r
@@ -429,9 +432,7 @@
 		DUP2 rom/get-head
 		( addr* ) /<push-short>
 		( symbol* ) /<push-short>
-		( type-fn* ) [ LIT2 &type $2 ] /<push-short>
-		( scope* ) [ LIT2 &scope $2 ] /<push-short>
-		( line* ) ;token/line LDA2 /<push-short> }
+		( type-fn* ) [ LIT2 &type $2 ] /<push-short> }
 	( | mark as used )
 	.SymType/used syms/set-flag LDA2 JMP2r
 
@@ -464,7 +465,7 @@
 		DUP2 ;info/ref STA2
 		DUP2k #0004 ADD2 LDA2
 		( ref* <> ) JSR2
-		( ) #000a ADD2 !/>l
+		( ) #0006 ADD2 !/>l
 
 @refs/resolve-sym ( ref* -- ref* sym/addr* )
 	LDA2k rom/<set-head>
@@ -496,9 +497,7 @@
 	( ! ) ;dict/too-far !info/<error-resolution>
 
 @refs/<record-scope> ( sym* -- )
-	DUP2 #0004 ADD2 LDA2 LDA2 #cebb NEQ2 ?{ POP2 JMP2r }
-	;&scope STA2
-	JMP2r
+	POP2 JMP2r
 
 (
 @|Rom )
@@ -610,10 +609,7 @@
 	/<print>
 	;dict/spacer /<print>
 	( ref* sym* ) [ LIT2 &ref $2 ] INC2k INC2 LDA2
-	( ref* sym/name* ) #0004 ADD2 LDA2 /<print>
-	( ref* ref/line* ) DUP2 #0008 ADD2 LDA2
-	( line* ref/scope* ) SWP2 #0006 ADD2 LDA2
-	( line* scope/name* ) #0004 ADD2 LDA2 !/<print-location>
+	( ref* sym/name* ) #0004 ADD2 LDA2 !/<print-lb>
 
 @info/<error-exceeded> ( topic* -- )
 	;dict/exceeded SWP2 !/<error-token>
@@ -717,13 +713,13 @@
 	$200 &memend
 
 @dict/mem ( str\0, str\0, str\0, .. )
-	$5400 &memend
+	$6800 &memend
 
-@refs/mem ( addr*, symbol*, type-fn*, scope*, line* )
-	$6c00 &memend
+@refs/mem ( addr*, symbol*, type-fn* )
+	$5c00 &memend
 
 @syms/mem ( addr*, SymType, len, dict*, ?\0 )
-	$3f00 &memend
+	$2800 &memend
 
 @rom/mem ( zeropage )
 	$100
