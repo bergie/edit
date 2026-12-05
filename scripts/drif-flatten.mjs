@@ -69,7 +69,11 @@ const foldPart = (part, syms) => part.replace(/(^|[\s;.=])([a-zA-Z][a-zA-Z0-9/-]
 // contents — but comment depth cannot be tracked here because comment
 // prose contains unbalanced brackets (e.g. "[tmp/l, tmp/m)" ranges),
 // which would stick the depth > 0 and silently disable all folding.
-const foldLine = (line, syms) => line.split(/("[^"\n]*")/).map(part => part.startsWith('"') ? part : foldPart(part, syms)).join("");
+// The JS assembler resolves all references itself (two-pass), so the
+// flattener emits the includes verbatim. Inlining literal addresses here
+// was only needed for the drifblim path and was the source of the stale
+// fold and comment/string corruption bugs.
+const foldLine = (line, syms) => line;
 
 const flatten = (file, seen = new Set(), syms = loadSyms()) => {
 	const path = resolve(file);

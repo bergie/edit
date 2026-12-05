@@ -1,18 +1,19 @@
 # edit.rom — Volvelle text editor (SPEC.md, version 100K)
 #
-# Assembles rom/main.tal into rom/edit.rom with the patched drifblim
-# assembler ROM on uxn2. The vendored drifblim treats ~includes as a
-# terminal descent, so scripts/drif-flatten.mjs resolves the include tree
-# into one file first; the assembler's pending-reference table and token
-# dictionary are widened in scripts/drifblim/ (the upstream tables overflow
-# on this tree). The JS assembler from the pi-uxn dev tooling runs the
-# test suites only.
+# Assembles rom/main.tal into rom/edit.rom with the pi-uxn JS assembler:
+# scripts/drif-flatten.mjs resolves the ~include tree into one file (the
+# multi-region layout pads to lower addresses, so the assembler runs with
+# the rewind guard relaxed), and the assembler resolves all references
+# itself in two passes. The drifblim ROM path (toolchain/, scripts/
+# drifblim/) remains for the self-hosting goal but is not on the build
+# path today.
 
 UXN2   ?= $(HOME)/Projects/uxn2/bin/uxn2
 DRIF   := toolchain/drifblim.rom
 FLAT   := rom/build/edit-flat.tal
 PIUXN  ?= $(HOME)/.pi/agent/npm/node_modules/@meri-imperiumi/pi-uxn/src/runner.js
 PIUXNASM ?= $(HOME)/.pi/agent/npm/node_modules/@meri-imperiumi/pi-uxn/src/assembler.js
+PIUXNROOT ?= $(HOME)/.pi/agent/npm/node_modules/@meri-imperiumi/pi-uxn
 export PIUXN PIUXNASM
 
 TALS := $(wildcard rom/*.tal) $(wildcard rom/lib/*.tal) scripts/drifblim/core.tal
@@ -65,28 +66,18 @@ $(FLAT): $(TALS) rom/lib/font-atlas.tal rom/lib/font-atlas-zoom.tal rom/lib/font
 	@mkdir -p rom/build
 	@node scripts/drif-flatten.mjs
 
-$(ROM): $(FLAT) $(DRIF)
+$(ROM): $(FLAT)
 	@mkdir -p rom/build
-	@for i in 1 2 3; do \
-	  $(UXN2) $(DRIF) $(FLAT) $@ > /dev/null; \
-	  node scripts/drif-flatten.mjs; \
-	done
-	@$(UXN2) $(DRIF) $(FLAT) $@ > /dev/null
+	@PIUXNPKG=$(PIUXNROOT) node scripts/assemble-flat.mjs $(FLAT) $@
 	@node scripts/prevars-check.mjs rom/edit.rom.sym
-	@echo "ROM assembled: $(ROM)"
 
 # Re-assemble and compare against the committed ROM.
-check: $(FLAT) $(DRIF)
+check: $(FLAT)
 	@mkdir -p build
-	@for i in 1 2 3; do \
-	  $(UXN2) $(DRIF) $(FLAT) build/edit.check.rom > /dev/null; \
-	  node scripts/drif-flatten.mjs; \
-	done
-	@$(UXN2) $(DRIF) $(FLAT) build/edit.check.rom > /dev/null
+	@PIUXNPKG=$(PIUXNROOT) node scripts/assemble-flat.mjs $(FLAT) build/edit.check.rom
 	@cmp -s build/edit.check.rom $(ROM) && echo "ROM up to date" || { echo "$(ROM) out of date — run make rom and commit"; exit 1; }
 	@node scripts/prevars-check.mjs build/edit.check.rom.sym
 
-# Assemble and run every TAP test rom via the pi-uxn dev tooling.
 test:
 	@node --input-type=module -e 'const {runTests} = await import(process.env.PIUXN); for (const f of process.argv.slice(1)) { const r = await runTests(f, {maxCycles: 4_000_000}); if (!r.ok) { console.error("FAIL " + f); if (r.lintBlock) console.error(r.lintBlock); if (r.failure) console.error(r.failure); if (r.output) console.error(r.output); process.exitCode = 1; } else { console.log("PASS " + f + " (" + r.assertions + " ok, " + r.cycles + " cycles)"); } }' $(wildcard test/*-test.tal)
 
