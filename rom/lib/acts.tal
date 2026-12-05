@@ -8,14 +8,18 @@
 
 ( s* len* -- : execute the Acme tag command segment. The ex line
   (§6.3 rule 7) shares this dispatcher: lowercase [:]w [:]wq [:]q [:]q!
-  tokens, colon stripped, Acme verbs stay capitalized. )
+  tokens, the colon optional so the bar's bare `q` and a selection-`
+  executed `q` reach the same verbs, Acme verbs stay capitalized. )
 @tag-command ( s* len* -- )
 	;tmp/e STA2
 	;tmp/b STA2
 	;tmp/e LDA2 #0000 EQU2 ?&verbs
-	;tmp/b LDA2 LDA #3a EQU #00 EQU ?&verbs
+	( a colon summons the ex line: strip it and its length — a bare
+	  short token flows through the same gate below )
+	;tmp/b LDA2 LDA #3a EQU #00 EQU ?&bare
 	;tmp/b LDA2 INC2 ;tmp/b STA2
 	;tmp/e LDA2 #0001 SUB2 ;tmp/e STA2
+	&bare
 	( only one- and two-byte verbs are ex — GTH2 answers one byte,
 	  so the DUP2/SWP2/POP2 dance here ran SWP2 on an odd stack and
 	  the comparison read garbage; the plain short compare suffices )

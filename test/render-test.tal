@@ -33,12 +33,12 @@
 	#03e8 ;line/cnt STA2 gutter-w #0028 ;m-gut1000 tap-is
 
 	( render-num leaves the stack empty; the sprite addr read-back pins
-	  the drawn glyph to the digit's atlas slot. The harness's stack-leak
-	  check catches the done-branch underflow class automatically )
-	#0008 #0001 #01 render-num
-	.Screen/addr DEI2 ;font-ptr LDA2 ADD2
-	( sprite ran 2 blocks: rA advanced 0x10 past the digit's slot )
-	;tmp/a LDA #20 SUB #00 SWP #40 SFT2 #0010 ADD2
+	  the drawn glyph to the digit's atlas slot (addr parks on the slot,
+	  probed: addr - font-ptr = (digit - 0x20) << 4). The harness's
+	  stack-leak check catches the done-branch underflow class automatically )
+	#0008 #0001 render-num
+	.Screen/addr DEI2 ;font-ptr LDA2 SUB2
+	;tmp/a LDA #20 SUB #00 SWP #40 SFT2
 	;m-num tap-is
 
 	tap-done
@@ -57,20 +57,20 @@ BRK
 @m-gut1000 "gut1000=40 00
 @m-num "num-addr 00
 
-~../rom/lib/lines.tal
-~../rom/lib/gap.tal
-~../rom/lib/gaplog.tal
-~../rom/lib/utf8.tal
-~../rom/lib/tagcmd.tal
-~../rom/lib/tag.tal
-~../rom/lib/mem.tal
-~../rom/lib/gfx.tal
-~../vendor/tap/tap.tal
-~../rom/lib/layout.tal
-~../rom/lib/render-cell.tal
-~../rom/lib/render-caret.tal
-~../rom/lib/wrap.tal
-~../rom/vars.tal
-~../rom/lib/font-atlas.tal
-~../rom/lib/mdrow.tal
-~../rom/lib/markdown.tal
+~rom/lib/lines.tal
+~rom/lib/gap.tal
+~rom/lib/gaplog.tal
+~rom/lib/utf8.tal
+~rom/lib/tagcmd.tal
+~rom/lib/tag.tal
+~rom/lib/mem.tal
+~rom/lib/gfx.tal
+~vendor/tap/tap.tal
+~rom/lib/layout.tal
+~rom/lib/render-cell.tal
+~rom/lib/render-caret.tal
+~rom/lib/wrap.tal
+~rom/vars.tal
+~rom/lib/font-atlas.tal
+~rom/lib/mdrow.tal
+~rom/lib/markdown.tal

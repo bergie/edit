@@ -58,8 +58,11 @@
 	( the selection's span is the command text; it collapses and
 	  the mode returns to Normal after the run )
 	visual-span-any
-	;GAP-BASE LDA2 SWP2 ADD2 SWP2
+	( f* t* -- s* len* : the span becomes the absolute start and the
+	  length — start = f + base, len = t - f )
 	OVR2 SUB2
+	SWP2 ;GAP-BASE LDA2 ADD2
+	SWP2
 	tag-command
 	#ffff ;sel/anchor STA2
 	#00 ;edit/mode STA
