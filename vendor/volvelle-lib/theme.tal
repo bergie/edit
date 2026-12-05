@@ -24,9 +24,9 @@
 ( caller need not mark anything dirty. )
 
 ( the state registers — theme/polar, theme/user-pol, theme/user —
-  are declared in the host ROM's register file (rom/vars.tal): the
+  are declared by the consumer ROM in its own register file: the
   inline declarations landed wherever the write pointer ran, which
-  grew into emitted code as the ROM grew. Keep them registered. )
+  grew into emitted code as ROMs grew. Keep them registered. )
 
 @theme-day ( HIG §3 Day: c0 paper, c1 ink, c2 hairline, c3 accent )
 	f0a4 f0a4 f0a4

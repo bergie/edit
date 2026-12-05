@@ -28,8 +28,8 @@
   "version": "100K",
   "license": "EUPL-1.2",
   "source": "../volvelle/lib/theme.tal",
-  "sha256": "4a54271e1e11003e69cbad0a999de844b1ce2da5daac8b686bd0592ecb20fe9c",
-  "justification": "User .theme loading with Day/Night polarity classification and the Alt+I flip, per app.md section 5.2; the user theme owns one side, the HIG section 3 built-ins serve the other; EUPL-1.2 compatible"
+  "sha256": "8807276a87cf6a28a228b47725d015952266d4c50dc542331e4162f48bbef6c7",
+  "justification": "User .theme loading with Day/Night polarity classification and the Alt+I flip, per app.md section 5.2; the user theme owns one side, the HIG section 3 built-ins serve the other; EUPL-1.2 compatible; state registers (theme/polar, user-pol, user) are declared by the consumer ROM in its register file, not inline"
  },
  {
   "name": "atkinson-mono-8x16",
