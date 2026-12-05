@@ -21,6 +21,9 @@ const vendoredPaths = {
 	"theme": "vendor/volvelle-lib/theme.tal",
 	"atkinson-mono-8x16": "vendor/volvelle-lib/atkinson-mono-8x16.tal",
 	"regex": "vendor/regex/regex.tal",
+	"drifblim-seed": "vendor/drifblim.rom",
+	"drifblim-fork": "scripts/drifblim/drifblim.tal",
+	"drifblim-fork-core": "scripts/drifblim/core.tal",
 };
 
 let failures = 0;

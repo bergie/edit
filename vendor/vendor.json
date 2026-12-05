@@ -46,6 +46,32 @@
   "source": "https://git.phial.org/d6/nxu/regex.tal",
   "sha256": "23210c4f42c9296d01216de9782076c4c266d424923c5194ba9bb3beec1923de",
   "vendored-sha256": "7ab09d068cde47985e6a1a9704fd90023b1013fc0e811e98d69b9d0490d3ba70",
-  "justification": "Compiled-pattern search engine for / search and :s/:%s substitution (spec \u00a76.3 rule 12); vendored with two patches: the mismatched-paren error path answers a null regex via rx-error instead of halting (the internal errorm halt stays for invariants unreachable on bounded patterns), and the commented-out zero-page pad gives way to the host's register-file convention. The 1 KB node arena parks at 0x9400-0x9800 in the free zone below the theme tables. 829 lines, a vendored exception to the module cap."
+  "justification": "Compiled-pattern search engine for / search and :s/:%s substitution (spec §6.3 rule 12); vendored with two patches: the mismatched-paren error path answers a null regex via rx-error instead of halting (the internal errorm halt stays for invariants unreachable on bounded patterns), and the commented-out zero-page pad gives way to the host's register-file convention. The 1 KB node arena parks at 0x9400-0x9800 in the free zone below the theme tables. 829 lines, a vendored exception to the module cap."
+ },
+ {
+  "name": "drifblim-seed",
+  "version": "100r (stock)",
+  "license": "MIT",
+  "source": "https://git.sr.ht/~rabbits/drifblim",
+  "sha256": "42b54e0edf91115677e063e9f2314cf61693f3b1bc96cc8557300e64b909dc0f",
+  "justification": "The stock Drifblim assembler ROM (app.md section 276: vendored as data), the bootstrap root of the toolchain build — it assembles the vendored forked assembler source once, after which the fixpoint is self-hosting. Identical artifact to the uxn-ci toolbox pin. MIT, EUPL-1.2 compatible."
+ },
+ {
+  "name": "drifblim-fork",
+  "version": "dd158c9 (include-resume)",
+  "license": "MIT",
+  "source": "../drifblim/src/drifblim.tal",
+  "sha256": "c2acce5a3e0f01f723471228c785ab62421525fc2bf18aae77a351d1e4062d8d",
+  "vendored-sha256": "99247a720b03409bc671121d26f81e450e15e3f71d87f93a9a2d5848e794c7ee",
+  "justification": "The forked assembler source (vendored snapshot at scripts/drifblim/): upstream Drifblim processes only the first ~include of an assembly; the fork stacks parent streams and resumes them, so rom/main.tal's tree assembles in-stream. Pinned to the fork commit; re-vendor intentionally on refresh (make probe-include guards the behavior). MIT, EUPL-1.2 compatible. The vendored copy's delta from upstream is the include path (`~scripts/drifblim/core.tal` vs `~src/core.tal`)."
+ },
+ {
+  "name": "drifblim-fork-core",
+  "version": "dd158c9 (include-resume)",
+  "license": "MIT",
+  "source": "../drifblim/src/core.tal",
+  "sha256": "ca5ce9223734f3ce9cd10dc6350288a6b945d853153ba3df5a475d6b2c6fd3f1",
+  "vendored-sha256": "ca5ce9223734f3ce9cd10dc6350288a6b945d853153ba3df5a475d6b2c6fd3f1",
+  "justification": "The forked assembler's core (token stream, symbols, runes), pinned with drifblim-fork; carries the src/ stream-frame stack the include resume builds on. MIT, EUPL-1.2 compatible."
  }
 ]

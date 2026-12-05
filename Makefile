@@ -87,6 +87,10 @@ check: $(ROM) $(FLAT) $(DRIF)
 	@bytes=$$(wc -c < build/edit.js.rom); \
 		head -c $$bytes $(ROM) > build/edit.js.ref.rom; \
 		cmp -s build/edit.js.rom build/edit.js.ref.rom && echo "JS cross-check identical" || { echo "JS engine disagrees with Drifblim — investigate before committing"; exit 1; }
+	@node scripts/probe-include.mjs
+
+probe-include: $(DRIF)
+	@node scripts/probe-include.mjs
 
 run: $(ROM)
 	@$(UXN2) $(ROM)
@@ -100,4 +104,4 @@ lint:
 clean:
 	rm -rf build
 
-.PHONY: all rom check test lint clean
+.PHONY: all rom check test lint probe-include clean
