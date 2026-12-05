@@ -83,8 +83,8 @@
 			&no-arr
 				DUP #48 EQU ?&m-home
 				DUP #46 EQU ?&m-end
-				DUP #4d EQU ?&m-sgr
-				DUP #6d EQU ?&m-sgr
+				DUP #4d EQU ?&m-press
+				DUP #6d EQU ?&m-rel
 				DUP #52 EQU ?&m-dsr
 				DUP #7e EQU ?&m-tilde
 				( unrecognized: discarded silently, §9.3 )
@@ -94,24 +94,36 @@
 		!&ev-but
 		&m-home POP #08 !&ev-but
 		&m-end POP con-goto-eol JMP2r
-		&m-sgr
-			( the final byte drops; the xterm SGR mouse: the motion
-			  modifier (bit 32) delivers neither press nor release )
+		( the xterm SGR mouse: the motion modifier (bit 32) delivers
+		  neither press nor release. The press sequence parks both
+		  edges — the down pass places the caret, the up pass runs the
+		  tap work, one work pass per pair, §9.4; the release sequence
+		  parks only the up edge, which finds the gesture already
+		  cleared and does nothing. The state maps the button:
+		  1 << b gives left, middle, right )
+		&m-press
 			POP
 			;tmp/h LDA2 con-parse3
 			;tmp/a LDA2 #0020 AND2 #0000 NEQ2 ?&sgr-drop
 			;tmp/a LDA2 #003f GTH2 ?&sgr-wheel
 			;tmp/a LDA2 #0003 LTH2 #00 EQU ?&sgr-drop
-			( the press runs the tap semantics, the release is already
-			  consumed — one work pass per pair, §9.4; the state maps the
-			  button: 1 << b gives left, middle, right )
 			;tmp/b LDA2 ;tmp/c LDA2 con-mouse-place
-			( the button: the field's low byte masked to the three
-			  buttons, one-hot for the state )
 			;tmp/a LDA #03 AND #01 SWP SFT .Mouse/state DEO
 			mouse-dispatch
 			#00 .Mouse/state DEO
 			mouse-dispatch
+			JMP2r
+		&m-rel
+			( the release byte is already consumed by the press pair's
+			  up pass, §9.4 — the cell parks through con-mouse-place for
+			  the motion model, no dispatch follows )
+			POP
+			;tmp/h LDA2 con-parse3
+			;tmp/a LDA2 #0020 AND2 #0000 NEQ2 ?&sgr-drop
+			;tmp/a LDA2 #003f GTH2 ?&sgr-wheel
+			;tmp/a LDA2 #0003 LTH2 #00 EQU ?&sgr-drop
+			;tmp/b LDA2 ;tmp/c LDA2 con-mouse-place
+			#00 .Mouse/state DEO
 			JMP2r
 			&sgr-wheel
 				( 64 = one tick up, 65 = down — ±3 wrapped rows, rule 10;

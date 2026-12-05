@@ -55,8 +55,13 @@
 	;con/cols LDA2 #0008 MUL2 ;sys/w STA2
 	;con/rows LDA2 #0010 MUL2 ;sys/h STA2
 	render-tier
-	( the console owns the full canvas — no menubar row, §9.2.3 )
-	#00 ;mb-h STA
+	( the menubar owns the last terminal row like the Screen bar —
+	  the filename bar and the command bar live at the bottom in both
+	  front-ends; init parks the cell metrics, resize lets the shared
+	  tap dispatch see the row )
+	#10 ;mb-h STA
+	menubar/init
+	;sys/w LDA2 ;sys/h LDA2 menubar/resize
 	JMP2r
 
 ( -- : the teardown, §9.2.5 — before every exit path. )

@@ -75,8 +75,10 @@
 	JMP2r
 	&tag-caret
 		POP
-		( the terminal cursor parks on the tag caret cell )
-		#0001
+		( the terminal cursor parks on the tag caret cell — the tag
+		  row is the second-to-last terminal row now that the bars
+		  live at the bottom )
+		;con/rows LDA2 #0001 SUB2
 		;con/cc LDA #00 SWP INC2
 		con-csr
 		JMP2r
@@ -85,8 +87,9 @@
 		POP
 		;con/cr LDA DUP #ff EQU ?&none
 		POP
-		( the row = the walk's + 2 below the tag, the col 1-based )
-		;con/cr LDA #00 SWP #0002 ADD2
+		( the row = the walk's + 1 — the body opens the screen, the
+		  col 1-based )
+		;con/cr LDA #00 SWP #0001 ADD2
 		;con/cc LDA #00 SWP INC2
 		con-csr
 		JMP2r

@@ -10,21 +10,26 @@
 
 @con-s-clear 1b 5b 32 4a 1b 5b 48 00
 
-( -- : full repaint — clear, tag bar, gutter, body rows, cursor. )
+( -- : full repaint — clear, body rows, tag bar, menubar, cursor —
+  the bars live at the bottom, vim-style, both front-ends. )
 @con-paint ( -- )
 	;con-s-clear con-out-str
 	#00 ;con/gc STA
 	( the caret cell: parked off-viewport until the walk sees it )
 	#ff ;con/cr STA
-	con-tag-row
 	render-body
+	con-tag-row
+	con-menubar-row
 	con-cursor
 	JMP2r
 
-( -- : the tag bar row — terminal row 1: the tag text, the
-  right-aligned status overwriting the tail when they meet (the
-  Screen renderer's draw order), then CR LF. )
+( -- : the tag bar row — the second-to-last terminal row: the tag
+  text, the right-aligned status overwriting the tail when they meet
+  (the Screen renderer's draw order), then CR LF. The body's last
+  row has no tail CRLF, so the bar opens its own line. )
 @con-tag-row ( -- )
+	#0d con-out
+	#0a con-out
 	;con/cols LDA2 ;tmp/m STA2
 	#0000 ;tmp/l STA2
 	;status str-len ;tmp/n STA2
@@ -151,4 +156,64 @@
 		POP
 	&clear
 		#4b con-esc1
+	JMP2r
+
+( -- : the bottom menubar row — the active category's verbs as text,
+  the same cells the Screen's sprite bar paints (HIG §7 item 8): one
+  pad cell, then the verbs at one cell pitch — the exact shape
+  menubar/layout computes hit ranges for, so SGR taps dispatch
+  through the shared pointer path; Alt+letter works regardless. )
+@con-menubar-row ( -- )
+	( the category follows the focus, mirroring the Screen bar )
+	;edit/focus LDA #01 EQU ?&cat-file
+	;manifest-edit menubar/set-cat
+	!&go
+	&cat-file
+		;manifest-file menubar/set-cat
+	&go
+	( the hit ranges track the emitted cells: the SGR taps map to
+	  the same 8px grid the Screen bar hits — set-cat ran above )
+	menubar/layout
+	( the column budget: the row must never wrap the terminal )
+	;con/cols LDA2 #0002 SUB2 ;tmp/b STA2
+	( the pad cell, then the verbs with their one-cell gaps —
+	  eight max like the Screen bar's visible set )
+	#20 con-out
+	#0000 ;tmp/a STA2
+	&verb
+		( the category's visible set caps the walk — reading past it
+		  would graze the next category's block )
+		;tmp/a LDA2
+		;menubar/vis-n LDA #00 SWP
+		LTH2 #00 EQU ?&clear
+		( the label pointer: entry = cat + 3 + i * 6, label at +4 )
+		;menubar/cat LDA2
+		;tmp/a LDA2 #0006 MUL2 #0003 ADD2 ADD2
+		;tmp/c STA2
+		;tmp/c LDA2 #0004 ADD2 LDA2 str-len DUP2
+		( len < budget ? the word plus its gap fits : done — the
+		  compare drains the copy, the original rides into the
+		  budget update )
+		;tmp/b LDA2 LTH2 #00 EQU ?&drop-len
+		( the budget rides down by len + 1 )
+		#0001 ADD2
+		;tmp/b LDA2 SWP2 SUB2 ;tmp/b STA2
+		;tmp/c LDA2 #0004 ADD2 LDA2 con-out-str
+		#20 con-out
+		;tmp/a LDA2 INC2 ;tmp/a STA2
+		!&verb
+		&drop-len
+			POP2
+	&clear
+		( the style resets — the clear paints in the current
+		  attribute otherwise, §9.7 )
+		;con/gc LDA DUP #00 EQU ?&plain
+		POP
+		#00 con-sgr
+		#00 ;con/gc STA
+		!&wipe
+		&plain
+			POP
+		&wipe
+			#4b con-esc1
 	JMP2r

@@ -65,7 +65,7 @@
 	#00 SWP render-cell-w MUL2
 	;tmp/k LDA #00 SWP ADD2 ;tmp/f STA2
 	( y = tag-h + acc * 16 )
-	;tmp/j LDA2 #00 SWP render-cell-h MUL2 render-tag-h ADD2 ;tmp/d STA2
+	;tmp/j LDA2 #00 SWP render-cell-h MUL2 ;tmp/d STA2
 	( the caret shape by mode: normal = inverted cell, insert = 2px bar
 	  with the cell's glyph drawn over it so the character under the
 	  caret stays readable )

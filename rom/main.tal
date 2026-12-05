@@ -473,16 +473,21 @@ BRK
 		;ptr/down-x LDA2 .Mouse/x DEI2 NEQ2 ?&wheel
 		;ptr/down-y LDA2 .Mouse/y DEI2 NEQ2 ?&wheel
 		( a menubar tap on tiers 1/2 dispatches the verb, docs/hig.md
-		  section 5.4 — the hit test rejects anything off the bar row )
-		;mb-h LDA #00 EQU #00 EQU ?&tap-none
+		  section 5.4 — the hit test rejects anything off the bar row;
+		  a zero menubar (the compact tier) skips straight to the tap )
+		;mb-h LDA #00 EQU ?&tap-none
 		;ptr/down-x LDA2 ;ptr/down-y LDA2 menubar/hit
 		DUP2 #ffff EQU2 ?&tap-none
 		menubar/dispatch
 		!&wheel
 	&tap-none
-		( the down point decides the target: above the tag's height
-		  jumps to the tag tap, anything else falls into the body tap )
-		;ptr/down-y LDA2 render-tag-h LTH2 ?&tap-tag
+		( the down point decides the target: the tag bar owns
+		  [tag-y, tag-y + tag-h), the menubar band above it belongs
+		  to the verb dispatch (a miss lands on the shared tail),
+		  anything above falls into the body tap )
+		;ptr/down-y LDA2 render-tag-y LTH2 #00 EQU ?&tap-scan
+		;ptr/down-y LDA2 render-tag-y render-tag-h ADD2 LTH2 ?&tap-tag
+		!&tap-scan
 		( rule 9: a Normal-mode tap over a link token plumbs it — the
 		  caret already moved on down, so the scan runs at the caret;
 		  other modes skip the scan and land on the shared dirty tail )
@@ -520,12 +525,10 @@ BRK
 		  mid-drag, so the pointer-to-cell mapping stays stable under a
 		  stationary finger. Placement is skipped outside the body )
 		.Mouse/x DEI2 .Mouse/y DEI2
-		( the point outside the body rows ends the drag: above the tag
-		  bar or at or past the last body row — the two flags OR into
-		  one test, the f1 rides the return stack )
-		DUP2 DUP2 render-tag-h LTH2 STH
-		DUP2 render-tag-h render-rows render-cell-h MUL2 ADD2 LTH2 #00 EQU
-		STHr ORA ?&held-skip
+		( the point outside the body rows ends the drag: the body
+		  window runs to tag-y, the tag bar and the menubar own the
+		  rows below it )
+		DUP2 render-tag-y LTH2 #00 EQU ?&held-skip
 		!&held-body
 		&held-skip
 			POP2 POP2
@@ -594,13 +597,20 @@ JMP2r
   the body and moves the body caret through the wrap-aware mapping. )
 @ptr-place ( x* y* -- )
 	( the y decides the region ; a copy rides for view-caret-at.
-	  The tag bar occupies y < tag-h — the boundary row is the body's )
-	DUP2 render-tag-h LTH2 ?&tag
+	  The tag bar occupies [tag-y, tag-y + tag-h), the menubar row
+	  the band above it — a press there places no caret, the tap
+	  dispatch owns the verb )
+	DUP2 render-tag-y render-tag-h ADD2 LTH2 #00 EQU ?&menubar
+	DUP2 render-tag-y LTH2 #00 EQU ?&tag
 	( the body: focus, the wrap-aware caret mapping, and the same
 	  refresh the motions use )
 	#00 ;edit/focus STA
 		view-caret-at gap-goto
 		modal-moved
+		JMP2r
+	&menubar
+		POP2
+		POP2
 		JMP2r
 	&tag
 	( tag: caret at the clicked column, clamped to the text length )

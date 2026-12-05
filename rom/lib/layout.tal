@@ -46,9 +46,12 @@
 	#0018
 	JMP2r
 
-( -- n* : y of the tag bar — Row 1, below the host status strip. )
+( -- n* : y of the tag bar — the bar hugs the bottom: just above the
+  menubar row, vim-style. Deliberate deviation from the 90K §6.1 rule 2
+  row-0 placement (the filename bar and the command bar both live at the
+  bottom in this build), CHANGELOG. )
 @render-tag-y ( -- n* )
-	#0000
+	;sys/h LDA2 ;mb-h LDA #00 SWP SUB2 render-tag-h SUB2
 	JMP2r
 
 ( -- n* : the body cell height in pixels — Standard 16, the Alt+T

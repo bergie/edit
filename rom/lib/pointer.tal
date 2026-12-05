@@ -11,10 +11,10 @@
 
 ( x* y* -- p* : the logical offset of the cell under the pointer. )
 @view-caret-at ( x* y* -- p* )
-	( R = (y - tag-h) / cell-h, clamped to 0 — the row pitch follows
-	  the Alt+T zoom, docs/hig.md section 4.3 )
+	( R = y / cell-h, clamped to 0 — the body window opens at y = 0
+	  (the tag bar moved to the bottom); the row pitch follows the
+	  Alt+T zoom, docs/hig.md section 4.3 )
 	( negative y clamps to row 0 — the sign-mask trick, no branch )
-	render-tag-h SUB2
 	DUP2 #8000 AND2 #0f SFT2 #0001 SUB2 AND2
 	render-cell-h DIV2 ;tmp/j STA2
 	;tmp/m STA2

@@ -232,6 +232,14 @@
 @open-poll ( -- )
 	JMP2r
 
+( the atlas stub: menubar/set-scale parks the pointer; the console
+  decoder tests never draw glyphs, so no atlas data is needed )
+@font-atlas-mono
+@font-atlas-mono-8
+@font-atlas-mono-16
+( the manifest stub: the ROM declares its vocabulary in host.tal —
+  an empty table serves the decoder tests )
+@manifest/dat 00
 |2000
 ~../vendor/tap/tap.tal
 ~../rom/vars.tal
@@ -242,6 +250,8 @@
 ~../rom/lib/tag.tal
 ~../rom/lib/mem.tal
 ~../rom/lib/layout.tal
+~../vendor/volvelle-lib/manifest.tal
+~../vendor/volvelle-lib/menubar.tal
 ~../rom/lib/markdown.tal
 ~../rom/lib/wrap.tal
 ~../rom/lib/wrapmove.tal

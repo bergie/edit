@@ -19,7 +19,7 @@
 	render-cursor
 	JMP2r
 
-( -- : the Acme tag bar across the top row. )
+( -- : the Acme tag bar on the bottom row, just above the menubar. )
 @render-tag-bar ( -- )
 	( the tag bar draws at y = 0: the host status strip composites as a
 	  separate window above this one, docs/hig.md section 2.2 )
@@ -47,10 +47,11 @@
 		gfx-text-len
 	&after-status
 	( the 1px tag divider: a hairline in the HIG §3 muted role across
-	  the tag row's bottom scanline, painted on the background layer
-	  so the fg text rides over it )
+	  the tag row's top scanline — the body/tag boundary now that the
+	  bar sits at the bottom — painted on the background layer so the
+	  fg text rides over it )
 	#0000 .Screen/x DEO2
-	render-tag-h #0001 SUB2 .Screen/y DEO2
+	render-tag-y .Screen/y DEO2
 	#01 .Screen/auto DEO
 	( the count rides tmp/d: the width is 320, a short )
 	;sys/w LDA2 ;tmp/d STA2
@@ -84,7 +85,8 @@
 			gfx-glyph-inv
 		JMP2r
 
-( -- : the body window below the tag bar, soft-wrapped. Each line
+( -- : the body window at the top of the screen, soft-wrapped (the
+  tag bar and the menubar own the rows below it). Each line
   occupies ceil((codepoints + 1) / view-cols) rows — the +1 covers the
   end-of-line caret position. view/top is a byte offset and may sit
   mid-line or mid-wrapped-row; the walk derives (line, sub-row) from
@@ -144,8 +146,9 @@
 		;tmp/h LDA ;tmp/g LDA GTH ?&have-row
 		JMP2r
 		&have-row
-			( y = tag-h + r * cell-h, in tmp/e )
-			;tmp/g LDA #00 SWP render-cell-h MUL2 render-tag-h ADD2
+			( y = r * cell-h — the body window opens at y = 0, the
+			  tag bar and the menubar own the rows below it )
+			;tmp/g LDA #00 SWP render-cell-h MUL2
 			;tmp/e STA2
 			( the console front-end separates the rows with CR LF and
 			  clears them to EOL — the fn pointer parks at console boot
