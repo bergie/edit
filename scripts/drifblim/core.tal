@@ -717,10 +717,10 @@
 	$200 &memend
 
 @dict/mem ( str\0, str\0, str\0, .. )
-	$6000 &memend
+	$5400 &memend
 
 @refs/mem ( addr*, symbol*, type-fn*, scope*, line* )
-	$3800 &memend
+	$6c00 &memend
 
 @syms/mem ( addr*, SymType, len, dict*, ?\0 )
 	$3800 &memend

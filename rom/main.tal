@@ -16,11 +16,6 @@
 |a0 @File &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
 
 |0100
-( the register file first: its |2f00 pad must precede the library
-  code, or the pad rewinds into routines that grew past 0x2f00 and
-  the registers overwrite them, spec §2.1's register-file note )
-~vars.tal
-
 ;meta #06 DEO2
 ( reset: no label — the vector is the boot address itself )
 	theme/load
