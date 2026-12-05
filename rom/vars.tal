@@ -50,17 +50,21 @@
 
 ( -- constants -- )
 
-@GAP-BASE 98 00
+@GAP-BASE 9a 00
 ( the 8x8 zoom atlas base — the Alt+T cycle target, docs/hig.md
   section 4.3. sys/zoom semantics: 0 = Standard 8x16 (default, zero
   keeps every existing layout), 1 = Compact 8x8. The Large 16x24
   atlas lives at RAM 0x4d00 (its glyphs are 48 bytes per glyph); the
-  data regions below move above it, and the gap starts at 0x9800 —
-  26,623 bytes of document arena, gfx and render parking in the free
-  0x7600-0x8fff zone. The zoom-must-not-break rule trades a little
-  document size for the third zoom step, and the console front-end's
-  shared walk trades another 0x800 of arena for its code, a
-  documented deviation from the spec §3.1 map's 44 KB. )
+  data regions below move above it, and the gap starts at 0x9a00 —
+  the console front-end's shared walk and the bottom-bars layout
+  round pushed the code past the old 0x9800 line, so the arena
+  start moved up with it (26,111 bytes of document arena, gfx and
+  render parking in the free 0x7600-0x8fff zone; the prevars check
+  fails the build when the ROM crosses this line). The
+  zoom-must-not-break rule trades a little document size for the
+  third zoom step, and the console front-end's shared walk trades
+  arena for its code — a documented deviation from the spec §3.1
+  map's 44 KB. )
 @FONT-ALT 38 50
 @GAP-END ff fe
 @UNDO-RING 62 00
@@ -69,4 +73,10 @@
 @TAG-BUF 72 00
 @PATH-BUF 73 00
 @IO-BUF 74 00
+( the theme module's state — the vendored theme.tal used to declare
+  these inline, and the no-pad $-labels landed wherever the write
+  pointer happened to be: the code growth parked them inside
+  con-dec-len, so theme/load's .theme read clobbered the digit
+  counter's tail. Registers live here, per spec §2.1. )
+@theme &polar $1 &user-pol $1 &user $6
 @JNL-BUF 75 00

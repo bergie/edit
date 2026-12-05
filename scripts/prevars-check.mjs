@@ -5,11 +5,24 @@
 // the app breaks in ways the test suites cannot see (tests include their own
 // subset and never spill). Rule: for any label parent with at least one
 // sub-label below 0x2f00, all of its labels must be below 0x2f00.
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 
 const symPath = process.argv[2];
 if (!symPath) {
 	console.error("usage: prevars-check.mjs <rom.sym>");
+	process.exit(1);
+}
+// the gap-arena guard: the ROM's last address (0x0100 + size) must stay
+// below GAP-BASE, or the file load writes document bytes over the last
+// assembled routines and the app breaks in ways the suites cannot see.
+// GAP-BASE reads from vars.tal so the two move together.
+const GAP_BASE = parseInt(
+	readFileSync("rom/vars.tal", "utf8").match(/@GAP-BASE ([0-9a-f]{2}) ([0-9a-f]{2})/)?.splice(1).join(""), 16,
+);
+const romPath = symPath.replace(/\.sym$/, "");
+const romEnd = 0x0100 + statSync(romPath).size;
+if (Number.isNaN(GAP_BASE) || romEnd > GAP_BASE) {
+	console.error(`prevars-check: the ROM ends at 0x${romEnd.toString(16)}, past the gap arena at 0x${GAP_BASE.toString(16)} — the file load would overwrite code; shrink the ROM or raise GAP-BASE (documented deviation)`);
 	process.exit(1);
 }
 const d = readFileSync(symPath);
