@@ -87,5 +87,5 @@
 
 BRK
 
-~../vendor/tap/tap.tal
-~../vendor/regex/regex.tal
+~vendor/tap/tap.tal
+~vendor/regex/regex.tal

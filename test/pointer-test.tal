@@ -79,15 +79,15 @@ BRK
 	&done
 	JMP2r
 
-~../rom/lib/lines.tal
-~../rom/lib/gap.tal
-~../rom/lib/gaplog.tal
-~../rom/lib/utf8.tal
-~../vendor/tap/tap.tal
-~../rom/lib/wrap.tal
-~../rom/lib/layout.tal
-~../rom/lib/pointer.tal
-~../rom/vars.tal
-~../rom/lib/font-atlas.tal
-~../rom/lib/mdrow.tal
-~../rom/lib/markdown.tal
+~rom/lib/lines.tal
+~rom/lib/gap.tal
+~rom/lib/gaplog.tal
+~rom/lib/utf8.tal
+~vendor/tap/tap.tal
+~rom/lib/wrap.tal
+~rom/lib/layout.tal
+~rom/lib/pointer.tal
+~rom/vars.tal
+~rom/lib/font-atlas.tal
+~rom/lib/mdrow.tal
+~rom/lib/markdown.tal

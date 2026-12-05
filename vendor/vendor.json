@@ -5,7 +5,8 @@
   "license": "EUPL-1.2",
   "source": "pi-uxn harness tal/tap.tal",
   "sha256": "4796b570d18131be9458c2794eb7247c4adc92bd41d029a57e16c6903693816f",
-  "justification": "TAP assertion library for headless Uxntal tests; EUPL-1.2 compatible"
+  "justification": "TAP assertion library for headless Uxntal tests; EUPL-1.2 compatible",
+  "path": "vendor/tap/tap.tal"
  },
  {
   "name": "manifest",
@@ -13,7 +14,8 @@
   "license": "EUPL-1.2",
   "source": "../volvelle/lib/manifest.tal",
   "sha256": "cc5aab97836494b166ee1767f56cdd9b2ddd64ddd58da29b535a2a5ef812ca41",
-  "justification": "Varvara manifest table scanner (upstream manifest.tal convention) for the ROM's action vocabulary and metadata field a0; EUPL-1.2 compatible"
+  "justification": "Varvara manifest table scanner (upstream manifest.tal convention) for the ROM's action vocabulary and metadata field a0; EUPL-1.2 compatible",
+  "path": "vendor/volvelle-lib/manifest.tal"
  },
  {
   "name": "menubar",
@@ -21,7 +23,8 @@
   "license": "EUPL-1.2",
   "source": "../volvelle/lib/menubar.tal",
   "sha256": "eb524ffcebc5d0f32651412331f728f06fe9300c08f78ce5bbe5f571857b819a",
-  "justification": "Bottom-bar menu over manifest tables (docs/hig.md section 7 item 8): zoom-aware verb rendering with softkey, Alt+letter and touch dispatch; EUPL-1.2 compatible"
+  "justification": "Bottom-bar menu over manifest tables (docs/hig.md section 7 item 8): zoom-aware verb rendering with softkey, Alt+letter and touch dispatch; EUPL-1.2 compatible",
+  "path": "vendor/volvelle-lib/menubar.tal"
  },
  {
   "name": "theme",
@@ -29,7 +32,8 @@
   "license": "EUPL-1.2",
   "source": "../volvelle/lib/theme.tal",
   "sha256": "8807276a87cf6a28a228b47725d015952266d4c50dc542331e4162f48bbef6c7",
-  "justification": "User .theme loading with Day/Night polarity classification and the Alt+I flip, per app.md section 5.2; the user theme owns one side, the HIG section 3 built-ins serve the other; EUPL-1.2 compatible; state registers (theme/polar, user-pol, user) are declared by the consumer ROM in its register file, not inline"
+  "justification": "User .theme loading with Day/Night polarity classification and the Alt+I flip, per app.md section 5.2; the user theme owns one side, the HIG section 3 built-ins serve the other; EUPL-1.2 compatible; state registers (theme/polar, user-pol, user) are declared by the consumer ROM in its register file, not inline",
+  "path": "vendor/volvelle-lib/theme.tal"
  },
  {
   "name": "atkinson-mono-8x16",
@@ -37,7 +41,8 @@
   "license": "OFL-1.1",
   "source": "../volvelle/fonts/atkinson-mono-8x16.tal",
   "sha256": "81f3c8b05a7124c142953f65c3657ed71a1d344ca6463f6d86545544cb3d27f7",
-  "justification": "Canonical Atkinson Hyperlegible Mono 8x16 tile atlas (ASCII + Volvelle Nordic set, 117 glyphs) for the editor body, tag bar and gutter, per app.md section 5.1; OFL-1.1 is EUPL-1.2 compatible"
+  "justification": "Canonical Atkinson Hyperlegible Mono 8x16 tile atlas (ASCII + Volvelle Nordic set, 117 glyphs) for the editor body, tag bar and gutter, per app.md section 5.1; OFL-1.1 is EUPL-1.2 compatible",
+  "path": "vendor/volvelle-lib/atkinson-mono-8x16.tal"
  },
  {
   "name": "regex",
@@ -46,7 +51,8 @@
   "source": "https://git.phial.org/d6/nxu/regex.tal",
   "sha256": "23210c4f42c9296d01216de9782076c4c266d424923c5194ba9bb3beec1923de",
   "vendored-sha256": "7ab09d068cde47985e6a1a9704fd90023b1013fc0e811e98d69b9d0490d3ba70",
-  "justification": "Compiled-pattern search engine for / search and :s/:%s substitution (spec §6.3 rule 12); vendored with two patches: the mismatched-paren error path answers a null regex via rx-error instead of halting (the internal errorm halt stays for invariants unreachable on bounded patterns), and the commented-out zero-page pad gives way to the host's register-file convention. The 1 KB node arena parks at 0x9400-0x9800 in the free zone below the theme tables. 829 lines, a vendored exception to the module cap."
+  "justification": "Compiled-pattern search engine for / search and :s/:%s substitution (spec §6.3 rule 12); vendored with two patches: the mismatched-paren error path answers a null regex via rx-error instead of halting (the internal errorm halt stays for invariants unreachable on bounded patterns), and the commented-out zero-page pad gives way to the host's register-file convention. The 1 KB node arena parks at 0x9400-0x9800 in the free zone below the theme tables. 829 lines, a vendored exception to the module cap.",
+  "path": "vendor/regex/regex.tal"
  },
  {
   "name": "drifblim-seed",
@@ -54,7 +60,8 @@
   "license": "MIT",
   "source": "https://git.sr.ht/~rabbits/drifblim",
   "sha256": "42b54e0edf91115677e063e9f2314cf61693f3b1bc96cc8557300e64b909dc0f",
-  "justification": "The stock Drifblim assembler ROM (app.md section 276: vendored as data), the bootstrap root of the toolchain build — it assembles the vendored forked assembler source once, after which the fixpoint is self-hosting. Identical artifact to the uxn-ci toolbox pin. MIT, EUPL-1.2 compatible."
+  "justification": "The stock Drifblim assembler ROM (app.md section 276: vendored as data), the bootstrap root of the toolchain build — it assembles the vendored forked assembler source once, after which the fixpoint is self-hosting. Identical artifact to the uxn-ci toolbox pin. MIT, EUPL-1.2 compatible.",
+  "path": "vendor/drifblim.rom"
  },
  {
   "name": "drifblim-fork",
@@ -63,7 +70,8 @@
   "source": "../drifblim/src/drifblim.tal",
   "sha256": "c2acce5a3e0f01f723471228c785ab62421525fc2bf18aae77a351d1e4062d8d",
   "vendored-sha256": "99247a720b03409bc671121d26f81e450e15e3f71d87f93a9a2d5848e794c7ee",
-  "justification": "The forked assembler source (vendored snapshot at scripts/drifblim/): upstream Drifblim processes only the first ~include of an assembly; the fork stacks parent streams and resumes them, so rom/main.tal's tree assembles in-stream. Pinned to the fork commit; re-vendor intentionally on refresh (make probe-include guards the behavior). MIT, EUPL-1.2 compatible. The vendored copy's delta from upstream is the include path (`~scripts/drifblim/core.tal` vs `~src/core.tal`)."
+  "justification": "The forked assembler source (vendored snapshot at scripts/drifblim/): upstream Drifblim processes only the first ~include of an assembly; the fork stacks parent streams and resumes them, so rom/main.tal's tree assembles in-stream. Pinned to the fork commit; re-vendor intentionally on refresh (make probe-include guards the behavior). MIT, EUPL-1.2 compatible. The vendored copy's delta from upstream is the include path (`~scripts/drifblim/core.tal` vs `~src/core.tal`).",
+  "path": "scripts/drifblim/drifblim.tal"
  },
  {
   "name": "drifblim-fork-core",
@@ -72,6 +80,7 @@
   "source": "../drifblim/src/core.tal",
   "sha256": "ca5ce9223734f3ce9cd10dc6350288a6b945d853153ba3df5a475d6b2c6fd3f1",
   "vendored-sha256": "ca5ce9223734f3ce9cd10dc6350288a6b945d853153ba3df5a475d6b2c6fd3f1",
-  "justification": "The forked assembler's core (token stream, symbols, runes), pinned with drifblim-fork; carries the src/ stream-frame stack the include resume builds on. MIT, EUPL-1.2 compatible."
+  "justification": "The forked assembler's core (token stream, symbols, runes), pinned with drifblim-fork; carries the src/ stream-frame stack the include resume builds on. MIT, EUPL-1.2 compatible.",
+  "path": "scripts/drifblim/core.tal"
  }
 ]

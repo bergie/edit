@@ -241,26 +241,26 @@
   an empty table serves the decoder tests )
 @manifest/dat 00
 |2000
-~../vendor/tap/tap.tal
-~../rom/vars.tal
-~../rom/lib/lines.tal
-~../rom/lib/gap.tal
-~../rom/lib/gaplog.tal
-~../rom/lib/utf8.tal
-~../rom/lib/tagcmd.tal
-~../rom/lib/tag.tal
-~../rom/lib/mem.tal
-~../rom/lib/layout.tal
-~../vendor/volvelle-lib/manifest.tal
-~../vendor/volvelle-lib/menubar.tal
-~../rom/lib/mdrow.tal
-~../rom/lib/markdown.tal
-~../rom/lib/wrap.tal
-~../rom/lib/wrapmove.tal
-~../rom/lib/journal.tal
-~../rom/lib/console.tal
-~../rom/lib/condecode.tal
-~../rom/lib/conmatch.tal
+~vendor/tap/tap.tal
+~rom/vars.tal
+~rom/lib/lines.tal
+~rom/lib/gap.tal
+~rom/lib/gaplog.tal
+~rom/lib/utf8.tal
+~rom/lib/tagcmd.tal
+~rom/lib/tag.tal
+~rom/lib/mem.tal
+~rom/lib/layout.tal
+~vendor/volvelle-lib/manifest.tal
+~vendor/volvelle-lib/menubar.tal
+~rom/lib/mdrow.tal
+~rom/lib/markdown.tal
+~rom/lib/wrap.tal
+~rom/lib/wrapmove.tal
+~rom/lib/journal.tal
+~rom/lib/console.tal
+~rom/lib/condecode.tal
+~rom/lib/conmatch.tal
 ( the assertion labels )
 @m-01 "a01 00
 @m-02 "a02 00

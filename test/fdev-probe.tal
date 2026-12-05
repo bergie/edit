@@ -15,4 +15,4 @@ BRK
 @fpath "/tmp/fdev-probe.txt 00
 @res1 "abs-write 00
 
-~../vendor/tap/tap.tal
+~vendor/tap/tap.tal

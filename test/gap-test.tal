@@ -142,8 +142,8 @@
 @g-ins-full "ins-full 00
 @g-bs-empty "bs-empty 00
 
-~../rom/lib/gap.tal
-~../rom/lib/gaplog.tal
-~../rom/lib/utf8.tal
-~../vendor/tap/tap.tal
-~../rom/vars.tal
+~rom/lib/gap.tal
+~rom/lib/gaplog.tal
+~rom/lib/utf8.tal
+~vendor/tap/tap.tal
+~rom/vars.tal

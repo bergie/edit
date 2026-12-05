@@ -73,6 +73,6 @@
 @m-fwd-cont "fwd-cont-as-1 00
 @m-fwd-no-room "fwd-no-room 00
 
-~../rom/lib/utf8.tal
-~../vendor/tap/tap.tal
-~../rom/vars.tal
+~rom/lib/utf8.tal
+~vendor/tap/tap.tal
+~rom/vars.tal

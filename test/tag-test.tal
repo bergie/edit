@@ -117,9 +117,9 @@
 @m-st2 "st2 00
 @m-stc "stc 00
 
-~../rom/lib/tagcmd.tal
-~../rom/lib/tag.tal
-~../rom/lib/mem.tal
-~../rom/lib/utf8.tal
-~../vendor/tap/tap.tal
-~../rom/vars.tal
+~rom/lib/tagcmd.tal
+~rom/lib/tag.tal
+~rom/lib/mem.tal
+~rom/lib/utf8.tal
+~vendor/tap/tap.tal
+~rom/vars.tal

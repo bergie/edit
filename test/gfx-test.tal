@@ -28,7 +28,7 @@
 @m-d "glyph-above 00
 @m-e "glyph-z 00
 
-~../rom/lib/gfx.tal
-~../vendor/tap/tap.tal
-~../rom/vars.tal
-~../rom/lib/font-atlas.tal
+~rom/lib/gfx.tal
+~vendor/tap/tap.tal
+~rom/vars.tal
+~rom/lib/font-atlas.tal

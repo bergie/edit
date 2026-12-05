@@ -9,6 +9,6 @@
 	tap-done
 	BRK
 
-~../rom/lib/mem.tal
-~../vendor/tap/tap.tal
-~../rom/vars.tal
+~rom/lib/mem.tal
+~vendor/tap/tap.tal
+~rom/vars.tal

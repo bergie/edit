@@ -115,5 +115,5 @@ BRK
 @s-delr "del-r 00
 @s-deln "del-night 00
 
-~../vendor/tap/tap.tal
-~../vendor/volvelle-lib/theme.tal
+~vendor/tap/tap.tal
+~vendor/volvelle-lib/theme.tal

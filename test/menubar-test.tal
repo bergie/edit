@@ -99,6 +99,6 @@ BRK
 @font-atlas-mono-16 $30
 
 
-~../vendor/volvelle-lib/manifest.tal
-~../vendor/volvelle-lib/menubar.tal
-~../vendor/tap/tap.tal
+~vendor/volvelle-lib/manifest.tal
+~vendor/volvelle-lib/menubar.tal
+~vendor/tap/tap.tal

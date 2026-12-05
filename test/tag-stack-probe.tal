@@ -14,8 +14,8 @@
 @m-len "len 00
 @m-bs "bs 00
 
-~../rom/lib/tag.tal
-~../rom/lib/mem.tal
-~../rom/lib/utf8.tal
-~../vendor/tap/tap.tal
-~../rom/vars.tal
+~rom/lib/tag.tal
+~rom/lib/mem.tal
+~rom/lib/utf8.tal
+~vendor/tap/tap.tal
+~rom/vars.tal

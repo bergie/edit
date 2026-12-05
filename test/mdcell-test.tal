@@ -245,9 +245,9 @@ BRK
 @m-sync-at "sync-at 00
 @m-sync-hl2 "sync-hl2 00
 
-~../vendor/tap/tap.tal
-~../rom/lib/gap.tal
-~../rom/lib/lines.tal
-~../rom/lib/mdrow.tal
-~../rom/lib/markdown.tal
-~../rom/vars.tal
+~vendor/tap/tap.tal
+~rom/lib/gap.tal
+~rom/lib/lines.tal
+~rom/lib/mdrow.tal
+~rom/lib/markdown.tal
+~rom/vars.tal

@@ -9,8 +9,8 @@
 @s-status 55 6e 73 61 76 65 64 21 20 61 62 6f 72 74 00
 @m-st "st 00
 
-~../rom/lib/tag.tal
-~../rom/lib/mem.tal
-~../rom/lib/utf8.tal
-~../vendor/tap/tap.tal
-~../rom/vars.tal
+~rom/lib/tag.tal
+~rom/lib/mem.tal
+~rom/lib/utf8.tal
+~vendor/tap/tap.tal
+~rom/vars.tal
