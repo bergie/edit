@@ -356,9 +356,6 @@
 	[ LIT2 &ptr =&mem ] INC2k INC2 ,&ptr STR2
 	DUP2 ;&memend LTH2 ?{
 		POP2 ;&mem
-		( dbg ) ;&mem info/<pdec> #2c .Console/error DEO
-		( dbg ) DUP2 info/<pdec> #2c .Console/error DEO
-		( dbg ) ;&memend info/<pdec> #0a .Console/error DEO
 		( ! ) ;dict/Symbols info/<error-exceeded> }
 	STA2
 	JMP2r
@@ -711,6 +708,16 @@
 
 @macros/mem ( dict-name*, used, dict-body* )
 	$200 &memend
+
+@src/depth $1
+	@src/done $1
+	@src/pad $1
+	@src/read $2
+	@src/fp $2
+	@src/chunk $2
+	@src/stack ( 8 frames of [count $2, name $40] )
+	$220
+	@src/scratch $40
 
 @dict/mem ( str\0, str\0, str\0, .. )
 	$6800 &memend

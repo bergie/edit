@@ -2,9 +2,9 @@
 ( gaplog.tal — the gap buffer's undo-logging wrappers, spec §3.2-3.3:
   one undo record per atomic UTF-8 insert/backspace/delete, an arbitrary
   range delete, and undo-apply. Requires gap.tal and utf8.tal to be
-  included first; owns the ~undo.tal include. )
+  included first; owns the ~rom/lib/undo.tal include. )
 
-~undo.tal
+~rom/lib/undo.tal
 
 ( -- ok^ : insert one byte, logging one coalescing INS record (§3.3). )
 @gap-log-ins ( b^ -- ok^ )

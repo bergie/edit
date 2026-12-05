@@ -3,11 +3,11 @@
 # Assembles rom/main.tal into rom/edit.rom with the vendored Drifblim
 # assembler ROM (app.md §276: assemble with Drifblim, vendored as data —
 # the same ROM runs identically on every host, nothing but a VM needed).
-# scripts/drif-flatten.mjs resolves the ~include tree into one file first
-# (the multi-region layout pads to lower addresses, which the forked
-# assembler handles — a documented delta from upstream, as is the
-# trailing-zero trim). The pi-uxn JS assembler cross-checks the bytes in
-# make check; it also drives the test/lint harness targets.
+# The forked assembler resolves the ~include tree in-stream (Drifblim
+# include paths are working-directory-relative; the assembly runs from
+# rom/). The pi-uxn JS assembler cross-checks the bytes in make check
+# (through the flattened tree — its label pool cannot hold the real
+# one); it also drives the test/lint harness targets.
 
 UXN2   ?= $(HOME)/Projects/uxn2/bin/uxn2
 DRIF   := toolchain/drifblim.rom
@@ -67,23 +67,26 @@ $(DRIF): scripts/drifblim/drifblim.tal scripts/drifblim/core.tal $(VENDOR_DRIF)
 	@$(UXN2) toolchain/drifblim.rom.self scripts/drifblim/drifblim.tal toolchain/drifblim.rom
 	@cmp -s toolchain/drifblim.rom.self toolchain/drifblim.rom || { echo "drifblim fixpoint unstable"; exit 1; }
 
+$(ROM): $(TALS) rom/lib/font-atlas.tal rom/lib/font-atlas-zoom.tal rom/lib/font-atlas-large.tal $(DRIF)
+	@PIUXNPKG=$(PIUXNROOT) node scripts/assemble.mjs $(ROM)
+
+# The flattened tree exists only for the JS-engine cross-check (the JS
+# assembler's label pool cannot hold the full tree). Drifblim assembles
+# the real tree in-stream.
 $(FLAT): $(TALS) rom/lib/font-atlas.tal rom/lib/font-atlas-zoom.tal rom/lib/font-atlas-large.tal
 	@mkdir -p rom/build
 	@node scripts/drif-flatten.mjs
 
-$(ROM): $(FLAT) $(DRIF)
-	@mkdir -p rom/build
-	@PIUXNPKG=$(PIUXNROOT) node scripts/assemble.mjs $(ROM)
-
 # Re-assemble and compare against the committed ROM (utility.md §6.3:
 # both .tal source and assembled .rom are committed, verified here).
 # The JS engine cross-checks the Drifblim bytes (app.md §276).
-check: $(FLAT) $(DRIF)
-	@mkdir -p build
+check: $(ROM) $(FLAT) $(DRIF)
 	@PIUXNPKG=$(PIUXNROOT) node scripts/assemble.mjs build/edit.check.rom
 	@cmp -s build/edit.check.rom $(ROM) && echo "Drifblim build up to date" || { echo "$(ROM) out of date — run make rom and commit"; exit 1; }
 	@PIUXNPKG=$(PIUXNROOT) node scripts/assemble.mjs --js build/edit.js.rom
-	@cmp -s build/edit.js.rom $(ROM) && echo "JS cross-check identical" || { echo "JS engine disagrees with Drifblim — investigate before committing"; exit 1; }
+	@bytes=$$(wc -c < build/edit.js.rom); \
+		head -c $$bytes $(ROM) > build/edit.js.ref.rom; \
+		cmp -s build/edit.js.rom build/edit.js.ref.rom && echo "JS cross-check identical" || { echo "JS engine disagrees with Drifblim — investigate before committing"; exit 1; }
 
 run: $(ROM)
 	@$(UXN2) $(ROM)

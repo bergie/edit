@@ -626,80 +626,80 @@ JMP2r
 	#02 ;edit/dirty LDA ORA ;edit/dirty STA
 	JMP2r
 
-~lib/lines.tal
-~lib/gap.tal
-~lib/gaplog.tal
-~lib/acts.tal
-~lib/snarf.tal
-~lib/utf8.tal
-~lib/tagcmd.tal
-~lib/tag.tal
-~lib/mem.tal
-~lib/layout.tal
-~lib/wrap.tal
-~lib/visual.tal
-~lib/mhelpers.tal
-~lib/normal.tal
-~lib/host.tal
-~../vendor/volvelle-lib/manifest.tal
-~../vendor/volvelle-lib/menubar.tal
-~vars.tal
-~lib/appicon.tal
-~lib/font-atlas.tal
-~lib/font-atlas-zoom.tal
+~rom/lib/lines.tal
+~rom/lib/gap.tal
+~rom/lib/gaplog.tal
+~rom/lib/acts.tal
+~rom/lib/snarf.tal
+~rom/lib/utf8.tal
+~rom/lib/tagcmd.tal
+~rom/lib/tag.tal
+~rom/lib/mem.tal
+~rom/lib/layout.tal
+~rom/lib/wrap.tal
+~rom/lib/visual.tal
+~rom/lib/mhelpers.tal
+~rom/lib/normal.tal
+~rom/lib/host.tal
+~vendor/volvelle-lib/manifest.tal
+~vendor/volvelle-lib/menubar.tal
+~rom/vars.tal
+~rom/lib/appicon.tal
+~rom/lib/font-atlas.tal
+~rom/lib/font-atlas-zoom.tal
 ( the Large atlas and the overflow libs both live in the 0x4400+
   region between the code and the undo ring: the atlas pads to 0x4480,
   the libs continue from wherever it ends — the register page at 0x2f00
   must never overlap either )
-~lib/pointer.tal
-~lib/wrapmove.tal
-~lib/journal.tal
-~lib/journal-io.tal
-~lib/deplink.tal
-~lib/render-cell.tal
+~rom/lib/pointer.tal
+~rom/lib/wrapmove.tal
+~rom/lib/journal.tal
+~rom/lib/journal-io.tal
+~rom/lib/deplink.tal
+~rom/lib/render-cell.tal
 ( the caret module parks here too — the render/gfx band is the same
   overflow that moved the modal machine )
-~lib/render-caret.tal
-~lib/open.tal
+~rom/lib/render-caret.tal
+~rom/lib/open.tal
 ( the modal dispatch lives here instead of the core region — the
   pre-vars code grew past the register page when the console funnel
   landed, so the modal machine parks in the late region's free
   0x4831+ space alongside render-cell and open )
-~lib/modal.tal
-~lib/font-atlas-large.tal
+~rom/lib/modal.tal
+~rom/lib/font-atlas-large.tal
 ( the render/gfx band code outgrew the code regions: gfx, render and
   layout park in the free 0x7600-0x8fff zone between the journal
   buffer and the gap, and the gap base moves to 0x9000 to buy the
   zone — 28,670 bytes of document arena, a documented deviation from
   the spec §3.1 map's 44 KB )
 |7600
-~lib/plumbmsg.tal
-~lib/plumb.tal
-~lib/plumb-scan.tal
-~lib/plumb-word.tal
-~lib/gfx.tal
-~lib/gfxtext.tal
-~lib/renderbody.tal
-~lib/render.tal
+~rom/lib/plumbmsg.tal
+~rom/lib/plumb.tal
+~rom/lib/plumb-scan.tal
+~rom/lib/plumb-word.tal
+~rom/lib/gfx.tal
+~rom/lib/gfxtext.tal
+~rom/lib/renderbody.tal
+~rom/lib/render.tal
 ( the §5.1 single-pass line scanner: headings and links accent, the
   punctuation and fence markers muted — the four-color body styling )
-~lib/mdrow.tal
-~lib/markdown.tal
+~rom/lib/mdrow.tal
+~rom/lib/markdown.tal
 ( the console front-end, spec §9: boot detection, terminal
   setup/teardown, the §9.3 decoder and the SGR mouse; the repaint
   walks the same structures the Screen renderer draws )
-~lib/console.tal
-~lib/condecode.tal
-~lib/conmatch.tal
-~lib/conchrome.tal
-~lib/conpaint.tal
-~lib/connum.tal
+~rom/lib/console.tal
+~rom/lib/condecode.tal
+~rom/lib/conmatch.tal
+~rom/lib/conchrome.tal
+~rom/lib/conpaint.tal
+~rom/lib/connum.tal
 ( the regex module flows in the 0x7600 band with the other overflow
   code — its arena and subgroup workspace are flow-allocated, never
   padded to an absolute address: a mid-flow pad made the vendored
   module land inside the libs→theme→main stream and the later code
   overwrote it, the acts band and the app icon with it )
-~../vendor/regex/regex.tal
+~vendor/regex/regex.tal
 ( the shared theme module, app.md §5.2: the user .theme serves its
   own polarity side, the HIG §3 built-ins the other, Alt+I flips )
-~../vendor/volvelle-lib/theme.tal
+~vendor/volvelle-lib/theme.tal

@@ -1,20 +1,13 @@
 // @ts-check
 // SPDX-License-Identifier: EUPL-1.2
 // drif-flatten.mjs — resolve the ~include tree of rom/main.tal into one
-// source file for the drifblim assembler.
+// source file for the pi-uxn JS assembler (the make check cross-check).
 //
-// The vendored drifblim ROM (drifloon lineage) processes the `~` rune as a
-// terminal descent: when it reaches the include line it reads that file and
-// never returns to the including file, so a multi-file tree assembles only
-// the first include. Flattening the tree into a single file sidesteps that.
-// References are still resolved at the end of the assembly, so forward
-// references inside the flat file are fine.
-//
-// Include paths resolve relative to the including file's directory, matching
-// the JS assembler's convention. Included files may carry their own includes;
-// a file included twice is re-emitted with its content in place, which the
-// label table treats as an error — our tree includes each module exactly
-// once (gaplog's undo link is the one nested case, handled by the recursion).
+// The JS engine's label pool cannot hold the full tree, and it resolves
+// ~includes relative to the including file's directory (Drifblim, the
+// build path of record, resolves them against the working directory and
+// assembles the real tree in-stream — the flatten step exists only for
+// this cross-check).
 //
 // Emits rom/build/edit-flat.tal (gitignored, generated). No source changes.
 import { readFileSync, mkdirSync, writeFileSync, rmSync, existsSync } from "node:fs";
@@ -88,7 +81,17 @@ const flatten = (file, seen = new Set(), syms = loadSyms()) => {
 	for (const line of readFileSync(path, "utf8").split("\n")) {
 		const m = /^\s*~\s*([^\s]+)\s*$/.exec(line);
 		if (m) {
-			out.push(flatten(join(dir, m[1]), seen, syms));
+			// Include paths are project-root-relative (Drifblim resolves them
+			// against its working directory = the project root). The JS
+			// convention is including-file-relative — try that first, then
+			// fall back to process-CWD-relative so root-style paths resolve
+			// (mirrors the pi-uxn include fallback).
+			const p = m[1];
+			const byDir = join(dir, p);
+			const byRoot = resolve(p);
+			let target = byDir;
+			if (!existsSync(byDir) && existsSync(byRoot)) target = byRoot;
+			out.push(flatten(target, seen, syms));
 		} else {
 			out.push(foldLine(line, syms));
 		}
