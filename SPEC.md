@@ -246,22 +246,38 @@ Copy, cut, and paste read and write UTF-8 plaintext to `.snarf` in the current w
 
 ### 7.3 Outbound Plumbing (`sys/plumb`)
 
+**Purpose.** Plumbing is how `edit.rom` hands content to the rest of the system without knowing what lives there. The ROM never resolves a link target itself: a `[[wikilink]]`, a markdown link, a URL, a `path:line` pair, or a bare selection is packaged as a message and handed to the platform, whose host resolves the `to:` destination, writes the message (minus `to:`) into the target ROM's working root as its `open` request, and execs or wakes that ROM (`launcher.md` §2.8) — so following a wikilink opens the note, a `path:line` opens the file at the spot, and a selection can be handed to whatever ROM claims its kind. This is the Acme tradition (HIG §1.3): the middle button executes a command, the right button plumbs the token under it — text is the interface. It is also the platform's three-rung exchange pattern (`app.md` §4.3): `.snarf` is the explicit, user-driven rung; `sys/plumb` is the dispatch rung — a token handed to the platform and routed to whichever ROM handles its type — so the editor stays decoupled from path resolution, note creation, and live collaboration, which all remain host-side (§1.3).
+
 When a link, selection, or token is plumbed, `edit.rom` writes a plumb message to `sys/plumb` in the working directory — flat UTF-8 `key: value` lines, optional blank line, optional free-form body, no NUL terminator (`launcher.md` §2.8). Messages stage through the I/O buffer (max `511` bytes) and write in one `File` write:
 
 ```text
 to: <destination>
 path: <current-path>
 line: <N>
+col: <N>
 
 <target>
 ```
 
 * `to:` — the destination slug (`edit`, `reader`) or a scheme (`comms.md` §6.1); the host resolves it. Slug matches are always accepted; scheme matches route through the host's routing table. An unresolvable destination is dropped host-side with a log line — never surfaced as an error to the ROM.
-* `path:` — the open file's path from the Path Buffer (`-` if unnamed).
+* `path:` — the open file's path from the Path Buffer (`-` if unnamed), clamped to `200` bytes.
 * `line:` / `col:` — the 1-based caret position at plumb time.
-* The free-form body (or a `query:` key) carries the plumbed token: a `[[wikilink]]`, markdown link target, URL, `path:line`, or the selected/cursor-word query string.
+* The free-form body carries the plumbed token, clamped to what the `511`-byte stage holds after the header. Its `to:`/body mapping depends on the token form (below).
 
-When `sys/plumb` is absent (bare Varvara, `app.md` §7.5), the verb toasts `[ NO PLUMB ]` in the tag status and the ROM continues standalone — nothing queues, since delivery needs a live host.
+**Token detection** scans the line around the probe position (bounded to `512` bytes each way) and matches, in order — the first hit wins:
+
+1. **`[[wikilink]]`** containing the probe: the body is the inner text, `to: edit`.
+2. **Markdown link** `[text](target)` containing the probe: the body is the target, `to:` the target's URL scheme when it has one (leading letters before a colon), else `edit`.
+3. **The word run** around the probe (the probe byte must be in the URL/word class; a caret on a separator is tokenless):
+   * a **scheme URL** (`scheme:` with 1–10 leading letters): `to:` the scheme, the body the whole run;
+   * a **`path:line`** pair (a `/` or `.` in the head, a digit tail after the last colon): `to: edit`;
+   * the **plain cursor word**: `to: edit`.
+
+An active Visual selection overrides detection: the selection bytes are the body verbatim, `to: edit`. The rest position is two-probed — the scan tries the caret itself, then one byte left, so a caret resting right after a token still plumbs it.
+
+**Scope gating** separates the two trigger classes: the `Plumb` verb (`Alt+P`, the Button-B chord, the tag verb, tag-focus dispatch — which plumbs the token under `tag/cur`) and the pointer right-click (§6.2 rule 4) plumb **every** token form; `Enter` (§6.3 rule 11) and a Normal-mode tap over a link token (§6.2 rule 9) plumb **only the link forms** — over a plain word or `path:line` they stay a motion.
+
+**Sink presence:** the ROM stats `sys/plumb` once at reset and caches the verdict; a failed write re-checks and marks it absent. When the sink is absent (bare Varvara, `app.md` §7.5), the verb toasts `[ NO PLUMB ]` in the tag status and the ROM continues standalone — nothing queues, since delivery needs a live host. A delivered message toasts `[ PLUMBED ]`.
 
 ### 7.4 Inbound Open Requests (the `open` file)
 
