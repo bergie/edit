@@ -1,0 +1,22 @@
+# edit.rom releases — a Kelvin tag (90K / v90K) publishes a release.
+#
+# The toolbox verifies the tag against the ROM's bundle degree (metadata
+# field 58), rebuilds and byte-checks the ROM through make, and attaches a
+# deterministic ustar bundle (the §6.8 disassembly set) plus the bare
+# .rom/.sym to the GitHub release.
+name: Release
+
+on:
+  push:
+    tags: ["v*K", "*K"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    uses: bergie/uxn-ci/.github/workflows/release.yml@main
+    with:
+      make-targets: "rom check test lint vendor"
+      rom-path: "rom/edit.rom"
+      bundle-paths: "README.md CHANGELOG.md SPEC_VERSION LICENSE SPEC.md rom vendor"
