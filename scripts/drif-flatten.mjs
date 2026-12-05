@@ -26,41 +26,17 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 // table. Refs whose labels are unknown stay as references — the flattened
 // stream has ~250 refs, far inside drifblim's table, so this stays correct
 // across builds.
-const loadSyms = () => {
-	const syms = new Map();
-	try {
-		const d = readFileSync(join(root, "rom/edit.rom.sym"));
-		let i = 0;
-		while (i + 2 < d.length) {
-			const a = (d[i] << 8) | d[i + 1];
-			i += 2;
-			const j = d.indexOf(0, i);
-			if (j < 0) break;
-			syms.set(d.slice(i, j).toString("utf8"), a);
-			i = j + 1;
-		}
-	} catch { /* no sym yet: everything stays a reference */ }
-	return syms;
-};
 
-const foldLine = (line, syms) => line.replace(/[;.=][?]?([a-zA-Z][a-zA-Z0-9/-]*)/g, (tok, name) => {
-	const addr = syms.get(name);
-	if (addr === undefined) return tok;
-	const pre = tok[0];
-	if (pre === "=") {
-		// the = rune writes the address as raw data, no LIT2
-		return addr.toString(16).padStart(4, "0");
-	}
-	if (pre === ".") {
-		// the device fields are zero-page: 1-byte literal
-		if (addr >= 0x100) return tok;
-		return "#" + addr.toString(16).padStart(2, "0");
-	}
-	// the ; form: a 2-byte literal of the address
-	return "#" + addr.toString(16).padStart(4, "0");
-});
 
-const flatten = (file, seen = new Set(), syms = loadSyms()) => {
+// References stay symbolic: drifblim resolves labels itself at assembly
+// time, so no stale addresses from a previous build's sym table can leak
+// into the flat. The old inline-folding rewrote refs to literals from the
+// last assembled ROM's symbols — after any layout shift those literals
+// pointed into the void, and the three-pass fixpoint loop could not self
+// correct because inlined literals look like plain hex.
+const foldLine = (line) => line;
+
+const flatten = (file, seen = new Set()) => {
 	const path = resolve(file);
 	if (seen.has(path)) return "";
 	seen.add(path);
@@ -69,9 +45,9 @@ const flatten = (file, seen = new Set(), syms = loadSyms()) => {
 	for (const line of readFileSync(path, "utf8").split("\n")) {
 		const m = /^\s*~\s*([^\s]+)\s*$/.exec(line);
 		if (m) {
-			out.push(flatten(join(dir, m[1]), seen, syms));
+			out.push(flatten(join(dir, m[1]), seen));
 		} else {
-			out.push(foldLine(line, syms));
+			out.push(foldLine(line));
 		}
 	}
 	return out.join("\n") + "\n";
