@@ -14,4 +14,6 @@ Follow, in order of precedence:
 
 The `90K` spec documents the register file at its real placement (§2.1: fixed RAM `0x2f00`, group symbol `@edit`), so there are currently no known deviations from `SPEC.md`. Any future deliberate deviations are documented in the `CHANGELOG.md` Unreleased segment and in module header comments.
 
+`USER-GUIDE.md` is a user-facing document — it must be kept up to date with every behavior change. When a change lands that alters what a user sees or how the editor behaves, update the guide in the same round (the CHANGELOG's Unreleased entry signals what needs reflecting); do not let the guide drift.
+
 Build and test with `make` (`make rom`, `make check`, `make test`, `make lint`). No Node/JS build tooling beyond the assembler fallback that `make` invokes.
