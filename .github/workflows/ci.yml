@@ -3,7 +3,7 @@
 #
 # The ROM build is zero-install POSIX (vendored forked Drifblim, awk, make):
 # the toolbox only needs to put a Varvara VM (uxncli) on PATH.
-name: CI
+name: edit.rom
 
 on:
   push:

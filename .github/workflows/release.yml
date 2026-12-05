@@ -4,7 +4,7 @@
 # field 58), rebuilds and byte-checks the ROM through make, and attaches a
 # deterministic ustar bundle (the §6.8 disassembly set) plus the bare
 # .rom/.sym to the GitHub release.
-name: Release
+name: edit.rom release
 
 on:
   push:
