@@ -627,8 +627,6 @@ JMP2r
 ~lib/lines.tal
 ~lib/gap.tal
 ~lib/gaplog.tal
-|9400
-~../vendor/regex/regex.tal
 ~lib/acts.tal
 ~lib/snarf.tal
 ~lib/utf8.tal
@@ -643,6 +641,7 @@ JMP2r
 ~lib/host.tal
 ~../vendor/volvelle-lib/manifest.tal
 ~../vendor/volvelle-lib/menubar.tal
+~vars.tal
 ~lib/appicon.tal
 ~lib/font-atlas.tal
 ~lib/font-atlas-zoom.tal
@@ -693,8 +692,12 @@ JMP2r
 ~lib/conchrome.tal
 ~lib/conpaint.tal
 ~lib/connum.tal
+( the regex module flows in the 0x7600 band with the other overflow
+  code — its arena and subgroup workspace are flow-allocated, never
+  padded to an absolute address: a mid-flow pad made the vendored
+  module land inside the libs→theme→main stream and the later code
+  overwrote it, the acts band and the app icon with it )
+~../vendor/regex/regex.tal
 ( the shared theme module, app.md §5.2: the user .theme serves its
   own polarity side, the HIG §3 built-ins the other, Alt+I flips )
 ~../vendor/volvelle-lib/theme.tal
-
-~vars.tal

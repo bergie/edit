@@ -57,9 +57,10 @@
   atlas lives at RAM 0x4d00 (its glyphs are 48 bytes per glyph); the
   data regions below move above it, and the gap starts at 0xc920 —
   the console front-end's shared walk and the bottom-bars layout
-  round pushed the code past the old 0x9800 line, so the arena
-  start moved up with it (26,111 bytes of document arena, gfx and
-  render parking in the free 0x7600-0x8fff zone; the prevars check
+  round pushed the code past the old 0x9800 line, and the regex
+  module (work doc #2 slice 1) flows in the 0x7600 band ahead of
+  theme and main, ending at 0xafa4 — inside the old gap line with
+  room to spare (14,046 bytes of document arena; the prevars check
   fails the build when the ROM crosses this line). The
   zoom-must-not-break rule trades a little document size for the
   third zoom step, and the console front-end's shared walk trades
