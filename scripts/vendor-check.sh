@@ -5,6 +5,9 @@
 # "vendored-sha256" for deliberately patched copies (the recorded "sha256"
 # then pins the upstream source), e.g. regex.tal and the drifblim fork's
 # include-path adaptation. Replacement for the Node vendor.mjs — no Node.
+# A missing vendored copy fails; a missing upstream sibling (not checked
+# out, e.g. on CI) skips its upstream half — drift is still flagged when
+# the source exists but no longer matches.
 set -u
 
 manifest=${1:-vendor/vendor.json}
@@ -41,6 +44,11 @@ awk '
 
 while IFS="$(printf '\t')" read -r name vpath source want vwant; do
 	[ -n "$name" ] || continue
+	if [ -n "$vpath" ] && [ ! -f "$vpath" ]; then
+		echo "vendor: $name vendored copy $vpath missing" >&2
+		failures=$((failures + 1))
+		continue
+	fi
 	if [ -n "$vpath" ] && [ -f "$vpath" ]; then
 		got=$(sha "$vpath")
 		target=${vwant:-$want}
@@ -54,8 +62,9 @@ while IFS="$(printf '\t')" read -r name vpath source want vwant; do
 	case $source in
 	..*|/*)
 		if [ ! -f "$source" ]; then
-			echo "vendor: $name upstream source $source missing" >&2
-			failures=$((failures + 1))
+			# the upstream sibling repo is not checked out — on CI only the
+			# vendored copy is auditable, so a missing upstream skips
+			echo "vendor: $name upstream source $source not present — upstream pin skipped"
 			continue
 		fi
 		got=$(sha "$source")
