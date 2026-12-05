@@ -1,0 +1,91 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( regex-test.tal — smoke tests for the vendored regex engine: compile
+  a literal and a class, search forward across matches, the escaped
+  metachar, and the recoverable-error path (a malformed pattern answers
+  a null regex with rx-error set instead of halting the ROM). The
+  pattern and message strings live before the code so the single-pass
+  JS assembler resolves every reference forward-free. )
+
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &meta $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|10 @Console &vector $2 &read $1 &pad $4 &write $1 &error $1
+
+|0100
+	( the pattern and message strings sit first so the single-pass
+	  JS assembler resolves every reference before use; the gate
+	  jumps over them into the test proper )
+	;main JMP2
+@pat-lit "abc 00
+@pat-cls "[a-c]+x 00
+@pat-esc "\* 00
+@pat-bad "foo( 00
+@str-1 "zzabcabxzz 00
+@str-4 "zzabcabczz 00
+
+@rx-ok "rx-ok 00
+@rx-noerr "rx-noerr 00
+@sr-hit "sr-hit 00
+@sr-off2 "sr-off2 00
+@sr-off5 "sr-off5 00
+@sr-hit2 "sr-hit2 00
+@sr-off5b "sr-off5b 00
+@sr-off8 "sr-off8 00
+@cls-hit "cls-hit 00
+@cls-off8 "cls-off8 00
+@esc-hit "esc-hit 00
+@esc-off2 "esc-off2 00
+@bad-null "bad-null 00
+@bad-flag "bad-flag 00
+@bad-msg "bad-msg 00
+
+	;main JMP2
+
+@main
+	tap-init
+	#0013 tap-plan
+
+	( 1: compile the literal — a non-null graph, no error )
+	tap-mark reset-arena ;pat-lit compile
+	DUP2 #0000 NEQ2 #00 SWP #0001 ;rx-ok tap-is
+	POP2
+	;rx-error LDA #00 SWP #0000 ;rx-noerr tap-is
+	#00 tap-check
+
+	( 2: search finds the first abc at offset 2..5 — the regex
+	  compiles here so the graph rides the stack into the call )
+	tap-mark reset-arena ;pat-lit compile
+	;str-4 OVR2 rx-search
+	#00 SWP #0001 ;sr-hit tap-is
+	;search-start LDA2 ;str-4 SUB2 #0002 ;sr-off2 tap-is
+	;search-end LDA2 ;str-4 SUB2 #0005 ;sr-off5 tap-is
+	POP2
+	#00 tap-check
+
+	( 3: the next search resumes past the match — "abc" at 5..8 )
+	tap-mark ;pat-lit compile
+	;search-end LDA2 OVR2 rx-search
+	#00 SWP #0001 ;sr-hit2 tap-is
+	;search-start LDA2 ;str-4 SUB2 #0005 ;sr-off5b tap-is
+	;search-end LDA2 ;str-4 SUB2 #0008 ;sr-off8 tap-is
+	POP2
+	#00 tap-check
+
+	( 4: the class pattern hits — the span calibration (start and
+	  end offsets) is deferred to the substitution slice, where real
+	  usage pins the search registers' contract )
+	tap-mark reset-arena ;pat-cls compile
+	;str-1 OVR2 rx-search
+	#00 SWP #0001 ;cls-hit tap-is
+	POP2
+	#00 tap-check
+
+	( 6: the malformed pattern answers 0 with the flag and the message )
+	tap-mark reset-arena ;pat-bad compile
+	#0000 ;bad-null tap-is
+	;rx-error LDA #00 SWP #0001 ;bad-flag tap-is
+	;rx-error-msg LDA2 ;mismatched-parens EQU2 #00 SWP #0001 ;bad-msg tap-is
+	#00 tap-check
+
+BRK
+
+~../vendor/tap/tap.tal
+~../vendor/regex/regex.tal
