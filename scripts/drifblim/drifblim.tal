@@ -170,15 +170,20 @@
 	;dict/in info/<print>
 	;&boundary LDA2 DUP2 #00ff SUB2 info/<pdec>
 	INC2 ;dict/bytes info/<print>
-	( | emit rom )
+	( | emit rom — up to the boundary, exclusive: the boundary = one past
+	  the last non-zero byte (rom/<write-byte>), so emitting through it
+	  would append a padding zero uxnasm never writes; a ROM ends at its
+	  last assembled byte, app.md §7.9 )
 	;dst/buf .File/name DEO2
 	#0001 .File/length DEO2
 	#00ff
 	&>ler
 		INC2 DUP2 ,&src STR2
+		EQU2k ?&done
 		;&mmu-get .System/expansion DEO2
 		;&buf .File/write DEO2
-		NEQ2k ?/>ler
+		!&>ler
+	&done
 	POP2 POP2
 	( | emit sym )
 	;dict/sym-ext dst/<push-str>

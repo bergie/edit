@@ -1,12 +1,13 @@
 # edit.rom — Volvelle text editor (SPEC.md, version 100K)
 #
-# Assembles rom/main.tal into rom/edit.rom with the pi-uxn JS assembler:
-# scripts/drif-flatten.mjs resolves the ~include tree into one file (the
-# multi-region layout pads to lower addresses, so the assembler runs with
-# the rewind guard relaxed), and the assembler resolves all references
-# itself in two passes. The drifblim ROM path (toolchain/, scripts/
-# drifblim/) remains for the self-hosting goal but is not on the build
-# path today.
+# Assembles rom/main.tal into rom/edit.rom with the vendored Drifblim
+# assembler ROM (app.md §276: assemble with Drifblim, vendored as data —
+# the same ROM runs identically on every host, nothing but a VM needed).
+# scripts/drif-flatten.mjs resolves the ~include tree into one file first
+# (the multi-region layout pads to lower addresses, which the forked
+# assembler handles — a documented delta from upstream, as is the
+# trailing-zero trim). The pi-uxn JS assembler cross-checks the bytes in
+# make check; it also drives the test/lint harness targets.
 
 UXN2   ?= $(HOME)/Projects/uxn2/bin/uxn2
 DRIF   := toolchain/drifblim.rom
@@ -53,29 +54,36 @@ rom/lib/font-atlas-zoom.tal: vendor/volvelle-lib/atkinson-mono-8x8.tal
 	@{ echo '( generated from vendor/volvelle-lib - do not edit )'; \
 	python3 -c "import re; lines=[l for l in open('vendor/volvelle-lib/atkinson-mono-8x8.tal') if re.match(r'^[0-9a-f ]+$$', l)]; b=[int(x,16) for l in lines for x in re.findall(r'[0-9a-f]{2}', l)]; out=[]; [out.extend(b[g*8:(g+1)*8]) for g in range(len(b)//8)]; print('|3850'); print('@font-atlas-mono-8'); print(' '.join(f'{v:02x}' for v in out))"; } > $@
 
-# The patched assembler is bootstrapped by the vendored stock drifblim ROM.
-# Its include paths resolve against the working directory, so the rule runs
-# from the project root.
+# The forked assembler is bootstrapped by the vendored stock drifblim ROM,
+# then re-assembles itself until the fixpoint is stable (drifblim building
+# drifblim — nothing but a VM needed). Its include paths resolve against
+# the working directory, so the rule runs from the project root.
 VENDOR_DRIF := vendor/drifblim.rom
 
 $(DRIF): scripts/drifblim/drifblim.tal scripts/drifblim/core.tal $(VENDOR_DRIF)
 	@mkdir -p toolchain
-	@$(UXN2) $(VENDOR_DRIF) scripts/drifblim/drifblim.tal $(DRIF)
+	@$(UXN2) $(VENDOR_DRIF) scripts/drifblim/drifblim.tal toolchain/drifblim.rom.boot
+	@$(UXN2) toolchain/drifblim.rom.boot scripts/drifblim/drifblim.tal toolchain/drifblim.rom.self
+	@$(UXN2) toolchain/drifblim.rom.self scripts/drifblim/drifblim.tal toolchain/drifblim.rom
+	@cmp -s toolchain/drifblim.rom.self toolchain/drifblim.rom || { echo "drifblim fixpoint unstable"; exit 1; }
 
 $(FLAT): $(TALS) rom/lib/font-atlas.tal rom/lib/font-atlas-zoom.tal rom/lib/font-atlas-large.tal
 	@mkdir -p rom/build
 	@node scripts/drif-flatten.mjs
 
-$(ROM): $(FLAT)
+$(ROM): $(FLAT) $(DRIF)
 	@mkdir -p rom/build
 	@PIUXNPKG=$(PIUXNROOT) node scripts/assemble.mjs $(ROM)
 
 # Re-assemble and compare against the committed ROM (utility.md §6.3:
 # both .tal source and assembled .rom are committed, verified here).
-check: $(FLAT)
+# The JS engine cross-checks the Drifblim bytes (app.md §276).
+check: $(FLAT) $(DRIF)
 	@mkdir -p build
 	@PIUXNPKG=$(PIUXNROOT) node scripts/assemble.mjs build/edit.check.rom
-	@cmp -s build/edit.check.rom $(ROM) && echo "ROM up to date" || { echo "$(ROM) out of date — run make rom and commit"; exit 1; }
+	@cmp -s build/edit.check.rom $(ROM) && echo "Drifblim build up to date" || { echo "$(ROM) out of date — run make rom and commit"; exit 1; }
+	@PIUXNPKG=$(PIUXNROOT) node scripts/assemble.mjs --js build/edit.js.rom
+	@cmp -s build/edit.js.rom $(ROM) && echo "JS cross-check identical" || { echo "JS engine disagrees with Drifblim — investigate before committing"; exit 1; }
 
 run: $(ROM)
 	@$(UXN2) $(ROM)
