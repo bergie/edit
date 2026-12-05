@@ -1,0 +1,89 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( acts.tal — the host action dispatch, split from host.tal for the
+  module size cap: the Acme tag command executor (the colon ex line
+  rides on it) and the action routines the manifest table and the
+  menubar call. The file protocols (file-save/load, path-is-temp)
+  and the string helpers live in host.tal; the vocabulary table and
+  its dictionaries live in host.tal's manifest block. )
+
+( s* len* -- : execute the Acme tag command segment. The ex line
+  (§6.3 rule 7) shares this dispatcher: lowercase [:]w [:]wq [:]q [:]q!
+  tokens, colon stripped, Acme verbs stay capitalized. )
+@tag-command ( s* len* -- )
+	;tmp/e STA2
+	;tmp/b STA2
+	;tmp/e LDA2 #0000 EQU2 ?&verbs
+	;tmp/b LDA2 LDA #3a EQU #00 EQU ?&verbs
+	;tmp/b LDA2 INC2 ;tmp/b STA2
+	;tmp/e LDA2 #0001 SUB2 ;tmp/e STA2
+	( only one- and two-byte verbs are ex — GTH2 answers one byte,
+	  so the DUP2/SWP2/POP2 dance here ran SWP2 on an odd stack and
+	  the comparison read garbage; the plain short compare suffices )
+	;tmp/e LDA2 #0001 SUB2 #0001 GTH2 ?&verbs
+	;tmp/b LDA2 LDA DUP #77 EQU ?&exw
+	#71 EQU ?&exq
+	!&verbs
+	&exw
+		POP
+		( w saves; wq saves then exits clean )
+		;tmp/e LDA2 #0001 EQU2 ?act-put
+		;tmp/e LDA2 #0002 EQU2 #00 EQU ?&verbs
+		;tmp/b LDA2 INC2 LDA #71 EQU #00 EQU ?&verbs
+		act-put
+		!act-exit
+	&exq
+		( q exits clean, refusing when unsaved; q! aborts )
+		;tmp/e LDA2 #0001 EQU2 ?act-exit
+		;tmp/e LDA2 #0002 EQU2 #00 EQU ?&verbs
+		;tmp/b LDA2 INC2 LDA #21 EQU #00 EQU ?&verbs
+		!act-abort
+	&verbs
+	;tmp/b LDA2 ;tmp/e LDA2
+	;s-cmd #000f ADD2 cmd-is ?act-undo
+	;s-cmd cmd-is ?act-put
+	;s-cmd #0009 ADD2 cmd-is ?act-abort
+	;s-cmd #0004 ADD2 cmd-is ?act-exit
+	( Search / Plumb: routed in a later slice )
+	POP2
+	JMP2r
+
+( the tag verbs and the manifest table share these action routines:
+  each is a plain ( -> ) so the manifest dispatch can call it )
+@act-undo ( -> )
+	gap-undo-apply POP
+	!act-touch
+@act-put ( -> )
+	file-save ?&ok
+		;s-msg #002a ADD2 str-len ;s-msg #002a ADD2 SWP2 tag-status
+		!act-redraw
+	&ok
+	( saved: clear the unsaved flag )
+	;edit/dirty LDA #fe AND ;edit/dirty STA
+@act-redraw ( -> )
+	#02 ;edit/dirty LDA ORA ;edit/dirty STA
+	JMP2r
+( -- : Ctrl+L re-probes the terminal size and re-applies mouse
+  tracking, §9.2.4 — the only resize path a console has. The verb
+  dispatches through the fn pointer parked at console boot; the
+  Screen front-end reads zero and does nothing. )
+@act-ctty ( -- )
+	;con-fn/resize LDA2 ORA #00 EQU ?&screen
+	;con-fn/resize LDA2 JSR2
+	&screen
+		JMP2r
+
+@act-abort ( -> )
+	#01 .System/state DEO
+	JMP2r
+@act-exit ( -> )
+	( refuse when unsaved, spec §7.1.3 )
+	;edit/dirty LDA #01 AND ?&dirty
+	#80 .System/state DEO
+	JMP2r
+	&dirty
+		;s-msg #000f ADD2 str-len ;s-msg #000f ADD2 SWP2 tag-status
+		!act-redraw
+@act-touch ( -> )
+	lines-rebuild
+	#03 ;edit/dirty LDA ORA ;edit/dirty STA
+	!act-redraw

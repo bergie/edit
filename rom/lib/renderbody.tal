@@ -1,0 +1,179 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( renderbody.tal — the body viewport walk, split from render.tal for
+  the module size cap: render-body walks the visible wrapped rows,
+  draws the gutter numbers (the mode-dependent absolute/relative
+  branches), dispatches each cell through render-cell, and parks the
+  walk state in tmp/c-m live across the paint. The redraw entry, the
+  tag bar and the layer wipe live in render.tal; mdrow's md-row-sync
+  feeds the scanner state per row. )
+( -- : the body window at the top of the screen, soft-wrapped (the
+  tag bar and the menubar own the rows below it). Each line
+  occupies ceil((codepoints + 1) / view-cols) rows — the +1 covers the
+  end-of-line caret position. view/top is a byte offset and may sit
+  mid-line or mid-wrapped-row; the walk derives (line, sub-row) from
+  it. Walk state: c = line, d = line end, f = row start, g = row, h =
+  visible rows, i = cell, j = cols, k = gutter, e = y. )
+@render-body ( -- )
+	( the caret's sub-row within its line, for the gutter's accent
+	  number: render-visual-col clobbers tmp/a-d, so it runs FIRST,
+	  before the walk state (tmp/c-d) is established )
+	gap-cur ;GAP-BASE LDA2 ADD2
+	;line/cur LDA2 lines-start ;GAP-BASE LDA2 ADD2
+	render-visual-col
+	view-cols DIV2 NIP
+	;view/col STA
+	render-top-line ;tmp/c STA2
+	render-rows NIP ;tmp/h STA
+	view-cols NIP ;tmp/j STA
+	gutter-w NIP ;tmp/k STA
+	#00 ;tmp/g STA
+	;view/top LDA2 ;tmp/f STA2
+	;tmp/c LDA2 lines-end ;tmp/d STA2
+	( the selection's sorted bounds park in tmp/l-m, or ffff when
+	  empty — render-sel-bounds does the whole shape, Visual-Line
+	  rounding included )
+	render-sel-bounds
+	&row
+		( r >= visible rows ? done )
+		;tmp/h LDA ;tmp/g LDA GTH ?&have-row
+		JMP2r
+		&have-row
+			( y = r * cell-h — the body window opens at y = 0, the
+			  tag bar and the menubar own the rows below it )
+			;tmp/g LDA #00 SWP render-cell-h MUL2
+			;tmp/e STA2
+			( the console front-end separates the rows with CR LF and
+			  clears them to EOL — the fn pointer parks at console boot
+			  and reads zero on the Screen front-end, §9.5; row zero's
+			  separation came from the tag row's tail )
+			;con-fn/open LDA2 ORA #00 EQU ?&row-open
+			;tmp/g LDA #00 EQU ?&row-open
+			;con-fn/open LDA2 JSR2
+			!&row-go
+		&row-open
+		&row-go
+			( blank when beyond the phantom line )
+			;tmp/c LDA2 ;line/cnt LDA2 INC2 GTH2 ?&blank-row
+			( the gutter number when this row starts the line )
+			;tmp/f LDA2 ;tmp/c LDA2 lines-start EQU2 #00 EQU ?&draw-row
+			( the console front-end writes the same number as text —
+			  the fn pointer parks at console boot, §9.7 )
+			;con-fn/num LDA2 ORA #00 EQU ?&num-scr
+			;con-fn/num LDA2 JSR2
+			!&draw-row
+			&num-scr
+			( the gutter number, SPEC §6.1.3: absolute in Insert, the
+			  vim-style line distance in Normal/Visual, always absolute
+			  on the caret's own row; the color: muted (2) elsewhere,
+			  accent (3) on the caret's own row. The x lands first, the
+			  value last — render-num's drains expect n on the TOS )
+			( the number's right edge: the gutter minus one pad cell )
+			;tmp/k LDA #00 SWP render-cell-w SUB2
+			;tmp/c LDA2 ;line/cur LDA2 EQU2 ?&num-caret
+				#02 ;md/num-col STA
+				;edit/mode LDA #01 EQU ?&num-abs
+					;tmp/c LDA2 ;line/cur LDA2 LTH2 ?&num-flip
+						;tmp/c LDA2 ;line/cur LDA2 SUB2
+						!&num-go
+						&num-flip
+							;line/cur LDA2 ;tmp/c LDA2 SUB2
+							!&num-go
+					!&num-go
+				&num-abs
+					;tmp/c LDA2
+				!&num-go
+			!&num-go
+			&num-caret
+				;view/row LDA ;view/col LDA EQU ?&num-keep
+					#02 ;md/num-col STA
+					;tmp/c LDA2 ;line/cur LDA2 LTH2 ?&num-flip2
+						;tmp/c LDA2 ;line/cur LDA2 SUB2
+						!&num-go
+						&num-flip2
+							;line/cur LDA2 ;tmp/c LDA2 SUB2
+							!&num-go
+						!&num-go
+					&num-keep
+						#03 ;md/num-col STA
+						;tmp/c LDA2
+					!&num-go
+				!&num-go
+			!&num-go
+			&num-go
+			render-num
+			&draw-row
+			( the §5.1 scanner: rebuild the per-line state from the line
+			  start so the per-cell pass colors like a single pass would )
+			md-row-sync
+			( an empty buffer line renders the muted ~ marker; the caret
+			  overdraws its own row, SPEC §5.1 )
+			;tmp/f LDA2 ;tmp/d LDA2 EQU2 ?&empty-mark
+			!&cells
+			&empty-mark
+				( the console's caret record reads tmp/i as the column —
+				  the ~ marker sits at cell zero, §5.1 )
+				#00 ;tmp/i STA
+				#02 ;tmp/q STA
+				;tmp/k LDA #00 SWP
+				;tmp/e LDA2
+				#7e
+				render-cell
+				!&row-done
+			&cells
+			( scan this row's cells )
+			#00 ;tmp/i STA
+			&char
+				( i == cols ? the row is full )
+				;tmp/i LDA ;tmp/j LDA EQU ?&row-done
+				( f == line end ? the line is exhausted )
+				;tmp/f LDA2 ;tmp/d LDA2 EQU2 ?&row-done
+				( continuation ? skip without a cell )
+				;tmp/f LDA2 gap-peek #c0 AND #80 EQU ?&skip-cont
+				( the cell draw: the fill, then the glyph — Large handled
+				  inside per app.md §4.3's three-step zoom. The §5.1 scanner
+				  runs first and parks its color in tmp/q; the draw args
+				  push x, y, then the byte last — the TOS is the byte )
+				;tmp/f LDA2 ;md/x STA2
+				md-cell
+				( the md-cell answers its color on the stack as well as
+				  parking it in tmp/q — the draw reads tmp/q, so the
+				  answer drops here, otherwise it rides into the next
+				  cell and the walk's stack grows per cell )
+				POP
+				( the leftover: none — the color lands in tmp/q. The
+				  draw re-reads the byte fresh, pushed last = the TOS )
+				;tmp/i LDA #00 SWP render-cell-w MUL2
+				;tmp/k LDA #00 SWP ADD2
+				;tmp/e LDA2
+				;tmp/f LDA2 gap-peek
+				render-cell
+				;tmp/i LDA INC ;tmp/i STA
+				&skip-cont
+				;tmp/f LDA2 INC2 ;tmp/f STA2
+				!&char
+			&row-done
+			( the console front-end closes the row: the end-of-line caret,
+			  the style reset and clear-to-EOL, §9.5 )
+			;con-fn/row LDA2 ORA #00 EQU ?&tail-done
+			;con-fn/row LDA2 JSR2
+		&tail-done
+			( the line's text exhausted ? the end-of-line position fit
+			  this row (i < cols) ? next line : an empty EOL row first )
+			;tmp/f LDA2 ;tmp/d LDA2 EQU2 #00 EQU ?&next-row
+			;tmp/i LDA ;tmp/j LDA EQU ?&next-row
+			( next line: L++, end and start follow )
+			;tmp/c LDA2 INC2 ;tmp/c STA2
+			;tmp/c LDA2 lines-end ;tmp/d STA2
+			;tmp/c LDA2 lines-start ;tmp/f STA2
+			!&next-row
+			&blank-row
+				( the console front-end still closes the blank row, §9.5 )
+				;con-fn/blank LDA2 ORA #00 EQU ?&blank-go
+				;con-fn/blank LDA2 JSR2
+			&blank-go
+				( no drawing; the walk state stays parked )
+				;tmp/g LDA INC ;tmp/g STA
+				!&row
+			&next-row
+				;tmp/g LDA INC ;tmp/g STA
+				!&row

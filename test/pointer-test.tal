@@ -89,4 +89,5 @@ BRK
 ~../rom/lib/pointer.tal
 ~../rom/vars.tal
 ~../rom/lib/font-atlas.tal
+~../rom/lib/mdrow.tal
 ~../rom/lib/markdown.tal

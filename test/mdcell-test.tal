@@ -248,5 +248,6 @@ BRK
 ~../vendor/tap/tap.tal
 ~../rom/lib/gap.tal
 ~../rom/lib/lines.tal
+~../rom/lib/mdrow.tal
 ~../rom/lib/markdown.tal
 ~../rom/vars.tal

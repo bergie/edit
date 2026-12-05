@@ -1,0 +1,97 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( tagcmd.tal — the tag bar's command side, split from tag.tal for
+  the module size cap: the ex summon, the pipe-bounded command
+  segment, the word extraction, and the status toast at the bar's
+  right edge. The editing primitives — ins, bs, del, motion — and
+  the tag/len and tag/cur registers live in tag.tal. )
+@tag-summon-ex ( -- )
+	;tag/len LDA2 ;tag/cur STA2
+	( scan the whole bar for an existing colon )
+	#7200 ;tmp/d STA2
+	;tag/len LDA2 ;tmp/e STA2
+	&scan
+		;tmp/e LDA2 #0000 EQU2 ?&summon
+		;tmp/d LDA2 LDA #3a EQU #00 EQU ?&adv
+			JMP2r
+		&adv
+		;tmp/d LDA2 INC2 ;tmp/d STA2
+		;tmp/e LDA2 #0001 SUB2 ;tmp/e STA2
+		!&scan
+	&summon
+		#20 tag-ins POP
+		#3a tag-ins POP
+		JMP2r
+
+( -- s* len* : the command segment around tag/cur, pipe-bounded. )
+@tag-segment ( -- s* len* )
+	;tag/cur LDA2 ;tmp/a STA2
+	( left: the byte after the last pipe before cur — a forward scan
+	  from 0; pipes move the bound past themselves, cur stops it )
+	#0000 ;tmp/b STA2
+	&left
+		;tmp/b LDA2 ;tmp/a LDA2 LTH2 #00 EQU ?&have-l
+		;tmp/b LDA2 #7200 ADD2 LDA #7c EQU ?&past-pipe
+		;tmp/b LDA2 INC2 ;tmp/b STA2
+		!&left
+		&past-pipe
+			;tmp/b LDA2 INC2 ;tmp/b STA2
+			!&have-l
+	&have-l
+	( right: the first pipe at/after cur, else the bar length )
+	;tmp/a LDA2 ;tmp/d STA2
+	&right
+		;tmp/d LDA2 ;tag/len LDA2 LTH2 #00 EQU ?&seg-done
+		;tmp/d LDA2 #7200 ADD2 LDA #7c EQU ?&seg-done
+		;tmp/d LDA2 INC2 ;tmp/d STA2
+		!&right
+	&seg-done
+	( return s = TAG-BUF + left, len = right - left )
+	;tmp/b LDA2 #7200 ADD2
+	;tmp/d LDA2 ;tmp/b LDA2 SUB2
+	JMP2r
+
+( -- s* len* : the token under tag/cur, space/pipe-bounded. )
+@tag-word ( -- s* len* )
+	;tag/cur LDA2 ;tmp/a STA2
+	;tmp/a LDA2 ;tmp/b STA2
+	&back
+		( left == 0 ? done )
+		;tmp/b LDA2 #0000 EQU2 ?&back-done
+		( separator at left-1 ? done : left-- )
+		;tmp/b LDA2 #0001 SUB2 #7200 ADD2 LDA
+		DUP #20 EQU SWP #7c EQU ORA ?&back-done
+		;tmp/b LDA2 #0001 SUB2 ;tmp/b STA2
+		!&back
+	&back-done
+	;tmp/a LDA2 ;tmp/d STA2
+	&fwd
+		( right < len ? check : done )
+		;tmp/d LDA2 ;tag/len LDA2 LTH2 ?&check-r
+		!&fwd-done
+		&check-r
+			( separator at right ? stop : advance )
+			;tmp/d LDA2 #7200 ADD2 LDA
+			DUP #20 EQU SWP #7c EQU ORA ?&fwd-done
+			;tmp/d LDA2 INC2 ;tmp/d STA2
+			!&fwd
+	&fwd-done
+	( return s = TAG-BUF + left, len = right - left )
+	;tmp/b LDA2 #7200 ADD2
+	;tmp/d LDA2 ;tmp/b LDA2 SUB2
+	JMP2r
+
+( msg* len* -- : set the status text at the tag bar's right edge. )
+@tag-status ( msg* len* -- )
+	;tmp/e STA2
+	;tmp/d STA2
+	( clamp to 31 )
+	;tmp/e LDA2 #001f GTH2 ?&status-cap
+	!&status-have
+	&status-cap
+	#001f ;tmp/e STA2
+	&status-have	;tmp/e INC LDA ;tmp/h STA
+	;status ;tmp/d LDA2 ;tmp/e LDA2 mem-cpy
+	#00 ;status ;tmp/h LDA #00 SWP ADD2 STA JMP2r
+
+@tag-clear-status ( -- )
+	#00 ;status STA JMP2r

@@ -31,6 +31,7 @@ BRK
 ~../rom/lib/gap.tal
 ~../rom/lib/gaplog.tal
 ~../rom/lib/utf8.tal
+~../rom/lib/tagcmd.tal
 ~../rom/lib/tag.tal
 ~../rom/lib/mem.tal
 ~../rom/lib/gfx.tal
@@ -38,6 +39,7 @@ BRK
 ~../rom/lib/wrap.tal
 ~../vendor/tap/tap.tal
 ~../rom/vars.tal
+~../rom/lib/mdrow.tal
 ~../rom/lib/markdown.tal
 @mt-cellh "cellh 00
 @mt-rows "rows 00

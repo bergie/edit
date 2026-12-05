@@ -1,0 +1,124 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( mdrow.tal — the markdown scanner's state machine, split from
+  markdown.tal for the module size cap: md-row-sync feeds a line's
+  leading bytes through md-cell so each wrapped sub-row restarts the
+  machine O(1), md-step stores the previous codepoint's byte, and
+  md-url-look is the ttp:// / ttps:// lookahead. The registers
+  md/hl, md/fence, md/mark, md/span, md/em, md/at, md/prev, md/x,
+  md/base and md/num-col live in markdown.tal's own block. )
+
+@md-init ( -> )
+	#00 ;md/hl STA
+	#00 ;md/mark STA
+	#00 ;md/span STA
+	#00 ;md/em STA
+	#00 ;md/at STA
+	#00 ;md/prev STA
+	JMP2r
+
+( b^ -- ok^ : does the byte sit next to a delimiter? The boundary set:
+  whitespace and the common punctuation. )
+@md-bound ( b^ -- ok^ )
+	DUP #20 EQU ?&yes
+	DUP #09 EQU ?&yes
+	DUP #0a EQU ?&yes
+	DUP #28 EQU ?&yes
+	DUP #29 EQU ?&yes
+	DUP #2c EQU ?&yes
+	DUP #2e EQU ?&yes
+	DUP #3a EQU ?&yes
+	DUP #3b EQU ?&yes
+	DUP #21 EQU ?&yes
+	DUP #3f EQU ?&yes
+	DUP #22 EQU ?&yes
+	DUP #27 EQU ?&yes
+	POP #00
+	JMP2r
+	&yes
+	POP #01
+	JMP2r
+
+( -- : the row starting at tmp/f belongs to the line at tmp/c: reset
+  the state, run the fence check on the line's first bytes, then feed
+  the line's leading bytes up to tmp/f so the per-cell pass continues
+  with the same state a single pass would hold. Scratch: tmp/q. )
+@md-row-sync ( -- )
+	md-init
+	( the walk base is the line's first byte: tmp/c is the 1-based
+	  line number, lines-start maps it to the logical offset — reading
+	  tmp/c directly would look at byte 1 and miss every marker )
+	;tmp/c LDA2 lines-start ;md/base STA2
+	( the fence: the line opens with ``` — toggle the viewport flag
+	  and mark this line's backticks muted )
+	;md/base LDA2 gap-peek #60 EQU
+	;md/base LDA2 INC2 gap-peek #60 EQU AND
+	;md/base LDA2 #0002 ADD2 gap-peek #60 EQU AND ?&fence-line
+	#00 ;md/mark STA
+	!&fence-done
+	&fence-line
+		#01 ;md/mark STA
+		;md/fence LDA #01 EOR ;md/fence STA
+	&fence-done
+	( the heading: the line's first codepoint is # )
+	;md/base LDA2 gap-peek #23 EQU ?&hl-on
+	#00 ;md/hl STA
+	!&sync-walk
+	&hl-on
+		#01 ;md/hl STA
+	&sync-walk
+	( feed the line's bytes up to the row start; only leading bytes
+	  advance the machine; continuation bytes keep the state )
+	;md/base LDA2
+	&feed
+		DUP2 ;tmp/f LDA2 LTH2 ?&feed-go
+		( walk done: the DUP'd base copy pops, the caller's survives )
+		POP2
+		JMP2r
+		&feed-go
+			( the pointer feeds itself: md-cell reads its cell from
+			  md/x, which the DUP'd copy parks below the call )
+			DUP2 gap-peek
+			#c0 AND #80 EQU ?&feed-cont
+			DUP2 ;md/x STA2
+			md-cell
+			POP
+			INC2 !&feed
+			&feed-cont
+				INC2
+				!&feed
+	&sync-done
+	( consumed by the feed exits above )
+	JMP2r
+
+@md-url-look ( -- ok^ )
+	;md/x LDA2 INC2 gap-peek #74 EQU ?&l2
+	#00 JMP2r
+	&l2
+	;md/x LDA2 #0002 ADD2 gap-peek #74 EQU ?&l3
+	#00 JMP2r
+	&l3
+	;md/x LDA2 #0003 ADD2 gap-peek #70 EQU ?&l4
+	#00 JMP2r
+	&l4
+	( the http: 5th byte = : ; the https: 5th = s, 6th = : — re-peek
+	  per test so nothing lingers on the stack )
+	;md/x LDA2 #0004 ADD2 gap-peek #3a EQU ?&l5
+	;md/x LDA2 #0004 ADD2 gap-peek #73 EQU ?&l4s
+	#00 JMP2r
+	&l4s
+		;md/x LDA2 #0005 ADD2 gap-peek #3a EQU ?&l5
+		#00 JMP2r
+	&l5
+		( the // pair follows )
+		;md/x LDA2 #0005 ADD2 gap-peek #2f EQU ?&l6
+		#00 JMP2r
+	&l6
+		;md/x LDA2 #0006 ADD2 gap-peek #2f EQU
+		JMP2r
+
+( b^ -- : the shared epilogue's state advance: store the previous
+  codepoint's byte and bump the in-line column. )
+@md-step ( b^ -- )
+	;md/prev STA
+	;md/at LDA INC ;md/at STA
+	JMP2r

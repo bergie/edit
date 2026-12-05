@@ -1,0 +1,64 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( mhelpers.tal — the refresh helpers the modal machines share, split
+  from normal.tal for the module size cap: the dirty-marking touch
+  and moved tails, the count reader, the repeat loop, and the
+  codepoint steps. modal.tal and normal.tal both call these, so the
+  module sits before both in the include order. The Normal-mode key
+  machine lives in normal.tal, the dispatch in modal.tal. )
+
+@modal-touch ( -- )
+	lines-rebuild
+	gap-cur lines-line-of ;line/cur STA2
+	view-follow
+	#03 ;edit/dirty LDA ORA ;edit/dirty STA
+	JMP2r
+
+( -- : refresh after a pure motion: no rebuild needed. )
+@modal-moved ( -- )
+	( keyboard caret motion collapses any selection, Left's set-a —
+	  in the Visual modes the motions extend it, the anchor holds )
+	;edit/mode LDA #00 NEQ ?&keep
+	#ffff ;sel/anchor STA2
+	&keep
+	gap-cur lines-line-of ;line/cur STA2
+	view-follow
+	#02 ;edit/dirty LDA ORA ;edit/dirty STA
+	JMP2r
+
+( -- n* : the pending count, at least 1; clears it for the next command. )
+@modal-count ( -- n* )
+	;edit/count LDA2 DUP2 #0000 EQU2 ?&zero
+	#0000 ;edit/count STA2
+	JMP2r
+	&zero
+	POP2 #0001
+	JMP2r
+
+( n* fn* -- : run the ( -> ) routine at fn n times; the h/l count
+  loops share it. Slots: f = the fn. )
+@modal-loop ( n* fn* -- )
+	;tmp/f STA2
+	&go
+		DUP2 #0000 EQU2 ?&done
+		;tmp/f LDA2 JSR2
+		#0001 SUB2
+		!&go
+	&done
+	POP2
+	JMP2r
+
+( -- : step one codepoint left, clamped at the buffer start. )
+@modal-cp-left ( -- )
+	;buf/gap-s LDA2 ;buf/base LDA2 EQU2 ?&ret
+	;buf/gap-s LDA2 ;buf/base LDA2 utf8-back
+	#00 SWP gap-step-left-n
+	&ret
+	JMP2r
+
+( -- : step one codepoint right, clamped at the buffer end. )
+@modal-cp-right ( -- )
+	;buf/gap-s LDA2 ;buf/end LDA2 EQU2 ?&ret
+	;buf/gap-s LDA2 ;buf/end LDA2 utf8-fwd
+	#00 SWP gap-step-right-n
+	&ret
+	JMP2r

@@ -628,13 +628,16 @@ JMP2r
 ~lib/lines.tal
 ~lib/gap.tal
 ~lib/gaplog.tal
+~lib/acts.tal
 ~lib/snarf.tal
 ~lib/utf8.tal
+~lib/tagcmd.tal
 ~lib/tag.tal
 ~lib/mem.tal
 ~lib/layout.tal
 ~lib/wrap.tal
 ~lib/visual.tal
+~lib/mhelpers.tal
 ~lib/normal.tal
 ~lib/host.tal
 ~../vendor/volvelle-lib/manifest.tal
@@ -669,13 +672,17 @@ JMP2r
   zone — 28,670 bytes of document arena, a documented deviation from
   the spec §3.1 map's 44 KB )
 |7600
+~lib/plumbmsg.tal
 ~lib/plumb.tal
 ~lib/plumb-scan.tal
 ~lib/plumb-word.tal
 ~lib/gfx.tal
+~lib/gfxtext.tal
+~lib/renderbody.tal
 ~lib/render.tal
 ( the §5.1 single-pass line scanner: headings and links accent, the
   punctuation and fence markers muted — the four-color body styling )
+~lib/mdrow.tal
 ~lib/markdown.tal
 ( the console front-end, spec §9: boot detection, terminal
   setup/teardown, the §9.3 decoder and the SGR mouse; the repaint
@@ -683,6 +690,7 @@ JMP2r
 ~lib/console.tal
 ~lib/condecode.tal
 ~lib/conmatch.tal
+~lib/conchrome.tal
 ~lib/conpaint.tal
 ~lib/connum.tal
 ( the shared theme module, app.md §5.2: the user .theme serves its
