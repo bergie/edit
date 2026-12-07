@@ -5,9 +5,13 @@
 
 ( the plumb state block — ONE label, offsets within: ok +0, pth +1,
   acc +3, lo +5, hi +7, n +9, ls +b, le +d, tf +f, tt +11, scope +13,
-  out +14, dec +16, dest +1c. The assembler's 1024-label cap forces
-  offset addressing over sub-labels. )
-@plumb $1 $2 $2 $2 $2 $2 $2 $2 $2 $2 $1 $2 $6 $0c
+  out +14, dec +16, dest +1c, dir +28. The assembler's 1024-label cap
+  forces offset addressing over sub-labels. The dir byte is the
+  §7.5 staging flag: dir-plumb sets it when the gap span is a
+  directory entry, plumb-scan's send routes it to plumb-dir-build,
+  which consumes (clears) it — a stale flag can never reach the
+  generic builder or the tag bar. )
+@plumb $1 $2 $2 $2 $2 $2 $2 $2 $2 $2 $1 $2 $6 $0c $1
 
 @act-plumb ( -> )
 	( the verb plumbs every token form — clear any links-only scope
@@ -54,6 +58,10 @@
   The token probe reuses plumb-try's span staging; the span then
   lives at plumb/tf..tt. )
 @acme-exec ( -- )
+	( a read-only directory listing has no command vocabulary: the
+	  middle click opens the entry under the cell instead, spec §7.5 —
+	  the same plumb the right click runs, with the same absence toast )
+	;dir/is LDA ?plumb-pointer
 	;sel/anchor LDA2 #ffff EQU2 ?&exec-token
 	( the selection's span is the command text; it collapses and
 	  the mode returns to Normal after the run )

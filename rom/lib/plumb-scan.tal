@@ -168,9 +168,18 @@
 	#01
 	JMP2r
 
-( n* -- ok^ : detect and stage the token around one probe offset. )
+( n* -- ok^ : detect and stage the token around one probe offset.
+  A read-only directory listing (§7.5) overrides the token forms:
+  the caret's row names the entry — dir-plumb lives in plumb-dir.tal.
+  The directory scanner serves the gap accessor only — the tag bar
+  stays a command bar. )
 @plumb-try ( n* -- ok^ )
 	;plumb #0009 ADD2 STA2
+	;dir/is LDA #00 EQU ?&plain
+	;plumb #0003 ADD2 LDA2 ;plumb-acc-gap EQU2 #00 EQU ?&plain
+	dir-plumb
+	JMP2r
+	&plain
 	plumb-bounds
 	plumb-link ?&yes
 	plumb-paren ?&yes
@@ -192,5 +201,9 @@
 	#00
 	JMP2r
 	&send
+	( the directory staging carries its own builder — no
+	  line:/col: fields, the entry becomes the dir-prefixed path,
+	  §7.5; the generic build serves every other token form )
+	;plumb #0028 ADD2 LDA ?plumb-dir-build
 	plumb-build
 	JMP2r

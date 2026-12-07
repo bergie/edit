@@ -675,6 +675,7 @@ JMP2r
 ~rom/lib/plumbmsg.tal
 ~rom/lib/plumb.tal
 ~rom/lib/plumb-scan.tal
+~rom/lib/plumb-dir.tal
 ~rom/lib/plumb-word.tal
 ~rom/lib/gfx.tal
 ~rom/lib/gfxtext.tal

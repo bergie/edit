@@ -1,0 +1,57 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( plumb-dir.tal — the directory-listing half of the plumb detector,
+  split from plumb-scan.tal for the module size cap: spec §7.5. A
+  read-only directory listing overrides the token forms — the caret's
+  row is the Varvara <detail chars>TAB<name>[/] entry line and the row
+  as a whole names the entry, so the probe anywhere in the row plumbs
+  dir/<name> with the destination edit; plumb-scan's send routes the
+  staged span to plumb-dir-build via the plumb/dir flag. The scanner
+  serves the gap accessor only — the tag bar stays a command bar.
+  Scratch: tmp/b = the TAB walk cursor. )
+
+( -- ok^ : the directory entry around the probe. The row bounds walk
+  the LF terminators, then the first TAB in the row — a row without
+  one is not a listing entry and stays unplumbed. The span parks in
+  plumb/tf..tt and the destination is edit. )
+@dir-plumb ( -- ok^ )
+	( ls = the row start: walk left to the LF or the buffer start;
+  the cursor-only walk reaches the start by equality, spec style )
+	;plumb #0009 ADD2 LDA2 ;plumb #000b ADD2 STA2
+	&l
+		;plumb #000b ADD2 LDA2 ;plumb #0005 ADD2 LDA2 EQU2 ?&l-done
+		;plumb #000b ADD2 LDA2 #0001 SUB2 plumb-get #0a EQU ?&l-done
+		;plumb #000b ADD2 LDA2 #0001 SUB2 ;plumb #000b ADD2 STA2
+		!&l
+	&l-done
+	( le = the row end: walk right to the LF or the buffer end )
+	;plumb #0009 ADD2 LDA2 ;plumb #000d ADD2 STA2
+	&r
+		;plumb #000d ADD2 LDA2 ;plumb #0007 ADD2 LDA2 EQU2 ?&r-done
+		;plumb #000d ADD2 LDA2 plumb-get #0a EQU ?&r-done
+		;plumb #000d ADD2 LDA2 INC2 ;plumb #000d ADD2 STA2
+		!&r
+	&r-done
+	( the TAB: the first one in the row — a row without one is not a
+	  listing entry and stays unplumbed )
+	;plumb #000b ADD2 LDA2 ;tmp/b STA2
+	&tab
+		;tmp/b LDA2 ;plumb #000d ADD2 LDA2 EQU2 ?&no
+		;tmp/b LDA2 plumb-get #09 EQU ?&found
+		;tmp/b LDA2 INC2 ;tmp/b STA2
+		!&tab
+	&found
+	( the entry = [tab+1, le); an empty entry is unplumbed too )
+	;tmp/b LDA2 INC2 ;plumb #000f ADD2 STA2
+	;plumb #000d ADD2 LDA2 ;plumb #0011 ADD2 STA2
+	;plumb #0011 ADD2 LDA2 ;plumb #000f ADD2 LDA2 EQU2 ?&no
+	( dest = edit — the entry is a path, not a scheme )
+	;plumb #001c ADD2 ;s-pmb-edit #0005 mem-cpy
+	( the staging flag: plumb-scan's send routes the send to the dir
+	  builder, which consumes it — the generic builder's line:/col:
+	  fields would name the listing's caret, not the opened entry )
+	#01 ;plumb #0028 ADD2 STA
+	#01
+	JMP2r
+	&no
+	#00
+	JMP2r
