@@ -175,3 +175,4 @@
 @s-cmd "Put 00 "Exit 00 "Abort 00 "Undo 00
 @s-tmp "/tmp/ 00 "/var/tmp/ 00 "/dev/shm/ 00
 @s-msg "COMMIT_EDITMSG 00 "Unsaved! 20 "Use 20 "Abort 20 "or 20 "Put 00 "No 20 "file 20 "name 00
+@s-ro "[ 20 "READ 20 "ONLY 20 "]" 00

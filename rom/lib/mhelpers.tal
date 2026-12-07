@@ -10,8 +10,15 @@
 	lines-rebuild
 	gap-cur lines-line-of ;line/cur STA2
 	view-follow
+	( a read-only directory listing downgrades the touch: the screen
+  repaints, the unsaved flag does not — no mutation happened when a
+  guarded primitive refused, so Exit must not refuse afterwards )
+	;dir/is LDA ?&touch-ro
 	#03 ;edit/dirty LDA ORA ;edit/dirty STA
-	JMP2r
+	!act-redraw
+	&touch-ro
+	#02 ;edit/dirty LDA ORA ;edit/dirty STA
+	!act-redraw
 
 ( -- : refresh after a pure motion: no rebuild needed. )
 @modal-moved ( -- )

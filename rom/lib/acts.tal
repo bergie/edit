@@ -57,15 +57,26 @@
 	gap-undo-apply POP
 	!act-touch
 @act-put ( -> )
+	( a read-only directory listing cannot be saved back — its path
+  names a directory, the write would only fail; refuse with the
+  read-only toast, spec §7.5 )
+	;dir/is LDA ?act-put-ro
 	file-save ?&ok
 		;s-msg #002a ADD2 str-len ;s-msg #002a ADD2 SWP2 tag-status
 		!act-redraw
 	&ok
 	( saved: clear the unsaved flag )
 	;edit/dirty LDA #fe AND ;edit/dirty STA
+
 @act-redraw ( -> )
 	#02 ;edit/dirty LDA ORA ;edit/dirty STA
 	JMP2r
+
+( -- : the read-only refusal the Put verb and the ex `w` share — a
+  directory listing cannot be saved back to its path. )
+@act-put-ro ( -> )
+	;s-ro str-len ;s-ro SWP2 tag-status
+	!act-redraw
 ( -- : Ctrl+L re-probes the terminal size and re-applies mouse
   tracking, §9.2.4 — the only resize path a console has. The verb
   dispatches through the fn pointer parked at console boot; the
@@ -89,5 +100,11 @@
 		!act-redraw
 @act-touch ( -> )
 	lines-rebuild
+	( the same read-only downgrade as modal-touch: a refused chord
+  mutation repaints but never sets the unsaved flag )
+	;dir/is LDA ?&touch-ro
 	#03 ;edit/dirty LDA ORA ;edit/dirty STA
+	!act-redraw
+	&touch-ro
+	#02 ;edit/dirty LDA ORA ;edit/dirty STA
 	!act-redraw
