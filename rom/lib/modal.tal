@@ -1,7 +1,9 @@
 ( SPDX-License-Identifier: EUPL-1.2 )
 ( modal.tal — keyboard dispatch over focus and mode. Spec §6.3. Every
   key enters modal-key: ESC anywhere, then the tag bar's insert keys,
-  then body keys by mode. The Normal-mode machine lives in normal.tal.
+  then body keys by mode — in a directory listing (§7.5) the mutating
+  keys refuse with the read-only toast first, the motions keep
+  routing. The Normal-mode machine lives in normal.tal.
   Stack contract: modal-key enters with the key, every branch drains it
   before its exit; edits go through modal-touch, pure motions through
   modal-moved (both in normal.tal). line/cur is 1-based everywhere. )
@@ -12,6 +14,12 @@
 	DUP #1b EQU ?&esc
 	( tag focus: the tag bar edits in insert fashion )
 	;edit/focus LDA #01 EQU ?&tag-key
+	( body focus: a directory listing is read-only, spec §7.5 — the
+	  mutating vocabulary refuses with a toast and stays Normal, the
+	  motions and Enter keep routing through the mode dispatch )
+	;dir/is LDA #00 EQU ?&dir-open
+	DUP dir-mutant ?dir-block
+	&dir-open
 	( body focus: dispatch on mode, keeping the key beneath )
 	;edit/mode LDA DUP #00 EQU ?normal-key
 	#01 EQU ?&insert-key
@@ -66,6 +74,38 @@
 		!modal-touch
 		&i-del POP gap-log-del POP
 		!modal-touch
+
+( k^ -- ok^ : the directory's mutating vocabulary — the enter-insert
+  keys, the deletes and the undo: the same codes refuse in Normal and
+  Visual, spec §7.5. The set parks as a NUL-terminated table; a walk
+  over it keeps the membership test one routine. Slots: tmp/e only —
+  the guard runs before normal-key claims tmp/h. )
+@dir-mutant ( k^ -- ok^ )
+	;s-ro-keys ;tmp/e STA2
+	&scan
+		( the key parks under the walk; each row drains the table byte )
+		;tmp/e LDA2 LDA DUP #00 EQU ?&no
+		OVR SWP EQU ?&yes
+		;tmp/e LDA2 INC2 ;tmp/e STA2
+		!&scan
+	&yes
+		POP
+		#01
+		JMP2r
+	&no
+		POP
+		POP
+		#00
+		JMP2r
+
+( -- : the read-only refusal — toast and repaint, no mode change; the
+  buffer stays exactly as the listing loaded it. )
+@dir-block ( -- )
+	;s-ro str-len ;s-ro SWP2 tag-status
+	#02 ;edit/dirty LDA ORA ;edit/dirty STA
+	JMP2r
+
+@s-ro-keys "iaIAoOxDu 00
 
 ( -- : the executed ex command lifts out of the bar — a `:`-leading
   segment plus the summon's space — restoring the bare path so the

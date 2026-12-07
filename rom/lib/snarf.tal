@@ -86,8 +86,13 @@
   right-region byte is touched). One INS undo record per 255-byte
   slice: undo payloads stay below 256 (spec section 3.3). Returns the
   byte count pasted. Slots: m = capacity then i, l = actual,
-  j = slice. )
+  j = slice. A read-only directory listing refuses: zero bytes,
+  nothing adopted. )
 @snarf-paste ( -- n* )
+	;dir/is LDA #00 EQU ?&open
+	#0000
+	JMP2r
+	&open
 	( capacity = the free gap, clamped to 4096 bytes -> tmp/m )
 	;buf/gap-e LDA2 ;buf/gap-s LDA2 SUB2
 	DUP2 #1000 GTH2 #00 EQU ?&m-ok
@@ -138,6 +143,9 @@
   active selection, else inserts at the caret. The span parks in
   tmp/o/p: snarf-write-gap and the delete walk own tmp/b..j. )
 @chord-cut ( -> )
+	( the read-only listing: the delete half refuses, so the whole
+	  cut refuses before the yank — no partial cut, spec §7.5 )
+	;dir/is LDA ?dir-block
 	visual-span-any
 	;tmp/p STA2
 	;tmp/o STA2
@@ -180,6 +188,10 @@
 	;s-snarfed str-len ;s-snarfed SWP2 tag-status
 	!act-redraw
 @act-snarf-paste ( -> )
+	( a read-only directory listing refuses the paste before it
+	  touches anything — the same toast the blocked keys share, spec
+	  §7.5 )
+	;dir/is LDA ?dir-block
 	snarf-paste
 	act-touch
 	;s-snarfed str-len ;s-snarfed SWP2 tag-status
