@@ -642,7 +642,6 @@ JMP2r
 ~rom/lib/normal.tal
 ~rom/lib/host.tal
 ~vendor/volvelle-lib/manifest.tal
-~vendor/volvelle-lib/menubar.tal
 ~rom/vars.tal
 ~rom/lib/appicon.tal
 ~rom/lib/font-atlas.tal
@@ -703,3 +702,9 @@ JMP2r
 ( the shared theme module, app.md §5.2: the user .theme serves its
   own polarity side, the HIG §3 built-ins the other, Alt+I flips )
 ~vendor/volvelle-lib/theme.tal
+( the menubar parks in the overflow band with the other late modules:
+  the pre-vars region grew past the |2f00 register page, and the
+  menubar's labels are all 16-bit references — its placement is free,
+  so the whole module moves here to keep the pre-page region below
+  the register file )
+~vendor/volvelle-lib/menubar.tal
