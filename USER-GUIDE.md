@@ -77,6 +77,12 @@ Deep links open the editor straight at content. Through the arguments, after the
 
 Session state rides `edit.state` in the working root: the journal restores the caret and scroll of the file that owns it, so an interrupted session reopens where it left. A host pushing an `open` request or a NUL wake byte (the console's event-driven signal) applies it without user input.
 
+## Directories
+
+Open the editor on a directory and it shows a listing: one row per entry with the size and the name, `/` marking subdirectories. The listing is read-only — typing, deletes, paste and undo refuse with a `[ READ ONLY ]` toast (the mode stays Normal), and `Put` refuses the same way, since a listing cannot be saved back to a directory. Nothing is lost by wandering: `Exit` always works, and motions, `Enter`, `G`, counts and the `:` command line behave as usual.
+
+Plumb opens the row you are on: `Alt+P`, the right-click, the Button B chord or plain `Enter` over an entry sends it to a new editor opened on `directory/entry`. A subdirectory row opens another listing — this is how you walk the tree.
+
 ## The terminal front-end
 
 The console front-end assumes raw-mode input and paints every row itself with UTF-8 and SGR styling: ink is the default foreground, muted is faint, accent is bold, the Normal cursor and Visual selection are reverse video, and the Insert caret parks the terminal's hardware cursor. Rows end with `CR LF`, one cell per codepoint — a terminal that renders some codepoints double-width causes column drift until the next full repaint.

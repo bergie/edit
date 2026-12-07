@@ -298,6 +298,14 @@ Handling is identical for both transports: consume at reset (and on wake for the
 
 The request wins over state restoration (`edit.state`, §7.4 recovery journal) for the opened content; afterwards state persists normally. A missing or malformed request is silently skipped — normal launch.
 
+### 7.5 Directory Listing Mode
+
+When the loaded path is a directory, the File device delivers a Varvara directory listing (one `<size detail chars>` `TAB` `<name>` line per entry, `/` suffix on subdirectories) and the editor switches to **directory mode**, flagged in the `dir/is` register (`rom/vars.tal`, an addition over the §2.1 map like `lnk/` and `con/`):
+
+* **Detection** happens at the load: a 4-byte `File/stat` on the path; four dash bytes (`0x2d`, the wiki detail-char table's directory marker) set `dir/is`. A missing path stats as `!` padding, which the compare rejects — a failed load stays a normal empty buffer. Hosts that do not implement the detail-char table degrade to the pre-§7.5 behavior (an editable buffer holding the listing text).
+* **No edit mode:** the listing is read-only. Every mutation wrapper (`gap-log-ins`/`bs`/`del`/`del-at`, `snarf-paste`, `gap-undo-apply`) refuses, so no key path, pointer chord, Visual verb or manifest action can change the buffer. The keyboard funnel refuses the enter-insert keys (`i a I A o O`), the deletes (`x X D d`) and `u` with a `[ READ ONLY ]` toast and stays in Normal mode; motions, `Enter`, `G`, counts and the `:` command line keep working. `Put` (and ex `w`) refuses with the same toast — a listing cannot be saved back to a directory. A refused mutation must not set the unsaved flag: the touch helpers mark the screen dirty bit only, so `Exit` still works.
+* **Plumb opens the entry:** the caret's listing row names the entry as a whole — the probe anywhere in the row (detail chars, `TAB`, name) plumbs it. The message is `to: edit` and `path: <dir>/<entry>` — no `line:`/`col:` (they name the listing's caret, not the opened file) and an empty body. A trailing `/` on the directory path skips the separator; a subdirectory row keeps its trailing `/`, so opening it descends into another listing. The same plumb serves `Alt+P`, the Button B chord, the right-click, middle-click (Acme execute has no command vocabulary here) and `Enter`; a row without a `TAB` is not an entry and stays unplumbed.
+
 ---
 
 ## 8. Conformance & TAP Verification
@@ -307,6 +315,7 @@ A conformant `90K` implementation must pass headless TAP tests (`uxncli`) verify
 1. **Gap Buffer & UTF-8 Invariants:** Inserting, moving across, backspacing, and forward-deleting 1-, 2-, 3-, and 4-byte UTF-8 sequences (`ä`, `—`, `🚀`) leaves valid UTF-8 boundaries and exact byte lengths.
 2. **Undo Ring Round-Trip:** Performing mixed `INS` and `DEL` edits followed by `u` restores exact buffer bytes and cursor offset.
 2a. **Deep Links (§7.4):** argv (`+offset`, `+L:C`, `p<N>`, `key=value`) and the host-written `open` file take effect through one handler; a consumed request is deleted, state restoration is overridden once, unknown keys are ignored, and a missing or malformed request boots normally.
+2b. **Directory Mode (§7.5):** a path that stats as `----` loads the listing read-only — the mutation wrappers refuse, blocked keys toast `[ READ ONLY ]` without setting the unsaved flag, `Put` refuses, and plumbing anywhere in a listing row sends `to: edit` with the dir-prefixed `path:` and no `line:`/`col:`.
 3. **Plumb Wire Formatting:** Plumbing a token writes a `key: value` message to `sys/plumb` — `to:` first, `path:`/`line:`/`col:` following, the token as the body — and toasts `[ NO PLUMB ]` when `sys/plumb` is absent (§7.3).
 4. **`$VISUAL` Exit Semantics:** Invoking `:q!` writes `#01` to `System/state` (`0x0f`); invoking `:wq` writes the file and writes `#80` to `0x0f`.
 5. **Viewport Geometry:** soft-wrap row counts, sub-row → byte-offset mapping, and viewport-follow keep the caret's wrapped row visible across `j` past the bottom, `k` above the top, and `G`.
