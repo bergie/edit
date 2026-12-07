@@ -1,0 +1,297 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( dirlist-test.tal — TAP tests for the directory-listing mode, spec
+  section 7.5: a path that stats as four dashes loads the File
+  device's Varvara listing, dir/is gates read-only (the mutation
+  wrappers refuse, the touches downgrade the unsaved flag, Put
+  refuses) and plumb turns the caret's listing row into
+  path: dir/entry with the destination edit. The sink is retargeted
+  to a scratch file via plumb/pth so the real sys/plumb is never
+  touched. The listing is loaded as text through gap-load, the way
+  the File device would deliver it. )
+
+|00 @System &vector $2 &expansion $2 &wst $1 &rst $1 &metadata $2 &r $2 &g $2 &b $2 &debug $1 &state $1
+|20 @Screen &vector $2 &width $2 &height $2 &auto $1 &pad $1 &x $2 &y $2 &addr $2 &pixel $1 &sprite $1
+|a0 @File1 &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|a0 @File &vector $2 &success $2 &stat $2 &delete $1 &append $1 &name $2 &length $2 &read $2 &write $2
+|90 @Mouse &vector $2 &x $2 &y $2 &state $1 &wheelx $1 &wheely $1
+
+|0100
+	tap-init
+	#001c tap-plan
+
+	( 1: the detection — a directory stats as ----, a file does not )
+	gap-init
+	;s-build str-len ;s-build SWP2 set-path
+	file-load
+	;dir/is LDA #00 SWP #0001 ;d-dir-flag tap-is
+	gap-init
+	;s-spec str-len ;s-spec SWP2 set-path
+	file-load
+	;dir/is LDA #00 SWP #0000 ;d-file-flag tap-is
+
+	( 2: read-only — the mutation wrappers refuse under the flag )
+	load-dir
+	gap-len #001a ;d-dir-len tap-is
+	( insert: the buffer must not grow )
+	#41 gap-log-ins POP
+	gap-len #001a ;d-ro-ins tap-is
+	( backspace at the buffer start fails anyway; goto 1 first )
+	#0001 gap-goto
+	gap-log-bs POP
+	gap-len #001a ;d-ro-bs tap-is
+	( delete )
+	gap-log-del POP
+	gap-len #001a ;d-ro-del tap-is
+	( range delete )
+	#0000 #0004 gap-log-del-at POP
+	gap-len #001a ;d-ro-delat tap-is
+	( undo has nothing to refuse — the ring is empty in dir mode )
+	gap-undo-apply POP
+	gap-len #001a ;d-ro-undo tap-is
+	( paste: .snarf may hold bytes from other suites, none adopted )
+	act-snarf-paste
+	gap-len #001a ;d-ro-paste tap-is
+
+	( 3: the touches downgrade — a refused chord leaves the unsaved
+	  flag clear, so Exit works )
+	#fe ;edit/dirty LDA AND ;edit/dirty STA
+	act-touch
+	;edit/dirty LDA #01 AND #00 SWP #0000 ;d-touch-clean tap-is
+
+	( 4: Put refuses with the read-only toast )
+	act-put
+	;status ;s-ro #000d mem-eq #00 SWP #0001 ;d-put-ro tap-is
+
+	( 5: the flag unset restores the mutations )
+	#00 ;dir/is STA
+	#41 gap-log-ins POP
+	gap-len #001b ;d-open-ins tap-is
+
+	( 6: plumb in directory mode — the row names the entry )
+	clear-sink
+	setup-sink
+	load-dir
+	( the caret on the first row's detail chars: the entry is notes )
+	#0002 gap-goto
+	act-plumb
+	read-sink
+	gap-len #001c ;d-msg-len tap-is
+	#0004 gap-peek #00 SWP #0065 ;d-msg-to tap-is
+	#000f gap-peek #00 SWP #0070 ;d-msg-proj tap-is
+	( the path reads proj/notes — the byte at the separator slash )
+	#0013 gap-peek #00 SWP #002f ;d-msg-slash tap-is
+	( the message ends with the blank line: the last byte is LF )
+	#001b gap-peek #00 SWP #000a ;d-msg-end tap-is
+
+	( 7: the caret on the second row — its own entry, readme.md,
+	  one byte longer than the notes message )
+	clear-sink
+	setup-sink
+	load-dir
+	#000c gap-goto
+	act-plumb
+	read-sink
+	gap-len #001f ;d-msg2-len tap-is
+
+	( 8: a subdirectory entry keeps its trailing slash, and a
+	  trailing slash on the dir path skips the separator )
+	clear-sink
+	setup-sink
+	gap-init
+	#0000 ;path-len STA2
+	;s-proj-slash str-len ;s-proj-slash SWP2 set-path
+	;u-listing2 str-len ;u-listing2 SWP2 gap-load POP
+	#01 ;dir/is STA
+	#0000 gap-goto
+	act-plumb
+	read-sink
+	gap-len #001a ;d-msg3-len tap-is
+
+	( 9: a row without a TAB is not an entry — no message; the sink
+	  is cleared, plumb/pth already points at it )
+	clear-sink
+	gap-init
+	#0000 ;path-len STA2
+	;u-stray str-len ;u-stray SWP2 gap-load POP
+	#01 ;dir/is STA
+	#0000 gap-goto
+	act-plumb
+	read-sink
+	gap-len #0000 ;d-no-tab tap-is
+
+	( 10: the keyboard — i refuses with the read-only toast and the
+	  mode stays Normal; h still moves. gap-load parks the cursor at
+	  the listing end, so the h test first homes to 0. )
+	load-dir
+	#0002 gap-goto
+	( sentinel the status so the toast must overwrite it )
+	#01 ;status STA
+	#69 modal-key
+	;edit/mode LDA #00 SWP #0000 ;d-i-mode tap-is
+	;status ;s-ro #000d mem-eq #00 SWP #0001 ;d-i-toast tap-is
+	gap-len #001a ;d-i-len tap-is
+	#00 ;status STA
+	#68 modal-key
+	gap-cur #0001 ;d-h-cur tap-is
+
+	( a non-mutant key routes normally: z is unmapped, mode stays )
+	#7a modal-key
+	;edit/mode LDA #00 SWP #0000 ;d-z-mode tap-is
+	
+
+	( 11: Enter over a listing row opens the entry to the editor —
+	  the message goes out, the caret does not move )
+	clear-sink
+	setup-sink
+	load-dir
+	;plumb LDA #00 SWP #0001 ;d-diag-ok tap-is
+	;dir/is LDA #00 SWP #0001 ;d-diag-flag2 tap-is
+	#000c gap-goto
+	#0001 ;line/cur STA2
+	#0d modal-key
+	( the caret must not have moved: the plumb consumed the Enter )
+	gap-cur #000c ;d-diag-cur tap-is
+	;plumb #000f ADD2 LDA2 #0011 ;d-diag-tf tap-is
+	;plumb #0005 ADD2 LDA2 #0000 ;d-diag-lo tap-is
+	.File1/success DEI2 ;plumb #0014 ADD2 LDA2 #7400 SUB2 ;d-diag-wr tap-is
+	read-sink
+	gap-len #001f ;d-enter-len tap-is
+	;line/cur LDA2 #0001 ;d-enter-line tap-is
+
+	tap-done
+BRK
+
+( s* len* -- : copy s into PATH-BUF, set path-len, NUL-terminate. )
+@set-path ( s* len* -- )
+	;tmp/e STA2
+	;tmp/d STA2
+	#0000 ;tmp/f STA2
+	&cp
+		;tmp/f LDA2 ;tmp/e LDA2 EQU2 ?&done
+		;tmp/d LDA2 ;tmp/f LDA2 ADD2 LDA
+		#7300 ;tmp/f LDA2 ADD2 STA
+		;tmp/f LDA2 INC2 ;tmp/f STA2
+		!&cp
+	&done
+	( terminate: the copy can shorten the old path, so the NUL goes
+	  past the new length every time )
+	#00 #7300 ;tmp/e LDA2 ADD2 STA
+	;tmp/e LDA2 ;path-len STA2
+	JMP2r
+
+( -- : load the sample listing through gap-load, dir mode on, the
+  path set. Rows mirror the File device's detail-char format. )
+@load-dir ( -- )
+	gap-init
+	#0000 ;path-len STA2
+	;s-proj str-len ;s-proj SWP2 set-path
+	;u-listing str-len ;u-listing SWP2 gap-load POP
+	#ffff ;sel/anchor STA2
+	#01 ;dir/is STA
+	lines-rebuild
+	JMP2r
+
+( -- : truncate the scratch sink to empty, then create it — every
+  write-no-message test reads back a known empty state. )
+@clear-sink ( -- )
+	;s-sink .File1/name DEO2
+	#0000 .File1/length DEO2
+	;s-byte .File1/write DEO2
+	JMP2r
+
+( -- : create the scratch sink, retarget plumb/pth, probe. )
+@setup-sink ( -- )
+	;s-sink .File1/name DEO2
+	#0001 .File1/length DEO2
+	;s-byte .File1/write DEO2
+	;s-sink ;plumb #0001 ADD2 STA2
+	plumb-probe
+	JMP2r
+
+( -- : reload the sink file into the gap for assertions. )
+@read-sink ( -- )
+	gap-init
+	;s-sink str-len ;s-sink SWP2 set-path
+	#00 ;dir/is STA
+	file-load
+	lines-rebuild
+	JMP2r
+
+@s-byte 58
+@s-sink "tmp/plumb-sink 00
+@s-build "build 00
+@s-spec "SPEC.md 00
+@s-proj "proj 00
+@s-proj-slash "proj/ 00
+( the listing the File device would deliver for proj: two entries,
+  the first a directory, the second a regular file )
+@u-listing "0051 09 "notes/ 0a "06a7 09 "readme.md 00
+( one entry, the dir path trailing a slash )
+@u-listing2 "0051 09 "sub/ 00
+( a stray row with no TAB — not a listing entry )
+@u-stray "no 20 "tab 20 "row 00
+
+@d-dir-flag "dir-flag 00
+@d-file-flag "file-flag 00
+@d-ro-ins "ro-ins 00
+@d-ro-bs "ro-bs 00
+@d-ro-del "ro-del 00
+@d-ro-delat "ro-delat 00
+@d-ro-undo "ro-undo 00
+@d-ro-paste "ro-paste 00
+@d-touch-clean "touch-clean 00
+@d-dir-len "dir-len 00
+@d-put-ro "put-ro 00
+@d-open-ins "open-ins 00
+@d-msg-len "msg-len 00
+@d-msg-to "msg-to 00
+@d-msg-proj "msg-proj 00
+@d-msg-slash "msg-slash 00
+@d-msg-end "msg-end 00
+@d-msg2-len "msg2-len 00
+@d-msg3-len "msg3-len 00
+@d-no-tab "no-tab 00
+@d-i-mode "i-mode 00
+@d-i-toast "i-toast 00
+@d-i-len "i-len 00
+@d-h-cur "h-cur 00
+@d-enter-len "enter-len 00
+@d-diag-ok "diag-ok 00
+@d-diag-flag2 "diag-flag2 00
+@d-diag-fl "diag-fl 00
+@d-diag-tf "diag-tf 00
+@d-diag-lo "diag-lo 00
+@d-diag-wr "diag-wr 00
+@d-diag-cur "diag-cur 00
+@d-z-mode "z-mode 00
+@d-enter-line "enter-line 00
+
+~rom/lib/gap.tal
+~rom/lib/gaplog.tal
+~rom/lib/acts.tal
+~rom/lib/snarf.tal
+~rom/lib/utf8.tal
+~rom/lib/tagcmd.tal
+~rom/lib/tag.tal
+~rom/lib/mem.tal
+~rom/lib/lines.tal
+~rom/lib/modal.tal
+~vendor/tap/tap.tal
+~rom/lib/mhelpers.tal
+~rom/lib/normal.tal
+~rom/lib/host.tal
+~rom/vars.tal
+~rom/lib/font-atlas.tal
+~vendor/volvelle-lib/theme.tal
+~rom/lib/layout.tal
+~rom/lib/wrap.tal
+~rom/lib/mdrow.tal
+~rom/lib/markdown.tal
+~rom/lib/pointer.tal
+~rom/lib/wrapmove.tal
+~rom/lib/visual.tal
+~rom/lib/plumbmsg.tal
+~rom/lib/plumb.tal
+~rom/lib/plumb-scan.tal
+~rom/lib/plumb-dir.tal
+~rom/lib/plumb-word.tal
