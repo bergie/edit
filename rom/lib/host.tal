@@ -92,9 +92,29 @@
 ( -- : load the file at PATH-BUF into the gap buffer. One read of up to
   the free arena straight into the left edge of the gap — left's
   textarea/<put-file> pattern — then gs advances by the byte count.
-  Files larger than the arena truncate at the capacity. )
+  Files larger than the arena truncate at the capacity.
+
+  Directory detection, spec §7.5: the wiki detail-char table stats a
+  directory as four dashes — the flag parks in dir/is and makes the
+  loaded listing read-only with plumb opening the entry under the
+  caret. A missing path stats as ! padding, which the compare rejects:
+  a failed load stays a normal empty buffer. The stat never disturbs
+  the read that follows (the device keeps no cursor for stat), so one
+  name/open serves both. Scratch: tmp/d for the compare walk. )
 @file-load ( -> )
 	#7300 .File1/name DEO2
+	#0004 .File1/length DEO2
+	;dir/stat .File1/stat DEO2
+	#01 ;dir/is STA
+	#0000 ;tmp/d STA2
+	&dst
+		;tmp/d LDA2 #0004 EQU2 ?&dst-done
+		;dir/stat ;tmp/d LDA2 ADD2 LDA #2d EQU #00 EQU ?&dst-no
+		;tmp/d LDA2 INC2 ;tmp/d STA2
+		!&dst
+	&dst-no
+		#00 ;dir/is STA
+	&dst-done
 	;buf/gap-e LDA2 ;buf/gap-s LDA2 SUB2 .File1/length DEO2
 	;buf/gap-s LDA2 .File1/read DEO2
 	.File1/success DEI2 ;buf/gap-s LDA2 ADD2 ;buf/gap-s STA2
@@ -150,7 +170,8 @@
 
 ( the packed blocks: offsets are 0 Put / 4 Exit / 9 Abort / f Undo
   and 0 commit / f unsaved / 2a no-file — sizes: Put 4, Exit 5,
-  Abort 6, Undo 5; COMMIT_EDITMSG f, Unsaved..Put 1b, No file name d )
+  Abort 6, Undo 5; COMMIT_EDITMSG f, Unsaved..Put 1b, No file name d,
+  Read Only h )
 @s-cmd "Put 00 "Exit 00 "Abort 00 "Undo 00
 @s-tmp "/tmp/ 00 "/var/tmp/ 00 "/dev/shm/ 00
 @s-msg "COMMIT_EDITMSG 00 "Unsaved! 20 "Use 20 "Abort 20 "or 20 "Put 00 "No 20 "file 20 "name 00

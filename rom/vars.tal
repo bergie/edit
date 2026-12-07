@@ -48,6 +48,15 @@
   console references and the test suites assemble unchanged )
 @con-fn &cell $2 &open $2 &row $2 &blank $2 &num $2 &resize $2
 
+( directory-listing mode, the §7.5 behavior: `is` is 1 when the
+  loaded path is a directory — the gap holds the File device's
+  Varvara listing, the buffer is read-only and plumb opens the entry
+  under the caret. `stat` parks the 4-byte stat the detection
+  compares (a directory stats as four dashes). This group is an
+  addition over the §2.1 register file, like @lnk/@con above — the
+  documented map keeps its exact sizes. )
+@dir &is $1 &stat $4
+
 ( -- constants -- )
 
 @GAP-BASE c9 20
