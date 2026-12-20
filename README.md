@@ -1,15 +1,18 @@
-edit: uxn text editor
-=====================
+# edit: uxn text editor
 
-`edit.rom` is a simple text editor written in [uxntal](https://wiki.xxiivv.com/site/uxntal.html) for the [varvara](https://wiki.xxiivv.com/site/varvara.html) computer.
+This file gives a short overview of the editor and points to the detailed documents. Read `USER-GUIDE.md` for daily use. Read `SPEC.md` for the pinned specification.
 
-It is inspired by both vim and the Acme editor.
+`edit.rom` is a text editor for the [Varvara computer](https://wiki.xxiivv.com/site/varvara.html). The ROM is written in [uxntal](https://wiki.xxiivv.com/site/uxntal.html). The design combines the modal editing of vim with the command tags and mouse chords of the Acme editor.
 
-`edit.com` supplies both a GUI editor, and the CLI editor (the latter can be executed for example with `volvelle-cli`).
+One binary serves two front-ends: a graphical front-end for hosts with a `Screen` device, and a terminal front-end for hosts with only a `Console` device. Run the terminal front-end with `volvelle-cli`.
 
-## Plumbing
+## Plumb
 
-Plumbing is the platform's content hand-off: the editor never resolves a link itself — it packages the token under the cursor (a `[[wikilink]]`, a link target, a URL, a `path:line` pair, or the selection) and hands it to the host, which opens the right ROM at the right spot. In the editor: follow a link with `Enter` or a tap, plumb the token under the pointer with a right-click, or run the `Plumb` verb (`Alt+P` / Button B). The message is a flat UTF-8 `key: value` form with the token as its body:
+Plumb is the platform content hand-off. The editor never resolves a link itself. It packages the token under the cursor and sends the message to the host. The host opens the correct ROM at the correct position.
+
+The token is a `[[wikilink]]`, a link target, a URL, a `path:line` pair, or the current selection. Follow a link with `Enter` or a tap. Plumb the token under the pointer with a right-click. Run the `Plumb` verb with `Alt+P` or Button B.
+
+The message is a flat UTF-8 `key: value` form with the token as its body:
 
 ```text
 to: edit
@@ -20,4 +23,4 @@ col: 7
 my-target
 ```
 
-The full wire and detection contract lives in [SPEC.md §7.3](SPEC.md); the inbound `open` request (deep links, argv) is §7.4. The platform-level plumb shape is defined in the Volvelle launcher spec (`../volvelle/docs/launcher.md`, §2.8).
+The full wire and detection contract is `SPEC.md` §7.3. The inbound `open` request (deep links, argv) is §7.4. The platform-level plumb shape is in `../volvelle/docs/launcher.md` §2.8.
