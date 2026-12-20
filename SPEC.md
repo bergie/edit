@@ -1,6 +1,6 @@
 # Volvelle Text Editor Specification (`edit.rom`)
-* **Version:** `90K` (Kelvin Versioning — each accepted revision decrements; `100K` was the initial implementation baseline)
-* **Version history:** `90K` brings the specification in sync with the reference ROM's current architecture and the Volvelle platform docs — register-file placement (§2.1), the three-atlas memory map (§2.2, §4), display tiers and row layout, soft wrap, viewport-follow and the line-number gutter (§6.1), manifest chords (§6.3), the `.snarf` mechanism as implemented (§7.2), the recovery journal (§7.5) — and re-bases the host protocols on the platform contracts: relative `sys/` paths (no leading slashes), `sys/plumb` as `key: value` messages (§7.3), and the `open` request file replacing the former control file (§7.4).
+* **Version:** `128K` (Kelvin Versioning — the utility bundle degree, metadata field `58`; strictly warmer than the Volvelle platform's `100K`, field `57`, per the utility.md Kelvin ladder, counting down as revisions are accepted)
+* **Version history:** the current revision brings the specification in sync with the reference ROM's current architecture and the Volvelle platform docs — register-file placement (§2.1), the three-atlas memory map (§2.2, §4), display tiers and row layout, soft wrap, viewport-follow and the line-number gutter (§6.1), manifest chords (§6.3), the `.snarf` mechanism as implemented (§7.2), the recovery journal (§7.5) — and re-bases the host protocols on the platform contracts: relative `sys/` paths (no leading slashes), `sys/plumb` as `key: value` messages (§7.3), and the `open` request file replacing the former control file (§7.4). The degree itself re-bases to `128K`, the utility start (utility.md): a bundle is always strictly warmer than the platform it depends on until both reach `0K` together, so the earlier count-down from the `100K` baseline to `90K` violated the ladder and is reset in place — nothing is released, degrees are provisional, and the count-down resumes from `128K`.
 * **License:** Specification CC0-1.0; Reference ROM EUPL-1.2
 * **Target VM:** Uxn / Varvara (64 KB RAM, 2-bit 4-color display, `Console`, `Screen`, `Controller`, `Mouse`, `File` devices)
 * **Target Hardware:** LilyGO T-Deck Max (320×240 e-ink, `TCA8418` matrix keyboard, capacitive touchscreen), Mobile Touchscreen (Android/Termux, Web PWA), Desktop (macOS/Linux with hardware keyboard and 3-button pointer), Terminal session (`uxncli` over SSH or serial, §9)
@@ -310,7 +310,7 @@ When the loaded path is a directory, the File device delivers a Varvara director
 
 ## 8. Conformance & TAP Verification
 
-A conformant `90K` implementation must pass headless TAP tests (`uxncli`) verifying:
+A conformant `128K` implementation must pass headless TAP tests (`uxncli`) verifying:
 
 1. **Gap Buffer & UTF-8 Invariants:** Inserting, moving across, backspacing, and forward-deleting 1-, 2-, 3-, and 4-byte UTF-8 sequences (`ä`, `—`, `🚀`) leaves valid UTF-8 boundaries and exact byte lengths.
 2. **Undo Ring Round-Trip:** Performing mixed `INS` and `DEL` edits followed by `u` restores exact buffer bytes and cursor offset.

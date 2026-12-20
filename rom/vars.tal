@@ -1,12 +1,11 @@
 ( SPDX-License-Identifier: EUPL-1.2 )
 ( vars.tal — edit.rom register file.
-  Spec SPEC.md §2.1 places this register map in the zero page (0x0000-0x00ff),
-  but in Varvara that region is the device page (System/Console/Screen/
-  Controller/Mouse/File registers are memory-mapped over it), so using it for
-  variables would clobber live device registers. Deviation from spec: the
-  register file lives at fixed RAM 0x2f00 with identical symbols and sizes;
-  the register-file symbol is @edit (spec: @ed) since `ed` parses as a hex
-  token. Multi-byte values are big-endian shorts, per spec §2. )
+  Spec SPEC.md §2.1 documents this register map at fixed RAM 0x2f00 — the
+  zero page is the Varvara device page (System/Console/Screen/Controller/
+  Mouse/File registers are memory-mapped over it), so variables cannot live
+  there. The register-file symbol is @edit (the spec's `ed` shorthand)
+  since `ed` parses as a hex token. Multi-byte values are big-endian
+  shorts, per spec §2. )
 
 |2f00
 

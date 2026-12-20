@@ -47,7 +47,7 @@
 	JMP2r
 
 ( -- n* : y of the tag bar — the bar hugs the bottom: just above the
-  menubar row, vim-style. Deliberate deviation from the 90K §6.1 rule 2
+  menubar row, vim-style. Deliberate deviation from the 128K §6.1 rule 2
   row-0 placement (the filename bar and the command bar both live at the
   bottom in this build), CHANGELOG. )
 @render-tag-y ( -- n* )

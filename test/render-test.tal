@@ -7,7 +7,7 @@
 |0100
 	#000c tap-plan
 
-	( fixed screen 320x240: mobile tier per the 90K breakpoints (320 > 256),
+	( fixed screen 320x240: mobile tier per the 128K breakpoints (320 > 256),
 	  TAG-H 32 (strip row + tag), menubar row reserved, 12 body rows )
 	#0140 ;sys/w STA2
 	#00f0 ;sys/h STA2

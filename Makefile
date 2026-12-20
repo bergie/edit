@@ -1,4 +1,4 @@
-# edit.rom — Volvelle text editor (SPEC.md, version 100K)
+# edit.rom — Volvelle text editor (SPEC.md, version 128K)
 #
 # Make + POSIX tools + a Varvara VM, nothing else (utility.md §6.3): no
 # Node, no npm, no package manager on the build path. Assembles rom/main.tal
