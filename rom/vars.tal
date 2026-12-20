@@ -9,15 +9,15 @@
 
 |2f00
 
-@buf $2 &base $2 &gap-s $2 &gap-e $2 &end $2
-@sel $2 &anchor $2
-@view $2 &top $2 &row $1 &col $1
-@edit $1 &mode $1 &focus $1 &dirty $1 &flags $1 &count $2 &op $1 &reg $1 &saved-mode $1
-@ptr $2 &down-x $2 &down-y $2 &down-p $2 &prev $1 &hold $1 &gesture $1
-@tag $2 &len $2 &cur $2
-@line $2 &cnt $2 &cur $2
-@undo $2 &head $2 &tail $2
-@sys $2 &w $2 &h $2 &tier $1 &poll $1 &zoom $1
+@buf &base $2 &gap-s $2 &gap-e $2 &end $2
+@sel &anchor $2
+@view &top $2 &row $1 &col $1
+@edit &mode $1 &focus $1 &dirty $1 &flags $1 &count $2 &op $1 &reg $1 &saved-mode $1
+@ptr &down-x $2 &down-y $2 &prev $1 &hold $1 &gesture $1
+@tag &len $2 &cur $2
+@line &cnt $2 &cur $2
+@undo &head $2 &tail $2
+@sys &w $2 &h $2 &tier $1 &poll $1 &zoom $1
 @rec &type $1 &start $2 &off $2 &len $2 &src $2
 ( render-cell's own scratch: n = x, o = y, p = glyph addr, q = band —
   render-body holds tmp/a..tmp/m live across its walk, so the per-cell
@@ -29,9 +29,9 @@
 @mb-h $1
 @font-ptr $2
 
-( the argv deep-link request, app.md section 7.6: ffff = absent;
-  the request wins over the recovery journal at the finalize )
-@lnk $2 &cur $2 &line $2 &col $2
+( the argv deep-link request, app.md section 7.6: absence is lnk/cur
+  = ffff; the request wins over the recovery journal at the finalize )
+@lnk &cur $2 &line $2 &col $2
 
 ( the console front-end, spec §9: front-end mode, the decoder's
   state, the probed terminal size, mouse flag, escape-sequence
@@ -61,19 +61,18 @@
 @GAP-BASE c9 20
 ( the 8x8 zoom atlas base — the Alt+T cycle target, docs/hig.md
   section 4.3. sys/zoom semantics: 0 = Standard 8x16 (default, zero
-  keeps every existing layout), 1 = Compact 8x8. The Large 16x24
-  atlas lives at RAM 0x4d00 (its glyphs are 48 bytes per glyph); the
-  data regions below move above it, and the gap starts at 0xc920 —
-  the console front-end's shared walk and the bottom-bars layout
-  round pushed the code past the old 0x9800 line, and the regex
-  module (work doc #2 slice 1) flows in the 0x7600 band ahead of
-  theme and main, ending at 0xafa4 — inside the old gap line with
-  room to spare (14,046 bytes of document arena; the prevars check
-  fails the build when the ROM crosses this line). The
+  keeps every existing layout), 1 = Compact 8x8, 2 = Large 16x24.
+  The Large atlas lives at RAM 0x4c00 (its glyphs are 48 bytes per
+  glyph); the data regions below move above it, and the gap starts at
+  0xc920 — the console front-end's shared walk and the bottom-bars
+  layout round pushed the code past the old 0x9800 line, and the
+  regex module (work doc #2 slice 1) flows in the 0x7600 band ahead
+  of theme and menubar, which end at 0xb717 — inside the old gap line
+  with room to spare (14,046 bytes of document arena; the prevars
+  check fails the build when the ROM crosses this line). The
   zoom-must-not-break rule trades a little document size for the
   third zoom step, and the console front-end's shared walk trades
-  arena for its code — a documented deviation from the spec §3.1
-  map's 44 KB. )
+  arena for its code — the 14 KB arena the spec §2.2 map documents. )
 @FONT-ALT 38 50
 @GAP-END ff fe
 @UNDO-RING 62 00

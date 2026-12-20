@@ -2,7 +2,7 @@
 ( host.tal — host-facing file and tag-command protocols, spec §7.
   file-save streams the gap buffer to PATH-BUF in 512-byte chunks staged
   through IO-BUF; tag-command executes the Acme tag segment under tag/cur
-  (Put / Exit / Abort / Undo — Search and Plumb come later); path-is-temp
+  (Put / Exit / Abort / Undo — Search comes later); path-is-temp
   detects the $VISUAL temp markers that switch the tag bar to the
   "Put Exit | Abort | Undo" layout. Scratch: tmp/b..tmp/f. )
 

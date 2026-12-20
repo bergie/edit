@@ -647,10 +647,10 @@ JMP2r
 ~rom/lib/appicon.tal
 ~rom/lib/font-atlas.tal
 ~rom/lib/font-atlas-zoom.tal
-( the Large atlas and the overflow libs both live in the 0x4400+
-  region between the code and the undo ring: the atlas pads to 0x4480,
-  the libs continue from wherever it ends — the register page at 0x2f00
-  must never overlap either )
+( the compact zoom atlas ends at 0x3c18 and the overflow libs flow
+  from there up to the Large atlas's |4c00 pad, between the code and
+  the undo ring — the register page at 0x2f00 and the atlas pads
+  bound the flow )
 ~rom/lib/pointer.tal
 ~rom/lib/wrapmove.tal
 ~rom/lib/journal.tal
@@ -667,11 +667,10 @@ JMP2r
   0x4831+ space alongside render-cell and open )
 ~rom/lib/modal.tal
 ~rom/lib/font-atlas-large.tal
-( the render/gfx band code outgrew the code regions: gfx, render and
-  layout park in the free 0x7600-0x8fff zone between the journal
-  buffer and the gap, and the gap base moves to 0x9000 to buy the
-  zone — 28,670 bytes of document arena, a documented deviation from
-  the spec §3.1 map's 44 KB )
+( the render/gfx band code outgrew the code regions: plumb, gfx,
+  render, the console front-end, the regex engine, theme and menubar
+  park in the 0x7600-0xc920 zone between the journal buffer and the
+  gap — 14,046 bytes of document arena, the spec §2.2 map )
 |7600
 ~rom/lib/plumbmsg.tal
 ~rom/lib/plumb.tal

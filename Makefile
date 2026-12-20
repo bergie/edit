@@ -40,12 +40,10 @@ rom/lib/font-atlas.tal: vendor/volvelle-lib/atkinson-mono-8x16.tal scripts/atlas
 	   echo; \
 	   } > $@
 
-# The 8x8 zoom atlas: the vendored cut is 1bpp (8 bytes per glyph, the
-# host-compositing format); the Screen wants 2bpp tiles — each row byte
-# is duplicated into the two blend planes, 16 bytes per glyph. Alt+T
-# cycles the body between this and the 8x16 atlas (docs/hig.md section
-# 4.3; the Large 16x24 cut needs ~5kb the memory map does not have and
-# stays unavailable per the zoom-must-not-break rule).
+# The 8x8 zoom atlas: the vendored cut is 1bpp, 8 bytes per glyph —
+# the ROM draws it as 1bpp sprites with stride 8 (the Standard and
+# Large atlases stride 16 and 48). Alt+T cycles the body across all
+# three atlases (docs/hig.md section 4.3, spec section 4).
 rom/lib/font-atlas-large.tal: vendor/volvelle-lib/atkinson-mono-16x24.tal scripts/atlas-bytes.awk
 	@{ echo '( generated from vendor/volvelle-lib - do not edit )'; \
 	   echo '|4c00'; \
@@ -56,9 +54,8 @@ rom/lib/font-atlas-large.tal: vendor/volvelle-lib/atkinson-mono-16x24.tal script
 	   echo; \
 	   } > $@
 
-# The zoom atlas header differs from the 8x16 one; the byte stream is the
-# flat 8x8 cut (the 2bpp row duplication the comment above describes is
-# what the generated data was verified against — see the zoom tests).
+# The zoom atlas header differs from the 8x16 one; the byte stream is
+# the flat 8x8 1bpp cut (see the zoom tests).
 rom/lib/font-atlas-zoom.tal: vendor/volvelle-lib/atkinson-mono-8x8.tal scripts/atlas-bytes.awk
 	@{ echo '|3850'; \
 	   echo '@font-atlas-mono-8'; \

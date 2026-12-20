@@ -28,26 +28,29 @@ Varvara memory-maps every device register over `0x0000–0x00ff`, so that region
 
 | Offset | Size | Symbol | Description |
 | :--- | :--- | :--- | :--- |
-| `0x00–0x07` | 8 B | `buf/` | Gap buffer: `base` (arena start, `0x9000`), `gap-s`, `gap-e`, `end` (`0xfffe` sentinel avoids 16-bit wrap) — each 2 B (§3.1). |
+| `0x00–0x07` | 8 B | `buf/` | Gap buffer: `base` (arena start, `0xc920`), `gap-s`, `gap-e`, `end` (`0xfffe` sentinel avoids 16-bit wrap) — each 2 B (§3.1). |
 | `0x08–0x09` | 2 B | `sel/anchor` | Logical byte offset of selection start (`0xffff` = no active selection). |
 | `0x0a–0x0d` | 4 B | `view/` | `top` (2 B, logical byte offset of the first visible cell), `row`, `col` (1 B each, cursor cell). |
-| `0x0e–0x15` | 8 B | `edit/` | `mode` (`0x00` Normal, `0x01` Insert, `0x02` Visual, `0x03` Visual-Line), `focus` (`0x00` Body, `0x01` Tag), `dirty` (`0x01` unsaved edits, `0x02` screen dirty, `0x04` full layout reflow), `flags` (`0x01` `$VISUAL` temp mode, `0x02` collab active, `0x04` read-only), `count` (2 B, motion multiplier prefix), `op` (pending operator), `reg` (active register), `saved-mode` (body mode preserved while Tag focused). |
-| `0x16–0x1e` | 9 B | `ptr/` | `down-x`, `down-y` (2 B each, pointer-down coordinates), `prev` (previous `Mouse/state` bitmask), `hold` (frame counter at 60 Hz; fires synthetic Middle-Click at `24`), `gesture` (`0x00` IDLE, `0x01` DOWN_PENDING, `0x02` DRAG_SELECT, `0x03` LONG_FIRED, `0x04` CHORD_LOCK). |
-| `0x1f–0x22` | 4 B | `tag/` | `len` (2 B, byte length of the Acme tag bar text), `cur` (2 B, caret byte offset). |
-| `0x23–0x26` | 4 B | `line/` | `cnt` (2 B, valid `line-idx` entries, `0..1024`), `cur` (2 B, 1-based line number of the body cursor). |
-| `0x27–0x2a` | 4 B | `undo/` | `head` (2 B, ring write offset), `tail` (2 B, oldest valid record offset), both into `0x6200–0x6a00`. |
-| `0x2b–0x2f` | 5 B | `sys/` | `w`, `h` (2 B each, cached read-back `Screen/width`/`height`), `tier` (display breakpoint), `poll` (reserved — the frame countdown register for post-plumb reply handling when that slice ships). |
-| `0x30–0x38` | 9 B | `rec/` | Undo/expansion record staging: `type`, `start`, `off`, `len`, `src`. |
-| `0x39–0x54` | 28 B | `tmp/` | Leaf-routine scratch (`a`–`g`, `j`, `l`–`p` 2 B; `h`, `i`, `k`, `q` 1 B) — not preserved across `JSR2`; `n`–`q` are the per-cell render pocket, `l` the Large band counter. |
-| `0x4f–0x50` | 2 B | `path-len` | Byte length of the path in the Path Buffer. |
-| `0x51–0x70` | 32 B | `status` | Right-aligned tag-bar status text (NUL-terminated). |
-| `0x71–0x7b` | 11 B | `xrec/` | `System/expansion` operation record staging (`op` 1 B; `len`, `sbank`, `saddr`, `dbank`, `daddr` 2 B each). |
-| `0x7a` | 1 B | `con/mode` | Front-end: `0x00` Screen (§4–§8), `0x01` Console (§9). |
-| `0x7b` | 1 B | `con/esc` | Console decoder state: `0x00` ground, `0x01` after-ESC, `0x02` CSI/SS3 accumulation. |
-| `0x7c–0x7f` | 4 B | `con/rows`, `con/cols` | Probed terminal size, 2 B each (§9.2). |
-| `0x80` | 1 B | `con/flags` | Bit 0: SGR mouse tracking enabled. |
-| `0x81–0x90` | 16 B | `con/seq` | Console escape-sequence accumulation buffer. |
-| `0x91–0xff` | 111 B | `reserved` | Reserved for search pattern buffer (`64 B`) and future peer cursor table (`32 B`). |
+| `0x0e–0x16` | 9 B | `edit/` | `mode` (`0x00` Normal, `0x01` Insert, `0x02` Visual, `0x03` Visual-Line), `focus` (`0x00` Body, `0x01` Tag), `dirty` (`0x01` unsaved edits, `0x02` screen dirty, `0x04` full layout reflow), `flags` (`0x01` `$VISUAL` temp mode, `0x02` collab active, `0x04` read-only), `count` (2 B, motion multiplier prefix), `op` (pending operator), `reg` (active register), `saved-mode` (body mode preserved while Tag focused). |
+| `0x17–0x1d` | 7 B | `ptr/` | `down-x`, `down-y` (2 B each, pointer-down coordinates), `prev` (previous `Mouse/state` bitmask), `hold` (frame counter at 60 Hz; fires synthetic Middle-Click at `24`), `gesture` (`0x00` IDLE, `0x01` DOWN_PENDING, `0x02` DRAG_SELECT, `0x03` LONG_FIRED, `0x04` CHORD_LOCK). |
+| `0x1e–0x21` | 4 B | `tag/` | `len` (2 B, byte length of the Acme tag bar text), `cur` (2 B, caret byte offset). |
+| `0x22–0x25` | 4 B | `line/` | `cnt` (2 B, valid `line-idx` entries, `0..1024`), `cur` (2 B, 1-based line number of the body cursor). |
+| `0x26–0x29` | 4 B | `undo/` | `head` (2 B, ring write offset), `tail` (2 B, oldest valid record offset), both into `0x6200–0x6a00`. |
+| `0x2a–0x30` | 7 B | `sys/` | `w`, `h` (2 B each, cached read-back `Screen/width`/`height`), `tier` (display breakpoint), `poll` (reserved — the frame countdown register for post-plumb reply handling when that slice ships), `zoom` (active atlas step: `0` Standard, `1` Compact, `2` Large — the `Alt+T` cycle, §4). |
+| `0x31–0x39` | 9 B | `rec/` | Undo/expansion record staging: `type`, `start`, `off`, `len`, `src`. |
+| `0x3a–0x57` | 30 B | `tmp/` | Leaf-routine scratch (`a`–`g`, `j`, `l`–`p` 2 B; `h`, `i`, `k`, `q` 1 B) — not preserved across `JSR2`; `n`–`q` are the per-cell render pocket, `l` the Large band counter. |
+| `0x58–0x59` | 2 B | `path-len` | Byte length of the path in the Path Buffer. |
+| `0x5a–0x79` | 32 B | `status` | Right-aligned tag-bar status text (NUL-terminated). |
+| `0x7a–0x84` | 11 B | `xrec/` | `System/expansion` operation record staging (`op` 1 B; `len`, `sbank`, `saddr`, `dbank`, `daddr` 2 B each). |
+| `0x85` | 1 B | `mb-h` | Menubar height in pixels (`0` = no menubar row, the Compact tier). |
+| `0x86–0x87` | 2 B | `font-ptr` | Active atlas base (`FONT-BODY` at `0x3100`, the Compact cut at `0x3850`, or `FONT-LARGE` at `0x4c00`). |
+| `0x88–0x8d` | 6 B | `lnk/` | The parsed deep-link request (§7.4): `cur`, `line`, `col` (2 B each; `lnk/cur = 0xffff` = no request pending). |
+| `0x8e–0xa6` | 25 B | `con/` | Console front-end (§9): `mode` (`0x00` Screen, `0x01` Console), `esc` (decoder state: `0x00` ground, `0x01` after-ESC, `0x02` CSI/SS3 accumulation), `rows`, `cols` (2 B each, probed terminal size), `flags` (bit 0: SGR mouse tracking), `seq` (16 B escape-sequence accumulation), `cr`, `cc`, `gc` (the repaint's caret cell, column and glyph state). |
+| `0xa7–0xb2` | 12 B | `con-fn/` | The console's entry points into the shared render walk — `cell`, `open`, `row`, `blank`, `num`, `resize`, 2 B fn pointers each; zero on the Screen front-end, so the shared modules carry no console references. |
+| `0xb3–0xb7` | 5 B | `dir/` | Directory-listing mode (§7.5): `is` (1 = the loaded path is a read-only listing), `stat` (4 B, the load-time `File/stat` staging). |
+| `0xb9–0xca` | 18 B | constants | Region-base cells, 2 B each: `GAP-BASE` (`0xc920`), `FONT-ALT` (`0x3850`), `GAP-END` (`0xfffe`), `UNDO-RING`/`UNDO-RING-END` (`0x6200`/`0x6a00`), `LINE-IDX` (`0x6a00`), `TAG-BUF` (`0x7200`), `PATH-BUF` (`0x7300`), `IO-BUF` (`0x7400`). |
+| `0xcb–0xd2` | 8 B | `theme/` | Theme state (§5): `polar`, `user-pol` (polarity flags), `user` (6 B, the user `.theme` palette). |
+| `0xd3–0xd4` | 2 B | `JNL-BUF` | Recovery-journal buffer base (`0x7500`). |
 
 ### 2.2 Main Memory Map (`0x0100–0xffff`)
 
@@ -55,26 +58,28 @@ The map packs one binary, three font atlases (the HIG §4.3 three-step zoom) and
 
 | Address Range | Size | Region Name | Contents & Purpose |
 | :--- | :--- | :--- | :--- |
-| `0x0100–0x2eff` | 11,776 B | **ROM Code (core)** | Reset vector, device handlers, input router, gap buffer, undo, line index, tag bar, modal machines, host protocols, menubar. Code must stay below the register file. |
-| `0x2f00–0x2fff` | 256 B | **Register File** | The §2.1 register map (Varvara's `0x0000–0x00ff` is the device page). |
-| `0x3100–0x36f0` | 1,520 B | **Standard Atlas** | The generated 8×16 mono atlas (95 glyphs, 16 B/glyph; §4). |
-| `0x3700–0x3eb0` | 1,968 B | **Compact Atlas** | The 8×8 mono atlas as 2 bpp tiles (8 B planes + 8 B padding per glyph; §4). |
-| `0x3eb0–0x4bff` | 3,184 B | **ROM Code (late)** | Modules parked after the atlases: pointer/wrapmove, journal, deep links, per-cell renderer, caret. |
-| `0x4c00–0x6130` | 5,424 B | **Large Atlas** | The 16×24 mono atlas (96 glyphs, 48 B/glyph: three 8-row bands × two columns; §4). |
+| `0x0100–0x2eff` | 11,776 B | **ROM Code (core)** | Reset vector, device handlers, input router, gap buffer, undo, line index, tag bar, modal machines, host protocols. Code must stay below the register file. |
+| `0x2f00–0x2fd4` | 213 B | **Register File** | The §2.1 register map and region-base constants (Varvara's `0x0000–0x00ff` is the device page). |
+| `0x2fd5–0x30ff` | 299 B | **App Icon** | The 24×24 2-bpp metadata icon (144 bytes, field `83`) and pad to the atlas. |
+| `0x3100–0x3850` | 1,872 B | **Standard Atlas** | The generated 8×16 mono atlas, 117 glyphs × 16 B (§4). |
+| `0x3850–0x3c18` | 984 B | **Compact Atlas** | The flat 1-bpp 8×8 cut, 123 glyphs × 8 B (§4). |
+| `0x3c18–0x4c00` | 4,072 B | **ROM Code (late)** | Modules parked between the compact atlas and the Large atlas pad: pointer/wrapmove, journal, deep links, per-cell renderer, caret, open, modal. |
+| `0x4c00–0x6130` | 5,424 B | **Large Atlas** | The 16×24 mono atlas, 113 glyphs × 48 B: three 8-row bands × two 8-px columns (§4). |
 | `0x6200–0x6a00` | 2,048 B | **Undo Ring** | Circular buffer of variable-length reversible edit records. |
 | `0x6a00–0x7200` | 2,048 B | **Line Index** | Big-endian 16-bit logical offsets of `\n` characters for the first 1,024 lines. |
 | `0x7200–0x7300` | 256 B | **Tag Buffer** | Editable UTF-8 text of the Acme tag bar. |
 | `0x7300–0x7400` | 256 B | **Path Buffer** | Null-terminated UTF-8 path of the currently open file. |
-| `0x7400–0x7600` | 512 B | **I/O Staging** | Staging for `sys/plumb` messages, `open` requests, `.snarf` chunks. |
-| `0x7600–0x8fff` | 6,656 B | **ROM Code (band)** | The modules that outgrew the early regions: plumb (outbound §7.3), gfx, render, markdown, theme. |
-| `0x9000–0xfffe` | 28,670 B | **Gap Buffer** | Active document text arena (`buf/base` to `buf/end`). A documented deviation from the earlier 44 KB map — the atlas set trades document size. |
+| `0x7400–0x7500` | 256 B | **I/O Staging** | Staging for `sys/plumb` messages, `open` requests, `.snarf` chunks. |
+| `0x7500–0x7600` | 256 B | **Journal Buffer** | The recovery journal's staged write (persisted on the mutation cadence, app.md §7.4). |
+| `0x7600–0xc920` | 21,280 B | **ROM Code (band)** | The modules that outgrew the early regions: plumb (outbound §7.3), gfx, render, markdown, the console front-end (§9), the vendored regex engine, theme, menubar. |
+| `0xc920–0xfffe` | 14,046 B | **Gap Buffer** | Active document text arena (`buf/base` to `buf/end`) — the atlas set trades document size. |
 
 ---
 
 ## 3. UTF-8 Gap Buffer & Undo Ring
 
 ### 3.1 Gap Buffer Invariants
-Let $B = \text{buf/base}$ (`0x9000`), $G_s = \text{buf/gap-s}$, $G_e = \text{buf/gap-e}$, and $E = \text{buf/end}$ (`0xfffe`):
+Let $B = \text{buf/base}$ (`0xc920`), $G_s = \text{buf/gap-s}$, $G_e = \text{buf/gap-e}$, and $E = \text{buf/end}$ (`0xfffe`):
 
 1. **Bounds Ordering:** $B \le G_s \le G_e \le E$.
 2. **Logical Byte Length:** $L = (G_s - B) + (E - G_e)$.
@@ -122,10 +127,10 @@ Each undo entry is doubly length-framed to allow backward scanning from `undo/he
 | Address | Size | Contents |
 | --- | --- | --- |
 | `0x3100` | 1,872 B | **Standard (8×16):** 117 glyphs (`0x20–0x7e` ASCII plus the Volvelle Nordic set) × 16 B, emitted as hex literals into `rom/lib/font-atlas.tal` by `make` from the canonical `fonts/atkinson-mono-8x16.tal`. The default atlas — zoom step 0. |
-| `0x3700` | 1,968 B | **Compact (8×8, zoom step 1):** the 8×8 mono atlas widened to 2 bpp tiles — each 1-bpp glyph row is followed by an 8-byte padding plane, 16 B/glyph — so the same sprite DEO addresses the two planes without a stride change. |
-| `0x4c00` | 5,424 B | **Large (16×24, zoom step 2):** the 16×24 mono atlas, 96 glyphs × 48 B — three 8-row bands × two 8-px sprite columns; the left column occupies bytes `+0..23`, the right `+24..47`. |
+| `0x3850` | 984 B | **Compact (8×8, zoom step 1):** the flat 1-bpp 8×8 cut — 123 glyphs × 8 B, addressed with stride 8 and drawn as 1-bpp sprites. |
+| `0x4c00` | 5,424 B | **Large (16×24, zoom step 2):** the 16×24 mono atlas, 113 glyphs × 48 B — three 8-row bands × two 8-px sprite columns; the left column occupies bytes `+0..23`, the right `+24..47`. |
 
-The active atlas serves the body, the tag bar, the gutter digits, and the status text; glyph addressing follows the zoom step's stride (16 at the 8-tall zooms, 48 at Large). The earlier dual-face table (proportional tag face, Extended Latin pack, Unicode lookup table) is dropped, and the Ceva display-face splash is deferred.
+The active atlas serves the body, the tag bar, the gutter digits, and the status text; glyph addressing follows the zoom step's stride (16 at Standard, 8 at Compact, 48 at Large). The earlier dual-face table (proportional tag face, Extended Latin pack, Unicode lookup table) is dropped, and the Ceva display-face splash is deferred.
 
 * **Cell rules:** each UTF-8 leading byte advances the column by one `8 px` cell and draws the atlas glyph for its byte value; continuation bytes draw nothing and advance nothing; bytes outside `0x20–0x7e` (control codes, unmapped codepoints) render the blank (space) glyph but still advance one cell.
 * **Cursor shapes:** Normal mode draws a solid cell-sized ink block with the glyph under it re-drawn in paper color; Insert mode draws a `2 px` accent bar spanning the cell height with a transparent-background blend and the cell's glyph re-drawn over it, so the character stays readable inside the caret. Cell size follows the active zoom step (§6.1.2).

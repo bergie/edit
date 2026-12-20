@@ -47,7 +47,7 @@
 	;s-cmd cmd-is ?act-put
 	;s-cmd #0009 ADD2 cmd-is ?act-abort
 	;s-cmd #0004 ADD2 cmd-is ?act-exit
-	( Search / Plumb: routed in a later slice )
+	( Search: routed in a later slice — Plumb is wired through act-plumb )
 	POP2
 	JMP2r
 
