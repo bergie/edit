@@ -138,6 +138,23 @@ test:
 # analyze-baseline.txt (see its header for the triage notes).
 PIUXN ?= $(HOME)/.pi/agent/npm/node_modules/@meri-imperiumi/pi-uxn
 
+# Dev-time performance budgets (advisory, not on the build path): the
+# pi-uxn harness drives the console front-end through a real scenario
+# (a 44 KB document load, 40 wrapped motions) on the built-in VM and
+# fails when a phase exceeds its budget — the T-Deck class of hosts
+# cannot afford silent regressions. Needs Node and a pi-uxn install;
+# skips silently when either is absent.
+perf:
+	@if ! command -v node >/dev/null 2>&1 || [ ! -f "$(PIUXN)/scripts/perf.mjs" ]; then \
+		echo "perf: skipped (node or pi-uxn not found; set PIUXN)"; \
+	else \
+		mkdir -p build/perf && \
+		awk 'BEGIN { for (i = 1; i <= 400; i++) printf "line %d of the performance fixture, padded with some words to make the wrapped rows work for a living editor.\n", i }' \
+			> build/perf/big.txt && \
+		node $(PIUXN)/scripts/perf.mjs rom/edit.rom build/perf edit-load \
+			load=2000000 nav40=1500000; \
+	fi
+
 analyze:
 	@if ! command -v node >/dev/null 2>&1 || [ ! -f "$(PIUXN)/scripts/lint.mjs" ]; then \
 		echo "analyze: skipped (node or pi-uxn not found; set PIUXN)"; \
@@ -165,4 +182,4 @@ vendor:
 clean:
 	rm -rf build toolchain rom/build
 
-.PHONY: all rom check probe-include run test lint analyze vendor clean
+.PHONY: all rom check probe-include run test lint analyze perf vendor clean
