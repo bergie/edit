@@ -35,12 +35,16 @@
 	&cmp
 		( i == len ? match iff s2 ends here too )
 		;tmp/e LDA2 ;tmp/d LDA2 EQU2 ?&tail
-		( s2[i] NUL or s[i] different ? fail )
+		( s2[i] NUL or s[i] different ? fail — the NUL branch drops the
+		  byte it keeps for the compare below )
 		;tmp/d LDA2 ;tmp/f LDA2 ADD2 LDA
-		DUP #00 EQU ?&fail
+		DUP #00 EQU ?&nul-fail
 		;tmp/b LDA2 ;tmp/d LDA2 ADD2 LDA EQU #00 EQU ?&fail
 		;tmp/d LDA2 INC2 ;tmp/d STA2
 		!&cmp
+	&nul-fail
+		POP
+		!&fail
 	&tail
 		;tmp/d LDA2 ;tmp/f LDA2 ADD2 LDA #00 EQU
 		?&yes
@@ -145,11 +149,11 @@
 	02 61 =act-abort =dict-abort
 	}
 @manifest-edit _{ =dict-edit
-	01 1a =act-undo =dict-undo
+	01 7a =act-undo =dict-undo
 	01 63 =act-snarf-copy =dict-copy
 	01 78 =act-snarf-cut =dict-cut
 	01 76 =act-snarf-paste =dict-paste
-	01 0c =act-ctty =dict-ctty
+	01 6c =act-ctty =dict-ctty
 	02 69 =theme/flip =dict-invert
 	02 70 =act-plumb =dict-plumb
 	}

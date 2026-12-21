@@ -23,8 +23,10 @@
 	( Exit and Abort on Alt )
 	#02 #65 manifest/scan ;act-exit ;mf-alt-e tap-is
 	#02 #61 manifest/scan ;act-abort ;mf-alt-a tap-is
-	( the Edit category: Ctrl+Z undoes )
-	#01 #1a manifest/scan ;act-undo ;mf-ctrl-z tap-is
+	( the Edit category: Ctrl+Z undoes — the letter form serves both the
+	  console decoder's byte+0x60 delivery and the controller vector's
+	  normalized raw delivery )
+	#01 #7a manifest/scan ;act-undo ;mf-ctrl-z tap-is
 	( misses: unbound chords and plain typing keys fall through )
 	#02 #71 manifest/scan LIT2 ffff ;mf-alt-q tap-is
 	#00 #73 manifest/scan LIT2 ffff ;mf-plain-s tap-is

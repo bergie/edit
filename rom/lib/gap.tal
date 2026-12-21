@@ -36,6 +36,8 @@
 	#0000 ;xrec/dbank STA2
 	( dst = ge - n )
 	;buf/gap-e LDA2 OVR2 SUB2 ;xrec/daddr STA2
+	( the len copy parked for the OVR2 SUB2 idioms above is spent )
+	POP2
 	;xrec .System/expansion DEO2
 	( gs -= n ; ge -= n )
 	;xrec/len LDA2

@@ -66,7 +66,7 @@
 	;tmp/g LDA #80 ORA .Screen/pixel DEO
 	( erase the four strips outside the rectangle )
 	( left strip: [0 .. x-1] x full height )
-	;tmp/a LDA2 SUB2 .Screen/x DEO2
+	#0000 ;tmp/a LDA2 SUB2 .Screen/x DEO2
 	#0000 .Screen/y DEO2
 	#90 .Screen/pixel DEO
 	( right strip: [x+w .. right] x full height )
@@ -75,7 +75,7 @@
 	#80 .Screen/pixel DEO
 	( top strip: [x .. right] x [0 .. y-1] )
 	;tmp/a LDA2 .Screen/x DEO2
-	;tmp/d LDA2 SUB2 .Screen/y DEO2
+	#0000 ;tmp/d LDA2 SUB2 .Screen/y DEO2
 	#20 .Screen/pixel DEO
 	( bottom strip: [x .. right] x [y+h .. bottom] )
 	;tmp/a LDA2 .Screen/x DEO2

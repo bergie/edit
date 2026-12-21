@@ -106,20 +106,20 @@ BRK
 		JMP2r
 	&arg
 		;edit/flags LDA #04 AND ?&done
+		( one byte per type-2 event: the vector call carries exactly one
+		  argument byte in Console/read, spec §7.1.1. Store it into the
+		  path buffer and extend the length; the accumulated path is
+		  terminated and loaded once, at the finalize. A zero byte is
+		  skipped as the window's terminator guard. )
 		;path-len LDA2 ;tmp/a STA2
-		#00 ;tmp/b STA
-		&win
-			;tmp/b LDA #05 EQU ?&win-done
-			#0012 ;tmp/b LDA ADD DEI
-			DUP #00 EQU ?&win-zero
-			#7300 ;tmp/a LDA2 ADD2 STA
-			;tmp/a LDA2 INC2 ;tmp/a STA2
-			;tmp/b LDA INC ;tmp/b STA
-			!&win
-		&win-zero
-			POP
-		&win-done
-		;tmp/a LDA2 ;path-len STA2
+		.Console/read DEI
+		DUP #00 EQU ?&arg-done
+		#7300 ;tmp/a LDA2 ADD2 STA
+		;tmp/a LDA2 INC2 ;path-len STA2
+		POP
+		JMP2r
+	&arg-done
+		POP
 		JMP2r
 	&finalize
 		POP
@@ -246,6 +246,16 @@ BRK
 	DUP #13 EQU ?&nc-norm
 	DUP #70 EQU ?&nc-norm
 	DUP #10 EQU ?&nc-norm
+	DUP #63 EQU ?&nc-norm
+	DUP #03 EQU ?&nc-norm
+	DUP #78 EQU ?&nc-norm
+	DUP #18 EQU ?&nc-norm
+	DUP #76 EQU ?&nc-norm
+	DUP #16 EQU ?&nc-norm
+	DUP #6c EQU ?&nc-norm
+	DUP #0c EQU ?&nc-norm
+	DUP #7a EQU ?&nc-norm
+	DUP #1a EQU ?&nc-norm
 	&nc-keep
 		( a chord with an unmatched key passes unchanged )
 		JMP2r
@@ -254,7 +264,7 @@ BRK
 	  manifest sees one form — deduped vocabulary, HIG section 5.3 )
 	&nc-norm
 		DUP DUP #20 LTH #60 MUL ADD
-		POP #02 SWP
+		POP POP #02 SWP
 		JMP2r
 
 ( -- : controller vector; all keys route through the modal machine.
@@ -302,7 +312,7 @@ BRK
 	norm-ctrl
 	manifest/scan
 	DUP2 #ffff EQU2 ?&plain
-	NIP2 JSR2
+	JSR2
 	JMP2r
 	&plain
 	POP2

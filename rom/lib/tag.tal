@@ -35,10 +35,12 @@
 	;tmp/d STA2
 	( n = min(n, 255 - len) ; zero means nothing to append )
 	#00ff ;tag/len LDA2 SUB2 DUP2
-	;tmp/e LDA2 GTH2 ?&fits
-	;tmp/e STA2
-	&fits
+	;tmp/e LDA2 GTH2 ?&clamp
 	POP2
+	!&go
+	&clamp
+	;tmp/e STA2
+	&go
 	( nothing to append when the bar is full )
 	;tmp/e LDA2 #0000 EQU2 ?&done
 	( len += n, then copy n bytes at the old tail )
