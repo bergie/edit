@@ -65,8 +65,10 @@
 		;s-msg #002a ADD2 str-len ;s-msg #002a ADD2 SWP2 tag-status
 		!act-redraw
 	&ok
-	( saved: clear the unsaved flag )
+	( saved: clear the unsaved flag and drain the recovery snapshot —
+	  the buffer equals the disk, spec §7.6 )
 	;edit/dirty LDA #fe AND ;edit/dirty STA
+	rec-clear
 
 @act-redraw ( -> )
 	#02 ;edit/dirty LDA ORA ;edit/dirty STA
@@ -88,6 +90,9 @@
 		JMP2r
 
 @act-abort ( -> )
+	( a dirty Abort leaves the decision to the next launch: the
+	  recovery snapshot streams first, spec §7.6 )
+	rec-save
 	#01 .System/state DEO
 	JMP2r
 @act-exit ( -> )

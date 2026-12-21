@@ -1,0 +1,106 @@
+( SPDX-License-Identifier: EUPL-1.2 )
+( recover.tal — unsaved-content recovery, spec section 7.6. The
+  recovery journal (journal.tal) persists the position; this module
+  persists the CONTENT: while the buffer carries unsaved edits, a
+  snapshot streams to `edit.rec` in the working directory — debounced
+  to every 32nd dirty frame (a 14 KB flash write per keystroke would
+  chew the T-Deck's storage) and forced before a dirty Abort. A
+  successful Put drains the file (the buffer equals the disk); so does
+  a clean exit. At the next launch of the same path, the snapshot
+  replaces the file's content and the buffer flags unsaved — the user
+  then Puts or Aborts, the same decision they were facing when the ROM
+  died. A failed write or load is silent: recovery must never wedge
+  the boot path. Scratch: tmp/a..e. )
+
+@s-rec-name "edit.rec 00
+@m-rec-ok "[ 20 "RECOVERED 20 "] 00
+
+( -- : stream the logical buffer to edit.rec in 0x200-byte chunks.
+  The logical walk mirrors file-save's: gap-peek serves the byte at a
+  logical offset across the gap. The first chunk replaces the file,
+  later chunks append. A short write stops the stream. )
+@rec-save ( -- )
+	;path-len LDA2 #0000 EQU2 ?&done
+	gap-len #0000 EQU2 ?&done
+	;s-rec-name .File1/name DEO2
+	#0000 ;tmp/c STA2
+	&chunk
+		( chunk = min(0x200, len - off) )
+		gap-len ;tmp/c LDA2 SUB2 DUP2
+		#0200 LTH2 ?&have
+		POP2 #0200
+		&have
+		DUP2 #0000 EQU2 ?&done
+		;tmp/e STA2
+		#0000 ;tmp/d STA2
+		&fill
+			;tmp/d LDA2 ;tmp/e LDA2 EQU2 ?&filled
+			;tmp/c LDA2 ;tmp/d LDA2 ADD2 gap-peek
+			#7400 ;tmp/d LDA2 ADD2 STA
+			;tmp/d LDA2 INC2 ;tmp/d STA2
+			!&fill
+		&filled
+		( the first write replaces the file; later chunks append )
+		;tmp/c LDA2 #0000 EQU2 #01 SWP SUB .File1/append DEO
+		;tmp/e LDA2 .File1/length DEO2
+		#7400 .File1/write DEO2
+		.File1/success DEI2 ;tmp/e LDA2 EQU2 #00 EQU ?&done
+		;tmp/c LDA2 ;tmp/e LDA2 ADD2 ;tmp/c STA2
+		!&chunk
+	&done
+	JMP2r
+
+( -- : remove the recovery file — the buffer equals the disk, so the
+  snapshot no longer represents a decision the user owes. A missing
+  file deletes as a no-op. )
+@rec-clear ( -- )
+	;s-rec-name .File1/name DEO2
+	#01 .File1/delete DEO
+	JMP2r
+
+( -- ok^ : replace the buffer's content with the recovery snapshot.
+  The gap resets to the base first, then one read of up to the free
+  arena lands the snapshot — the file-load pattern — and the line
+  index rebuilds, the caret clamps to the start, the view follows and
+  the buffer flags unsaved: the snapshot differs from the disk by
+  definition. A missing or empty snapshot refuses (success 0). )
+@rec-load ( -- ok^ )
+	( the gap resets: gs = base, ge = end — the content empties )
+	;buf/base LDA2 ;buf/gap-s STA2
+	;buf/end LDA2 ;buf/gap-e STA2
+	;s-rec-name .File1/name DEO2
+	;buf/gap-e LDA2 ;buf/gap-s LDA2 SUB2 .File1/length DEO2
+	;buf/gap-s LDA2 .File1/read DEO2
+	.File1/success DEI2 #0000 EQU2 ?&no
+	( the read landed at the base; gs advances over it )
+	;buf/gap-s LDA2 .File1/success DEI2 ADD2 ;buf/gap-s STA2
+	lines-rebuild
+	( the caret clamps to the start of the recovered buffer, the
+	  view follows, the buffer flags unsaved and the toast names it )
+	#0000 gap-goto
+	#03 ;edit/dirty LDA ORA ;edit/dirty STA
+	;m-rec-ok
+	str-len
+	;m-rec-ok SWP2 tag-status
+	#01
+	JMP2r
+	&no
+	#00
+	JMP2r
+
+( -- : the frame tick. While the buffer carries unsaved edits the
+  counter climbs and the 32nd frame streams the snapshot; a clean
+  buffer resets the counter (the drain lives in the Put and the clean
+  exit, not here — a per-frame delete would hammer the storage). )
+@rec-tick ( -- )
+	;edit/dirty LDA #01 AND #00 EQU ?&tick-reset
+	;rec-t LDA INC
+	DUP ;rec-t STA
+	#20 LTH ?&tick-done
+	#00 ;rec-t STA
+	rec-save
+	&tick-done
+	JMP2r
+	&tick-reset
+	#00 ;rec-t STA
+	JMP2r

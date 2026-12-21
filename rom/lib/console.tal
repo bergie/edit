@@ -184,6 +184,7 @@
 @con-refresh ( -- )
 	;edit/dirty LDA #02 AND #00 EQU ?&skip
 	journal-save
+	rec-tick
 	con-paint
 	;edit/dirty LDA #fd AND ;edit/dirty STA
 	&skip

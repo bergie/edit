@@ -78,21 +78,22 @@
 	;tmp/c LDA
 	JMP2r
 
-( -- : read the journal and, when it names the file just loaded,
+( -- ok^ : read the journal and, when it names the file just loaded,
   restore the caret and scroll inside the new buffer. Every parse
-  failure falls back to first-launch defaults. )
-@journal-load ( -- )
+  failure falls back to first-launch defaults and answers 0 — the
+  recovery snapshot keys on the 1 to know the journal's path matched. )
+@journal-load ( -- ok^ )
 	;s-jnl-name .File1/name DEO2
 	#0100 .File1/length DEO2
 	#7500 .File1/read DEO2
-	.File1/success DEI2 #0000 EQU2 ?&done
+	.File1/success DEI2 #0000 EQU2 ?&no-journal
 	( line 1: path <p> — foreign path ? keep defaults )
-	#7500 ;s-jnl-path #05 jnl-pfx #00 EQU ?&done
+	#7500 ;s-jnl-path #05 jnl-pfx #00 EQU ?&no-journal
 	#7500 #0005 ADD2 jnl-path-eq
-	#00 EQU ?&done
+	#00 EQU ?&no-journal
 	( line 2: cursor <dec> )
 	( the path-eq left the src past line 1's #0a )
-	;tmp/e LDA2 ;s-jnl-cur #07 jnl-pfx #00 EQU ?&done
+	;tmp/e LDA2 ;s-jnl-cur #07 jnl-pfx #00 EQU ?&no-journal
 	;tmp/e LDA2 #0007 ADD2 jnl-num
 	( the value returns on top, the advanced src below it )
 	;tmp/d STA2
@@ -104,17 +105,20 @@
 	  internally and the prefix check uses tmp/g, so neither may hold it )
 	;tmp/d LDA2 ;tmp/j STA2
 	( line 3: top <dec> )
-	;tmp/e LDA2 ;s-jnl-top #04 jnl-pfx #00 EQU ?&done
+	;tmp/e LDA2 ;s-jnl-top #04 jnl-pfx #00 EQU ?&no-journal
 	;tmp/e LDA2 #0004 ADD2 jnl-num
 	;tmp/f STA2
 	( the line-3 parse is done — the jnl-num's advanced src drops,
 	  otherwise it rides into the paint and breaks the row walk )
 	POP2
 	( validate both against the buffer length, then restore )
-	;tmp/j LDA2 gap-len GTH2 ?&done
-	;tmp/f LDA2 gap-len GTH2 ?&done
+	;tmp/j LDA2 gap-len GTH2 ?&no-journal
+	;tmp/f LDA2 gap-len GTH2 ?&no-journal
 	;tmp/j LDA2 gap-goto
 	;tmp/j LDA2 lines-line-of ;line/cur STA2
 	;tmp/f LDA2 ;view/top STA2
-	&done
+	#01
+	JMP2r
+	&no-journal
+	#00
 	JMP2r

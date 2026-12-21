@@ -56,6 +56,12 @@
   documented map keeps its exact sizes. )
 @dir &is $1 &stat $4
 
+( unsaved-content recovery, spec section 7.6: the frame counter that
+  debounces the recovery snapshot — the snapshot writes every 32nd
+  dirty frame instead of every frame, a 14 KB flash write per
+  keystroke would chew the T-Deck's storage )
+@rec-t $1
+
 ( -- constants -- )
 
 @GAP-BASE c9 20
