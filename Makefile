@@ -130,6 +130,21 @@ test:
 # the cap — they are the splittable units; the entry point and the test
 # suites are warned only (their historical sizes exceed the cap and the
 # prior linter tolerated them as warnings too).
+# Dev-time static analysis (advisory, not on the build path): the
+# pi-uxn linters over the whole include tree — source rules plus
+# whole-program stack inference over the assembled bytes. Needs Node and
+# a pi-uxn install; skips silently when either is absent, so the
+# zero-install build path never sees it. Accepted findings live in
+# analyze-baseline.txt (see its header for the triage notes).
+PIUXN ?= $(HOME)/.pi/agent/npm/node_modules/@meri-imperiumi/pi-uxn
+
+analyze:
+	@if ! command -v node >/dev/null 2>&1 || [ ! -f "$(PIUXN)/scripts/lint.mjs" ]; then \
+		echo "analyze: skipped (node or pi-uxn not found; set PIUXN)"; \
+	else \
+		node $(PIUXN)/scripts/lint.mjs rom/main.tal app --baseline analyze-baseline.txt; \
+	fi
+
 lint:
 	@rc=0; \
 	for f in $(TALS) $(TESTS); do \
@@ -150,4 +165,4 @@ vendor:
 clean:
 	rm -rf build toolchain rom/build
 
-.PHONY: all rom check probe-include run test lint vendor clean
+.PHONY: all rom check probe-include run test lint analyze vendor clean

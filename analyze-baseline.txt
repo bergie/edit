@@ -1,0 +1,145 @@
+# analyze-baseline — the static-analysis adoption snapshot (pi-uxn scripts/lint.mjs).
+# One accepted finding per line: `file: rule: @routine`. Line numbers are
+# deliberately absent; findings whose key starts with a listed line are
+# suppressed. Burn entries down as the findings are fixed.
+#
+# Triaged intentional:
+# - cmd-is: polymorphic return (mismatch drains s/len for the next
+#   comparison; match drains to the flag) — documented at the routine.
+# - render-num: the slide depends on a pop-then-underflow-read of the
+#   caller's x. Renders correctly; restructure against a visual test.
+# - visual-span-any / snarf-write-gap: span routines call through the
+#   visual dispatch; the callee nets stay opaque to the inference.
+# - the vendored regex module reports under its own `->` signature
+#   convention; the vendored theme module's `( -> )` comments read as
+#   bare tokens. Upstream code — never edited here.
+# - INDIRECT_CALL infos: the con-fn jump table and the vendored
+#   modules' dispatch are by-design indirection.
+#
+# Needs triage (console/plumb paths, signature drift):
+rom/lib/acts.tal: INDIRECT_CALL: @act-ctty:
+rom/lib/conchrome.tal: PATH_DIVERGENCE: @con-menubar-row+52:
+rom/lib/conchrome.tal: PATH_DIVERGENCE: @con-tag-row+75:
+rom/lib/conchrome.tal: SIGNATURE_MISMATCH: @con-tag-row:
+rom/lib/condecode.tal: INDIRECT_CALL: @con-decode:
+rom/lib/conmatch.tal: EXIT_DIVERGENCE: @con-ground:
+rom/lib/conmatch.tal: INDIRECT_CALL: @con-goto-eol:
+rom/lib/conmatch.tal: SIGNATURE_MISMATCH: @con-ground:
+rom/lib/connum.tal: INDIRECT_CALL: @con-cursor:
+rom/lib/connum.tal: INDIRECT_CALL: @con-num:
+rom/lib/conpaint.tal: INDIRECT_CALL: @con-cell-draw:
+rom/lib/conpaint.tal: INDIRECT_CALL: @con-paint:
+rom/lib/console.tal: EXIT_DIVERGENCE: @con-refresh:
+rom/lib/console.tal: INDIRECT_CALL: @con-event:
+rom/lib/console.tal: INDIRECT_CALL: @con-out-str:
+rom/lib/console.tal: SIGNATURE_MISMATCH: @con-boot:
+rom/lib/console.tal: SIGNATURE_MISMATCH: @con-teardown:
+rom/lib/host.tal: EXIT_DIVERGENCE: @cmd-is:
+rom/lib/layout.tal: SIGNATURE_MISMATCH: @render-num:
+rom/lib/markdown.tal: INDIRECT_CALL: @md-cell:
+rom/lib/mdrow.tal: INDIRECT_CALL: @md-url-look:
+rom/lib/mhelpers.tal: INDIRECT_CALL: @modal-loop:
+rom/lib/normal.tal: SIGNATURE_MISMATCH: @normal-key:
+rom/lib/plumb-dir.tal: EXIT_DIVERGENCE: @dir-plumb:
+rom/lib/plumb-dir.tal: PATH_DIVERGENCE: @dir-plumb+80:
+rom/lib/plumb-scan.tal: EXIT_DIVERGENCE: @plumb-link:
+rom/lib/plumb-scan.tal: INDIRECT_CALL: @plumb-get:
+rom/lib/plumb-scan.tal: INDIRECT_CALL: @plumb-try:
+rom/lib/plumb-scan.tal: PATH_DIVERGENCE: @plumb-bounds+110:
+rom/lib/plumb-scan.tal: PATH_DIVERGENCE: @plumb-link+84:
+rom/lib/plumb-scan.tal: PATH_DIVERGENCE: @plumb-scan+55:
+rom/lib/plumb-word.tal: EXIT_DIVERGENCE: @plumb-pathline:
+rom/lib/plumb-word.tal: EXIT_DIVERGENCE: @plumb-run:
+rom/lib/plumb-word.tal: EXIT_DIVERGENCE: @plumb-scheme:
+rom/lib/plumb-word.tal: INDIRECT_CALL: @plumb-expand:
+rom/lib/plumb-word.tal: PATH_DIVERGENCE: @plumb-pathline+16:
+rom/lib/plumb-word.tal: PATH_DIVERGENCE: @plumb-run+111:
+rom/lib/plumb-word.tal: PATH_DIVERGENCE: @plumb-scheme+12:
+rom/lib/plumb-word.tal: SIGNATURE_MISMATCH: @plumb-run:
+rom/lib/plumb.tal: INDIRECT_CALL: @plumb-pointer:
+rom/lib/plumb.tal: PATH_DIVERGENCE: @act-plumb+142:
+rom/lib/plumbmsg.tal: PATH_DIVERGENCE: @plumb-app-off+8:
+rom/lib/plumbmsg.tal: PATH_DIVERGENCE: @plumb-dest-set+16:
+rom/lib/render-cell.tal: INDIRECT_CALL: @render-cell:
+rom/lib/render.tal: INDIRECT_CALL: @render-redraw:
+rom/lib/render.tal: INDIRECT_CALL: @render-sel-bounds:
+rom/lib/render.tal: PATH_DIVERGENCE: @render-tag-bar+120:
+rom/lib/snarf.tal: INDIRECT_CALL: @act-snarf-cut:
+rom/lib/visual.tal: EXIT_DIVERGENCE: @snarf-write-gap:
+rom/lib/visual.tal: PATH_DIVERGENCE: @snarf-write-gap+53:
+rom/lib/visual.tal: SIGNATURE_MISMATCH: @snarf-write-gap:
+rom/lib/visual.tal: SIGNATURE_MISMATCH: @visual-key:
+rom/main.tal: INDIRECT_CALL: @ctrl-dispatch:
+rom/main.tal: INDIRECT_CALL: @on-console:
+rom/main.tal: INDIRECT_CALL: @on-mouse:
+rom/main.tal: INDIRECT_CALL: @on-screen:
+rom/main.tal: INDIRECT_CALL: @zoom-apply:
+rom/main.tal: MODULE_TOO_LARGE: file
+rom/main.tal: SIGNATURE_MISMATCH: @view-scroll3:
+vendor/regex/regex.tal: INDIRECT_CALL: @alloc-if-null:
+vendor/regex/regex.tal: INDIRECT_CALL: @alloc-lit:
+vendor/regex/regex.tal: INDIRECT_CALL: @alloc-or:
+vendor/regex/regex.tal: INDIRECT_CALL: @alloc-plus:
+vendor/regex/regex.tal: INDIRECT_CALL: @alloc-qmark:
+vendor/regex/regex.tal: INDIRECT_CALL: @alloc-star:
+vendor/regex/regex.tal: INDIRECT_CALL: @alloc3:
+vendor/regex/regex.tal: INDIRECT_CALL: @alloc:
+vendor/regex/regex.tal: INDIRECT_CALL: @c-lbrk:
+vendor/regex/regex.tal: INDIRECT_CALL: @c-plus:
+vendor/regex/regex.tal: INDIRECT_CALL: @c-qmark:
+vendor/regex/regex.tal: INDIRECT_CALL: @c-rbrk:
+vendor/regex/regex.tal: INDIRECT_CALL: @c-star:
+vendor/regex/regex.tal: INDIRECT_CALL: @compile:
+vendor/regex/regex.tal: INDIRECT_CALL: @do-dollar:
+vendor/regex/regex.tal: INDIRECT_CALL: @do-dot:
+vendor/regex/regex.tal: INDIRECT_CALL: @do-literal:
+vendor/regex/regex.tal: INDIRECT_CALL: @do-lpar:
+vendor/regex/regex.tal: INDIRECT_CALL: @do-rpar:
+vendor/regex/regex.tal: INDIRECT_CALL: @errorm:
+vendor/regex/regex.tal: INDIRECT_CALL: @goto-next:
+vendor/regex/regex.tal: INDIRECT_CALL: @loop:
+vendor/regex/regex.tal: INDIRECT_CALL: @matches-cls:
+vendor/regex/regex.tal: INDIRECT_CALL: @pop4:
+vendor/regex/regex.tal: INDIRECT_CALL: @push4:
+vendor/regex/regex.tal: INDIRECT_CALL: @read:
+vendor/regex/regex.tal: INDIRECT_CALL: @rx-match:
+vendor/regex/regex.tal: INDIRECT_CALL: @rx-search:
+vendor/regex/regex.tal: INDIRECT_CALL: @set-next-addr:
+vendor/regex/regex.tal: INDIRECT_CALL: @set-next-or-addr:
+vendor/regex/regex.tal: INDIRECT_CALL: @set-next-or:
+vendor/regex/regex.tal: INDIRECT_CALL: @set-next:
+vendor/regex/regex.tal: INDIRECT_CALL: @subgroup-backtrack:
+vendor/regex/regex.tal: INDIRECT_CALL: @subgroup-branch:
+vendor/regex/regex.tal: INDIRECT_CALL: @subgroup-finish:
+vendor/regex/regex.tal: INDIRECT_CALL: @subgroup-start:
+vendor/regex/regex.tal: INDIRECT_CALL: @unroll-stack:
+vendor/regex/regex.tal: MODULE_TOO_LARGE: file
+vendor/regex/regex.tal: PATH_DIVERGENCE: @unroll-stack+10:
+vendor/regex/regex.tal: SIGNATURE_MISMATCH: @c-caret:
+vendor/regex/regex.tal: SIGNATURE_MISMATCH: @c-dollar:
+vendor/regex/regex.tal: SIGNATURE_MISMATCH: @c-done:
+vendor/regex/regex.tal: SIGNATURE_MISMATCH: @c-dot:
+vendor/regex/regex.tal: SIGNATURE_MISMATCH: @c-lpar:
+vendor/regex/regex.tal: SIGNATURE_MISMATCH: @c-or:
+vendor/regex/regex.tal: SIGNATURE_MISMATCH: @c-rpar:
+vendor/regex/regex.tal: SIGNATURE_MISMATCH: @do-ccls:
+vendor/regex/regex.tal: SIGNATURE_MISMATCH: @do-ncls:
+vendor/regex/regex.tal: SIGNATURE_MISMATCH: @rx-search-multiline:
+vendor/volvelle-lib/manifest.tal: INDIRECT_CALL: @manifest/count:
+vendor/volvelle-lib/manifest.tal: INDIRECT_CALL: @manifest/next:
+vendor/volvelle-lib/manifest.tal: INDIRECT_CALL: @manifest/scan:
+vendor/volvelle-lib/menubar.tal: EXIT_DIVERGENCE: @menubar/on-pointer:
+vendor/volvelle-lib/menubar.tal: INDIRECT_CALL: @menubar/dispatch:
+vendor/volvelle-lib/menubar.tal: INDIRECT_CALL: @menubar/draw-str:
+vendor/volvelle-lib/menubar.tal: INDIRECT_CALL: @menubar/draw:
+vendor/volvelle-lib/menubar.tal: INDIRECT_CALL: @menubar/key:
+vendor/volvelle-lib/menubar.tal: INDIRECT_CALL: @menubar/layout:
+vendor/volvelle-lib/menubar.tal: INDIRECT_CALL: @menubar/set-cat:
+vendor/volvelle-lib/menubar.tal: INDIRECT_CALL: @menubar/strlen:
+vendor/volvelle-lib/menubar.tal: MODULE_TOO_LARGE: file
+vendor/volvelle-lib/menubar.tal: SIGNATURE_MISMATCH: @menubar/on-key:
+vendor/volvelle-lib/menubar.tal: SIGNATURE_MISMATCH: @menubar/on-pointer:
+vendor/volvelle-lib/theme.tal: INDIRECT_CALL: @theme-path:
+vendor/volvelle-lib/theme.tal: INDIRECT_CALL: @theme/apply:
+vendor/volvelle-lib/theme.tal: SIGNATURE_MISMATCH: @theme/flip:
+vendor/volvelle-lib/theme.tal: SIGNATURE_MISMATCH: @theme/load:
